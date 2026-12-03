@@ -40,6 +40,7 @@ public sealed class MetabolizerSystem : SharedMetabolizerSystem
     [Dependency] private readonly SharedEntityConditionsSystem _entityConditions = default!;
     [Dependency] private readonly SharedEntityEffectsSystem _entityEffects = default!;
     [Dependency] private readonly SharedSolutionContainerSystem _solutionContainerSystem = default!;
+    [Dependency] private readonly Content.Shared._Grit.Organs.OrganSystem _organs = default!; // Corvinella
 
     private EntityQuery<OrganComponent> _organQuery;
     private EntityQuery<SolutionContainerManagerComponent> _solutionQuery;
@@ -98,7 +99,7 @@ public sealed class MetabolizerSystem : SharedMetabolizerSystem
             if (_gameTiming.CurTime < metab.NextUpdate)
                 continue;
 
-            metab.NextUpdate += metab.AdjustedUpdateInterval;
+            metab.NextUpdate += metab.AdjustedUpdateInterval * IntervalMultiplier(uid, metab); // Corvinella - damaged heart
             TryMetabolize((uid, metab));
         }
     }
@@ -156,6 +157,11 @@ public sealed class MetabolizerSystem : SharedMetabolizerSystem
 
         bool isDead = _mobStateSystem.IsDead(solutionEntityUid.Value);
 
+        // Corvinella - a damaged heart wastes part of the blood chemicals
+        var waste = ent.Comp1.SolutionOnBody && ent.Comp2?.Body is { } wasteBody
+            ? _organs.GetChemWasteChance(wasteBody)
+            : 0f;
+
         int reagents = 0;
         foreach (var (reagent, quantity) in list)
         {
@@ -186,6 +192,8 @@ public sealed class MetabolizerSystem : SharedMetabolizerSystem
             if (ent.Comp1.MetabolismGroups is null)
                 continue;
 
+            var wasted = waste > 0f && _random.Prob(waste); // Corvinella
+
             // Goob edit start
             var ev2 = new ExcludeMetabolismGroupsEvent(ent.Owner);
             RaiseLocalEvent(solutionEntityUid.Value, ref ev2);
@@ -214,6 +222,10 @@ public sealed class MetabolizerSystem : SharedMetabolizerSystem
                 // still remove reagents
                 // todo marty clean this up.
                 if (isDead && !proto.WorksOnTheDead)
+                    continue;
+
+                // Corvinella - the portion is spent without any effect
+                if (wasted)
                     continue;
                 // Goob start
                 if (TryComp<MobStateComponent>(solutionEntityUid.Value, out var state))
@@ -281,6 +293,16 @@ public sealed class MetabolizerSystem : SharedMetabolizerSystem
 
         _solutionContainerSystem.UpdateChemicals(soln.Value);
     }
+
+    // Corvinella start - a damaged heart slows down the metabolism of the chemicals in the blood
+    private float IntervalMultiplier(EntityUid uid, MetabolizerComponent metab)
+    {
+        if (!metab.SolutionOnBody || _organQuery.CompOrNull(uid)?.Body is not { } body)
+            return 1f;
+
+        return _organs.GetBloodMetabolismIntervalMultiplier(body);
+    }
+    // Corvinella end
 
     /// <summary>
     /// Public API to check if a certain metabolism effect can be applied to an entity.

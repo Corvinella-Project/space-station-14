@@ -256,6 +256,43 @@ public abstract partial class SharedGunSystem
         }
     }
 
+    // Corvinella-start
+    /// <summary>
+    /// Corvinella - chance that a projectile of a shooter aiming at the chest hits another body part instead.
+    /// </summary>
+    public const float ChestScatterChance = 0.2f;
+
+    private static readonly TargetBodyPart[] ChestScatterParts =
+    {
+        TargetBodyPart.Head,
+        TargetBodyPart.Groin,
+        TargetBodyPart.LeftArm,
+        TargetBodyPart.RightArm,
+        TargetBodyPart.LeftHand,
+        TargetBodyPart.RightHand,
+        TargetBodyPart.LeftLeg,
+        TargetBodyPart.RightLeg,
+        TargetBodyPart.LeftFoot,
+        TargetBodyPart.RightFoot,
+    };
+
+    /// <summary>
+    /// Corvinella - a shooter aiming at the chest (the body) sends <see cref="ChestScatterChance"/> of the hits to a
+    /// random other part (uniform over <see cref="ChestScatterParts"/>). Returns that part, or null for a normal hit
+    /// (also for every shooter that aims at something else, those are unchanged). Pass a predicted random.
+    /// </summary>
+    public TargetBodyPart? RollChestScatter(EntityUid? shooter, IRobustRandom rand)
+    {
+        if (shooter == null
+            || !TryComp<TargetingComponent>(shooter, out var targeting)
+            || targeting.Target != TargetBodyPart.Chest
+            || !rand.Prob(ChestScatterChance))
+            return null;
+
+        return rand.Pick(ChestScatterParts);
+    }
+    // Corvinella-end
+
     // Goobstation start
     public TargetBodyPart? GetTargetPart(Entity<TargetingComponent?>? ent,
         MapCoordinates shootCoords,

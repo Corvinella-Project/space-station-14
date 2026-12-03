@@ -1139,3 +1139,9 @@ SpawnMobHumanBSOModSuit: null
 SpawnMobHumanCaptainModsuit: null
 ClothingModsuitStandardNoStorage: ClothingModsuitStandard
 BlueshieldUndeterminedHardsuit: ClothingOuterHardsuitBlueshieldLight
+
+# Corvinella - the "Corvinella" prefix was dropped from the prototype names
+CorvinellaPainkillerImplant: PainkillerImplant
+CorvinellaPainkillerImplantSyndicate: PainkillerImplantSyndicate
+CorvinellaPainkillerImplanter: PainkillerImplanter
+CorvinellaPainkillerImplanterSyndicate: PainkillerImplanterSyndicate

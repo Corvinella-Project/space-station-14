@@ -1,0 +1,326 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+using Content.Grit.Shared.Combat.Components;
+using Content.Goobstation.Maths.FixedPoint;
+using Content.Shared.Body.Part;
+using Content.Shared.Body.Systems;
+using Content.Shared._Shitmed.Targeting;
+using Content.Shared._Grit.Combat;
+using Content.Shared.Body.Components;
+using Content.Shared.Damage;
+using Content.Shared.Hands.Components;
+using Content.Shared.IdentityManagement;
+using Content.Shared.Inventory.VirtualItem;
+using Content.Shared.Popups;
+using Content.Shared.Random.Helpers;
+using Robust.Shared.Random;
+
+namespace Content.Grit.Shared.Combat.Systems;
+
+// The melee hooks: guard and dodge, momentum, «Контратака», knockback, the shove guard.
+public sealed partial class CombatWindupSystem
+{
+    [Dependency] private SharedBodySystem _body = default!;
+
+    public static readonly TimeSpan CounterShoveKnockdown = TimeSpan.FromSeconds(2);
+
+    private EntityUid? _counterUser;
+    private float _counterBonus;
+    private EntityUid? _counterDisarmTarget;
+    private EntityUid? _counterDisarmWeapon;
+
+    /// <summary>The counter of a swing that was not wound up is taken by its first hit.</summary>
+    private bool _lazyCounter;
+
+    #region «Контратака»
+
+    private float BeginCounterSwing(EntityUid user)
+    {
+        _counterUser = user;
+        _counterBonus = 0f;
+        _counterDisarmTarget = null;
+        _counterDisarmWeapon = null;
+
+        if (!TryComp<CombatCounterComponent>(user, out var counter))
+            return 0f;
+
+        var started = _resolvingWindupStart ?? _timing.CurTime;
+        if (started <= counter.Expires)
+        {
+            _counterBonus = counter.Bonus;
+            _counterDisarmTarget = counter.DisarmTarget;
+            _counterDisarmWeapon = counter.DisarmWeapon;
+        }
+
+        RemComp<CombatCounterComponent>(user);
+        return _counterBonus;
+    }
+
+    private void EndCounterSwing()
+    {
+        _counterUser = null;
+        _counterBonus = 0f;
+        _counterDisarmTarget = null;
+        _counterDisarmWeapon = null;
+        _lazyCounter = false;
+    }
+
+    public bool HasCounter(EntityUid user)
+    {
+        return TryComp<CombatCounterComponent>(user, out var counter) && _timing.CurTime <= counter.Expires && counter.Bonus > 0f;
+    }
+
+    public bool HasDisarmCounter(EntityUid user, EntityUid target)
+    {
+        if (!TryComp<CombatCounterComponent>(user, out var counter) || counter.DisarmTarget != target)
+            return false;
+
+        var started = _resolvingWindupStart ?? _timing.CurTime;
+        return started <= counter.Expires;
+    }
+
+    /// <summary>A counter hit at the arm / hand that holds the parried weapon knocks it out.</summary>
+    private bool TryCounterDisarm(EntityUid user, EntityUid target)
+    {
+        if (_counterUser != user
+            || _counterDisarmTarget != target
+            || _counterDisarmWeapon is not { } weapon
+            || !TryGetAimedArmSide(user, out var left)
+            || GetHeldOnSide(target, left) != weapon)
+        {
+            return false;
+        }
+
+        if (!_hands.TryDrop(target, weapon, checkActionBlocker: false))
+            return false;
+
+        _counterDisarmTarget = null; // once per swing
+        _combatPopup.Popup(Loc.GetString("combat-counter-disarm-popup",
+                ("target", Identity.Entity(target, EntityManager)), ("item", Identity.Entity(weapon, EntityManager))),
+            target, PopupType.MediumCaution);
+        return true;
+    }
+
+    /// <summary>A shove during the counter after a parry knocks the parried attacker down (it keeps what it holds).</summary>
+    private bool TryCounterShove(EntityUid user, EntityUid target, bool blocked)
+    {
+        if (!HasDisarmCounter(user, target))
+            return false;
+
+        RemComp<CombatCounterComponent>(user);
+        if (blocked)
+            return false;
+
+        CombatKnockdown(target, CounterShoveKnockdown);
+        _combatPopup.Popup(Loc.GetString("combat-counter-shove-popup", ("target", Identity.Entity(target, EntityManager))),
+            target, PopupType.MediumCaution);
+        return true;
+    }
+
+    #endregion
+
+    #region Body helpers
+
+    public bool TryGetAimedArmSide(EntityUid user, out bool left)
+    {
+        left = false;
+        if (!TryComp<TargetingComponent>(user, out var targeting))
+            return false;
+
+        switch (targeting.Target)
+        {
+            case TargetBodyPart.LeftArm:
+            case TargetBodyPart.LeftHand:
+                left = true;
+                return true;
+            case TargetBodyPart.RightArm:
+            case TargetBodyPart.RightHand:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    public EntityUid? GetHeldOnSide(EntityUid target, bool left)
+    {
+        if (!TryComp<HandsComponent>(target, out var hands))
+            return null;
+
+        var location = left ? HandLocation.Left : HandLocation.Right;
+        foreach (var (handId, hand) in hands.Hands)
+        {
+            if (hand.Location != location || !_hands.TryGetHeldItem((target, hands), handId, out var held))
+                continue;
+
+            if (TryComp<VirtualItemComponent>(held, out var virtualItem))
+                return Exists(virtualItem.BlockingEntity) ? virtualItem.BlockingEntity : null;
+
+            return held;
+        }
+
+        return null;
+    }
+
+    public bool HasLegs(EntityUid user)
+    {
+        if (!HasComp<BodyComponent>(user))
+            return true;
+
+        return _body.GetBodyChildrenOfType(user, BodyPartType.Leg).Any();
+    }
+
+    /// <summary>What gets through a guard goes into a random intact arm and its hand, split evenly.</summary>
+    public TargetBodyPart? GetBlockLeakPart(EntityUid target)
+    {
+        if (!HasComp<BodyComponent>(target))
+            return null;
+
+        var left = _body.GetBodyChildrenOfType(target, BodyPartType.Arm, symmetry: BodyPartSymmetry.Left).Any();
+        var right = _body.GetBodyChildrenOfType(target, BodyPartType.Arm, symmetry: BodyPartSymmetry.Right).Any();
+        if (!left && !right)
+            return null;
+
+        var pickLeft = left && (!right
+            || SharedRandomExtensions.PredictedRandom(_timing, GetNetEntity(target)).Prob(0.5f));
+
+        // Two parts in the mask: the damage system splits it evenly over the ones that exist.
+        return pickLeft
+            ? TargetBodyPart.LeftArm | TargetBodyPart.LeftHand
+            : TargetBodyPart.RightArm | TargetBodyPart.RightHand;
+    }
+
+    #endregion
+
+    #region Melee hooks: hits
+
+    /// <summary>
+    /// Asks the target's dodge and guard. Returns true when the hit is stopped outright (parried, dodged, fully absorbed).
+    /// </summary>
+    private bool CheckCombatDefense(EntityUid target, EntityUid user, EntityUid weapon, DamageSpecifier damage,
+        out float multiplier, out bool parried, out bool blocked)
+    {
+        // «Тяжёлая атака» hits the guard harder too.
+        var power = PowerFactor(user);
+        if (power != 1f)
+            damage = damage * power;
+
+        var ev = new CombatMeleeDefenseEvent(user, weapon, damage);
+        RaiseLocalEvent(target, ref ev);
+
+        multiplier = Math.Clamp(ev.DamageMultiplier, 0f, 1f);
+        parried = ev.Parried;
+        blocked = ev.Blocked || ev.Parried;
+
+        // A parried «Тяжёлая атака» leaves the attacker open.
+        if (parried && power != 1f && _powerUser == user)
+            CombatStun(user, _powerParriedStun);
+
+        return ev.Parried || ev.Dodged || multiplier <= 0f;
+    }
+
+    private void OnDefenseCheck(ref CombatMeleeDefenseCheckEvent args)
+    {
+        // Your own body doesn't guard against you.
+        if (args.User == args.Target)
+            return;
+
+        args.Stopped = CheckCombatDefense(args.Target, args.User, args.Weapon, args.Damage, out var multiplier, out _, out var blocked);
+        args.Blocked = blocked;
+        args.Multiplier = multiplier;
+    }
+
+    private void OnMeleeDamage(ref CombatMeleeDamageEvent args)
+    {
+        // A swing that was not wound up (a mob exempt from it) still uses up the counter, on its first hit.
+        if (_counterUser != args.User && HasCounter(args.User))
+        {
+            BeginCounterSwing(args.User);
+            _lazyCounter = true;
+        }
+
+        var damage = args.Damage;
+        if (args.Multiplier < 1f)
+            damage = damage * args.Multiplier;
+
+        args.Damage = ApplyCombatMomentum(args.User, args.Target, damage);
+
+        if (args.Blocked)
+            args.TargetPart = GetBlockLeakPart(args.Target);
+
+        // A shield doesn't reduce a hit taken on the «Блок» a second time.
+        if (_block.IsBlocking(args.Target))
+            _shield.BeginGuardedHit(args.Target);
+    }
+
+    private void OnMeleeLanded(ref CombatMeleeLandedEvent args)
+    {
+        _shield.EndGuardedHit();
+
+        if (args.Dealt && !args.Blocked)
+            TryCounterDisarm(args.User, args.Target);
+
+        if (args.Dealt)
+        {
+            var knockback = CompOrNull<MeleeWindupComponent>(args.Weapon)?.Knockback ?? DefaultKnockback;
+            ApplyCombatKnockback(args.User, args.Target, knockback, args.Multiplier);
+        }
+
+        if (_lazyCounter)
+            EndCounterSwing();
+    }
+
+    private void OnShoveCheck(ref CombatShoveCheckEvent args)
+    {
+        if (args.User == args.Target)
+            return;
+
+        var ev = new CombatShoveDefenseEvent(args.User, args.StaminaDamage);
+        RaiseLocalEvent(args.Target, ref ev);
+        args.StaminaMultiplier = ev.StaminaMultiplier;
+
+        if (ev.Blocked)
+        {
+            // The guard still uses the counter up.
+            TryCounterShove(args.User, args.Target, blocked: true);
+            args.Blocked = true;
+            return;
+        }
+
+        if (TryCounterShove(args.User, args.Target, blocked: false))
+            args.CounterShove = true;
+    }
+
+    /// <summary>Momentum, then the «Тяжёлая атака» and «Контратака» multipliers.</summary>
+    private DamageSpecifier ApplyCombatMomentum(EntityUid user, EntityUid target, DamageSpecifier damage)
+    {
+        var result = ApplyMomentumOnly(user, target, damage);
+
+        var factor = PowerFactor(user);
+        var counter = _counterUser == user && _counterBonus > 0f && user != target;
+        if (counter)
+            factor *= 1f + _counterBonus;
+
+        if (MathF.Abs(factor - 1f) < 0.0001f)
+            return result;
+
+        if (counter)
+            _combatPopup.Popup(Loc.GetString("combat-counter-popup"), target, PopupType.MediumCaution);
+
+        return ScalePositive(result, factor);
+    }
+
+    private static DamageSpecifier ScalePositive(DamageSpecifier damage, float factor)
+    {
+        var scaled = new DamageSpecifier(damage);
+        foreach (var type in damage.DamageDict.Keys)
+        {
+            var value = scaled.DamageDict[type];
+            if (value > FixedPoint2.Zero) // don't touch healing
+                scaled.DamageDict[type] = value * factor;
+        }
+
+        return scaled;
+    }
+
+    #endregion
+}

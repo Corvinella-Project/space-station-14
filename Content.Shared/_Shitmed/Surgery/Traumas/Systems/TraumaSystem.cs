@@ -49,6 +49,8 @@ public sealed partial class TraumaSystem : EntitySystem
     [Dependency] private readonly MobStateSystem _mobState = default!;
     [Dependency] private readonly SharedPopupSystem _popup = default!;
     [Dependency] private readonly AlertsSystem _alert = default!;
+    [Dependency] private readonly Content.Shared._Grit.Organs.OrganTraumaSystem _organTrauma = default!; // Corvinella
+    [Dependency] private readonly Content.Shared._Grit.Traumas.SpecialTraumaSystem _specialTraumas = default!; // Corvinella
 
     private string _brokenBonesAlertId = "BrokenBones";
     public override void Initialize()

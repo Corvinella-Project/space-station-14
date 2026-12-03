@@ -59,6 +59,7 @@ public sealed class HealthAnalyzerSystem : EntitySystem
     [Dependency] private readonly BloodstreamSystem _bloodstreamSystem = default!;
     [Dependency] private readonly WoundSystem _woundSystem = default!; // Shitmed Change
     [Dependency] private readonly TraumaSystem _trauma = default!; // Shitmed Change
+    [Dependency] private readonly Content.Shared._Grit.Traumas.SpecialTraumaSystem _traumas = default!; // Corvinella
     [Dependency] private readonly MobThresholdSystem _threshold = default!; // Goobstation
     [Dependency] private readonly ChatSystem _chat = default!; // Goobstation
 
@@ -435,6 +436,8 @@ public sealed class HealthAnalyzerSystem : EntitySystem
                         trauma.Comp.TraumaType.ToString(), trauma.Comp.TraumaSeverity, targetType: trauma.Comp.TargetType));
             }
         }
+
+        _traumas.AddAnalyzerData(target, traumasList); // Corvinella - special traumas
 
         return traumasList;
     }

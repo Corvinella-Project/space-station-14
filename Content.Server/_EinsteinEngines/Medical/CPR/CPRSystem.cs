@@ -47,8 +47,12 @@ public sealed class CPRSystem : EntitySystem
 
     private void AddCPRVerb(Entity<CPRTrainingComponent> performer, ref GetVerbsEvent<InnateVerb> args)
     {
+        if (args.User == args.Target) // Corvinella - nobody gives CPR to themselves
+            return;
+
         if (!args.CanInteract || !args.CanAccess || !TryComp<MobStateComponent>(args.Target, out var targetState)
-            || targetState.CurrentState == MobState.Alive)
+            || targetState.CurrentState == MobState.Alive
+            && !HasComp<Content.Shared._Grit.SoftCrit.SoftCritStateComponent>(args.Target)) // Corvinella - CPR in soft crit too
             return;
 
         var target = args.Target;
@@ -65,6 +69,9 @@ public sealed class CPRSystem : EntitySystem
 
     private void StartCPR(Entity<CPRTrainingComponent> performer, EntityUid target)
     {
+        if (performer.Owner == target) // Corvinella - nobody gives CPR to themselves
+            return;
+
         if (HasComp<RottingComponent>(target))
         {
             _popupSystem.PopupEntity(Loc.GetString("cpr-target-rotting", ("entity", target)), performer, performer);
@@ -122,7 +129,9 @@ public sealed class CPRSystem : EntitySystem
             _rottingSystem.ReduceAccumulator(
                 (EntityUid)args.Target, performer.Comp.DoAfterDuration * performer.Comp.RotReductionMultiplier);
 
-        if (_robustRandom.Prob(performer.Comp.ResuscitationChance)
+        var softCrit = HasComp<Content.Shared._Grit.SoftCrit.SoftCritStateComponent>(args.Target); // Corvinella
+        if (!softCrit // Corvinella - a soft crit body is not resuscitated into crit
+            && _robustRandom.Prob(performer.Comp.ResuscitationChance)
             && _mobThreshold.TryGetThresholdForState((EntityUid)args.Target, MobState.Dead, out var threshold)
             && TryComp<DamageableComponent>(args.Target, out var damageableComponent)
             && TryComp<MobStateComponent>(args.Target, out var state)
@@ -130,7 +139,8 @@ public sealed class CPRSystem : EntitySystem
             && _mobThreshold.CheckVitalDamage(args.Target.Value, damageableComponent) < threshold) // GoobStation
             _mobStateSystem.ChangeMobState(args.Target.Value, MobState.Critical, state, performer);
 
-        var isAlive = _mobStateSystem.IsAlive(args.Target.Value);
+        var isAlive = _mobStateSystem.IsAlive(args.Target.Value)
+                      && !HasComp<Content.Shared._Grit.SoftCrit.SoftCritStateComponent>(args.Target); // Corvinella - keep going in soft crit
         args.Repeat = !isAlive;
         if (isAlive)
             performer.Comp.CPRPlayingStream = _audio.Stop(performer.Comp.CPRPlayingStream);

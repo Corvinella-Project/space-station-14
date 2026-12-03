@@ -23,6 +23,7 @@ public sealed partial class NPCCombatSystem : EntitySystem
     [Dependency] private readonly SharedAudioSystem _audio = default!;
     [Dependency] private readonly NPCSteeringSystem _steering = default!;
     [Dependency] private readonly SharedMeleeWeaponSystem _melee = default!;
+    [Dependency] private readonly Content.Grit.Common.Combat.CommonCombatSystem _commonCombat = default!; // Corvinella
     [Dependency] private readonly SharedTransformSystem _transform = default!;
 
     /// <summary>

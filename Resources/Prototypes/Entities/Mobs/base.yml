@@ -88,7 +88,7 @@
   - type: Destructible
     thresholds:
     - trigger:
-        !type:DamageTypeTrigger
+        !type:PartsDamageTypeTrigger # Corvinella - only the chest and the groin damage gibs the body
         damageType: Blunt
         damage: 400
       behaviors:

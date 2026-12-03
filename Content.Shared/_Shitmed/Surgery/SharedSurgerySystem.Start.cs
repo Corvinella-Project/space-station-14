@@ -32,14 +32,35 @@ public abstract partial class SharedSurgerySystem
         if (!IsLyingDown(target, user))
             return;
 
-        if (_noSelfOperate && user == target
-            // CorvaxGoob-start: SelfOperate who has SelfSurgery skill
-            && !_skills.HasSkill(user, Skills.SelfSurgery))
+        if (!CanOperateOn(user, target)) // Corvinella - moved the check into CanOperateOn
         {
-            _popup.PopupEntity(Loc.GetString("surgery-error-self-surgery"), user, user); // Client -> Entity
-            // CorvaxGoob-end
+            _popup.PopupEntity(Loc.GetString("surgery-error-self-surgery"), user, user); // Client -> Entity // CorvaxGoob
             return;
         }
+
+        _ui.OpenUi(target, SurgeryUIKey.Key, user);
+        RefreshUI(target);
+    }
+
+    /// <summary>
+    /// Corvinella - false if the self surgery rule forbids <paramref name="user"/> to operate on <paramref name="target"/>.
+    /// </summary>
+    public bool CanOperateOn(EntityUid user, EntityUid target)
+    {
+        return !_noSelfOperate || user != target
+            // CorvaxGoob-start: SelfOperate who has SelfSurgery skill
+            || _skills.HasSkill(user, Skills.SelfSurgery);
+            // CorvaxGoob-end
+    }
+
+    /// <summary>
+    /// Corvinella - opens the surgery menu of <paramref name="target"/> without a tool and without the lying down
+    /// check (the "emergency help" verb of the special traumas; only crude surgeries work standing / on yourself).
+    /// </summary>
+    public void OpenSurgeryUi(EntityUid user, EntityUid target)
+    {
+        if (!_targetQuery.HasComp(target))
+            return;
 
         _ui.OpenUi(target, SurgeryUIKey.Key, user);
         RefreshUI(target);

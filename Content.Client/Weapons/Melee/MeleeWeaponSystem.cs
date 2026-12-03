@@ -17,6 +17,7 @@ using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Melee.Components;
 using Content.Shared.Weapons.Melee.Events;
 using Content.Shared.Weapons.Ranged.Components;
+using Content.Shared._Grit.Combat; // Corvinella
 using Content.Shared.Wieldable.Components;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
@@ -274,7 +275,16 @@ public sealed partial class MeleeWeaponSystem : SharedMeleeWeaponSystem
         RaiseLocalEvent(weaponUid, ref ev);
 
         if ((attackerPos.Position - mousePos.Position).Length() > ev.Range)
-            return;
+        {
+            // <Corvinella> - a wound-up punch / swing starts from a click anywhere: it goes towards the click and lands in reach
+            var clickEv = new CombatLightAttackClickEvent(attacker, weaponUid);
+            RaiseLocalEvent(ref clickEv);
+            if (!clickEv.Unlimited)
+                return;
+
+            target = null;
+            // </Corvinella>
+        }
         // Goob edit end
 
         // Don't light-attack if interaction will be handling this instead

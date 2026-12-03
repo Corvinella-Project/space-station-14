@@ -34,6 +34,8 @@ using Content.Shared._Shitmed.Surgery;
 using Content.Shared._Shitmed.Medical.Surgery.Traumas.Systems;
 using Content.Shared._CorvaxGoob.Skills;
 
+using Content.Shared._Grit.Traumas; // Corvinella
+
 namespace Content.Shared._Shitmed.Medical.Surgery;
 
 public abstract partial class SharedSurgerySystem
@@ -99,7 +101,8 @@ public abstract partial class SharedSurgerySystem
         ApplyComponentChanges(args, ent.Comp);
         HandleOrganModifications(args, ent.Comp);
 
-        HandleSanitization(args);
+        if (!HasComp<CrudeTreatmentStepComponent>(ent)) // Corvinella - no sepsis from resetting a joint
+            HandleSanitization(args);
     }
 
     private void ApplyComponentChanges(SurgeryStepEvent args, SurgeryStepComponent comp)
@@ -143,6 +146,7 @@ public abstract partial class SharedSurgerySystem
 
         if (!_ignoreQuery.HasComp(args.User)
             && !_ignoreQuery.HasComp(args.Tool)
+            && !HasComp<CrudeTreatmentStepComponent>(ent) // Corvinella - crude treatments go over the clothes
             && _inventory.TryGetContainerSlotEnumerator(args.Body, out var containerSlotEnumerator, args.TargetSlots))
         {
             while (containerSlotEnumerator.MoveNext(out var containerSlot))
@@ -525,32 +529,8 @@ public abstract partial class SharedSurgerySystem
 
         if (traumaType == TraumaSystem.OrganDamage)
         {
-            foreach (var organ in _body.GetBodyOrgans(args.Body))
-            {
-                foreach (var modifier in organ.Component.IntegrityModifiers)
-                {
-                    var delta = healAmount - modifier.Value;
-                    if (delta > 0)
-                    {
-                        healAmount -= modifier.Value;
-                        _trauma.TryRemoveOrganDamageModifier(
-                            organ.Id,
-                            modifier.Key.Item2,
-                            modifier.Key.Item1,
-                            organ.Component);
-                    }
-                    else
-                    {
-                        _trauma.TryChangeOrganDamageModifier(
-                            organ.Id,
-                            -healAmount,
-                            modifier.Key.Item2,
-                            modifier.Key.Item1,
-                            organ.Component);
-                        break;
-                    }
-                }
-            }
+            // Corvinella - only the organs of the operated part, at most healAmount in total, no zero leftovers
+            EntityManager.System<Content.Shared._Grit.Organs.OrganTraumaSystem>().HealPartOrgans(args.Part, healAmount);
         }
         else if (traumaType == TraumaSystem.BoneDamage)
         {
@@ -680,6 +660,13 @@ public abstract partial class SharedSurgerySystem
 
     private void OnPainInflicterCheck(Entity<SurgeryStepPainInflicterComponent> ent, ref SurgeryStepCompleteCheckEvent args)
     {
+        // Corvinella - a step with its own completion criteria (components it adds / removes) is complete by them. The
+        // pain modifier lasts only painDuration (30-60 s): when it ran out, every finished step like that became
+        // incomplete again, and with it the whole requirement chain (the open incision), so the next steps of the
+        // operation (the suturing in the end) were greyed out in the surgery menu and could not be started.
+        if (TryComp<SurgeryStepComponent>(ent, out var stepComp) && HasOwnCompletionCheck(stepComp))
+            return;
+
         if (!_consciousness.TryGetNerveSystem(args.Body, out var nerveSys))
             return;
 
@@ -703,6 +690,16 @@ public abstract partial class SharedSurgerySystem
     #endregion
 
     #region Helper Methods
+    private static bool HasOwnCompletionCheck(SurgeryStepComponent step) // Corvinella
+    {
+        return step.Add is { Count: > 0 }
+               || step.Remove is { Count: > 0 }
+               || step.BodyAdd is { Count: > 0 }
+               || step.BodyRemove is { Count: > 0 }
+               || step.AddOrganOnAdd is { Count: > 0 }
+               || step.RemoveOrganOnAdd is { Count: > 0 };
+    }
+
     private void HandleSanitization(SurgeryStepEvent args)
     {
         if (_inventory.TryGetSlotEntity(args.User, "gloves", out var _)
@@ -952,9 +949,11 @@ public abstract partial class SharedSurgerySystem
             if (TryComp(user, out SurgerySpeedModifierComponent? surgerySpeedMod))
                 speed *= surgerySpeedMod.SpeedModifier;
         }
-        else
+        else if (!HasComp<CrudeTreatmentStepComponent>(surgeryStep)) // Corvinella - anyone can reset a joint
             speed *= SpeedWithoutSurgerySkill;
         // CorvaxGoob-Skills-end
+
+        speed /= _bodyPain.GetSurgeryDurationMultiplier(user); // Corvinella - a painful working hand is twice as slow
 
         return stepComp.Duration / speed;
     }

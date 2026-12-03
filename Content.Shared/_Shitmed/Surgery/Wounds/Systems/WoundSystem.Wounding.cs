@@ -170,6 +170,8 @@ public sealed partial class WoundSystem
 
     private void OnDamageChanged(EntityUid uid, WoundableComponent component, ref DamageChangedEvent args)
     {
+        _health.OnWoundableDamageChanged(uid, component, args); // Corvinella - blunt destroys limbs instead of tearing them off
+
         if (args.UncappedDamage == null
             || !component.AllowWounds
             || !_timing.IsFirstTimePredicted)

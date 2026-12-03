@@ -18,6 +18,7 @@ public sealed class NPCJukeSystem : EntitySystem
     [Dependency] private readonly IRobustRandom _random = default!;
     [Dependency] private readonly EntityLookupSystem _lookup = default!;
     [Dependency] private readonly MeleeWeaponSystem _melee = default!;
+    [Dependency] private readonly Content.Grit.Common.Combat.CommonCombatSystem _commonCombat = default!; // Corvinella
     [Dependency] private readonly SharedMapSystem _mapSystem = default!;
     [Dependency] private readonly SharedTransformSystem _transform = default!;
 
@@ -37,6 +38,13 @@ public sealed class NPCJukeSystem : EntitySystem
 
     private void OnJukeSteering(EntityUid uid, NPCJukeComponent component, ref NPCSteeringEvent args)
     {
+        // Corvinella - never juke away mid-swing, the wind-up must land: keep closing in instead
+        if (_commonCombat.IsWindingUp(uid))
+        {
+            component.TargetTile = null;
+            return;
+        }
+
         if (component.JukeType == JukeType.AdjacentTile)
         {
             if (_npcRangedQuery.TryGetComponent(uid, out var ranged) &&

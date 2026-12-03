@@ -1,0 +1,10 @@
+ent-PainkillerImplant = painkiller implant
+    .desc = A subdermal chip that dampens nerve signals. Halves the pain its carrier feels.
+ent-PainkillerImplantSyndicate = syndicate painkiller implant
+    .desc = An illegal military-grade nerve dampener. Cuts the pain its carrier feels by three quarters.
+ent-PainkillerImplanter = painkiller implanter
+    .desc = { ent-BaseImplantOnlyImplanter.desc }
+    .suffix = Painkiller
+ent-PainkillerImplanterSyndicate = syndicate painkiller implanter
+    .desc = { ent-BaseImplantOnlyImplanterSyndi.desc }
+    .suffix = Painkiller 75%

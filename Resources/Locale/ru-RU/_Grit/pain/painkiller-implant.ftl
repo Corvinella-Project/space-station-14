@@ -1,0 +1,10 @@
+ent-PainkillerImplant = имплант-обезболиватель
+    .desc = Подкожный чип, приглушающий нервные сигналы. Вдвое снижает боль, которую чувствует носитель.
+ent-PainkillerImplantSyndicate = имплант-обезболиватель Синдиката
+    .desc = Нелегальный военный подавитель нервных сигналов. Снижает боль, которую чувствует носитель, на три четверти.
+ent-PainkillerImplanter = имплантер обезболивателя
+    .desc = { ent-BaseImplantOnlyImplanter.desc }
+    .suffix = Обезболиватель
+ent-PainkillerImplanterSyndicate = имплантер обезболивателя Синдиката
+    .desc = { ent-BaseImplantOnlyImplanterSyndi.desc }
+    .suffix = Обезболиватель 75%

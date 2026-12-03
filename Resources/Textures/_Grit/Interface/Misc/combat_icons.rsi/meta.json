@@ -1,0 +1,23 @@
+{
+    "version": 1,
+    "size": {
+        "x": 16,
+        "y": 16
+    },
+    "license": "CC-BY-SA-3.0",
+    "copyright": "Made for Corvinella (combat system): fist bursting from a star, heater shield, kicking boot, winged foot; white for tinting",
+    "states": [
+        {
+            "name": "fist"
+        },
+        {
+            "name": "shield"
+        },
+        {
+            "name": "kick"
+        },
+        {
+            "name": "dodge"
+        }
+    ]
+}

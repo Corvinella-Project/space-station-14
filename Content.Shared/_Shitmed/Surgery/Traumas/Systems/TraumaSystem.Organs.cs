@@ -31,6 +31,11 @@ public partial class TraumaSystem
 
     private void OnOrganIntegrityOnWoundableChanged(Entity<WoundableComponent> bodyPart, ref OrganIntegrityChangedEventOnWoundable args)
     {
+        // Corvinella - organ damage pain comes from the organ stages (OrganSystem, +25 general pain per
+        // stage). This handler never worked anyway: it asked the body (not a part) for part organs and always got 0.
+        if (args.Organ.Comp.Body != null)
+            return;
+
         if (args.Organ.Comp.Body == null)
             return;
 
@@ -65,6 +70,8 @@ public partial class TraumaSystem
 
     private void OnOrganIntegrityChanged(Entity<OrganComponent> organ, ref OrganIntegrityChangedEvent args)
     {
+        _specialTraumas.OnOrganIntegrityChanged(organ, args.OldIntegrity, args.NewIntegrity); // Corvinella - internal bleeding
+
         if (organ.Comp.Body == null)
             return;
 
@@ -84,10 +91,11 @@ public partial class TraumaSystem
             || args.NewSeverity < args.OldSeverity)
             return;
 
-        _popup.PopupClient(Loc.GetString($"popup-trauma-OrganDamage-{args.NewSeverity.ToString()}", ("part", bodyPart)),
-            body.Value,
-            body.Value,
-            PopupType.SmallCaution);
+        // Corvinella - no organ damage stage messages, the player only feels the effects
+        // _popup.PopupClient(Loc.GetString($"popup-trauma-OrganDamage-{args.NewSeverity.ToString()}", ("part", bodyPart)),
+        //     body.Value,
+        //     body.Value,
+        //     PopupType.SmallCaution);
 
         if (args.NewSeverity != OrganSeverity.Destroyed)
             return;

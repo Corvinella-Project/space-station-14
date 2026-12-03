@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Corvinella - pain episode darkening (PainDarkeningOverlay)
+- type: shader
+  id: PainDarkening
+  kind: source
+  path: "/Textures/_Grit/Shaders/pain_darkening.swsl"
+  params:
+    CircleRadius: 20.0
+    CircleMinDist: 0.0
+    CirclePow: 0.5
+    CircleMax: 4.0
+    CircleMult: 0.5
+    MaxAlpha: 0.7

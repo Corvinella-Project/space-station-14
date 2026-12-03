@@ -116,16 +116,11 @@ public sealed partial class OrganTraumaChance : TraumaChance
 
     public override FixedPoint2? Calculate(in TraumaChanceArgs args)
     {
-        var body = args.EntityManager.System<SharedBodySystem>();
-        var hasOrgan = false;
-        foreach (var organ in body.GetPartOrgans(args.Target, args.Part))
-        {
-            if (organ.Component.OrganIntegrity <= 0)
-                continue;
-
-            hasOrgan = true;
-            break;
-        }
+        // Corvinella - the chest / groin hits can reach organs of the whole body (the stomach), see
+        // OrganTraumaSystem; only a living candidate makes the roll possible.
+        args.EntityManager.TryGetComponent(args.Inflicter, out WoundComponent? wound);
+        var hasOrgan = args.EntityManager.System<Content.Shared._Grit.Organs.OrganTraumaSystem>()
+            .HasTarget(args.Target, wound?.DamageType);
 
         return hasOrgan ? BaseChance : null;
     }
@@ -151,6 +146,20 @@ public sealed partial class DismembermentChance : TraumaChance
     [DataField]
     public Dictionary<ProtoId<DamageTypePrototype>, float> DamageTypeMultipliers = new();
 
+    /// <summary>
+    /// Corvinella - damage type -> extra damage the part must take before the chance starts (the curve shifts by it).
+    /// </summary>
+    [DataField]
+    public Dictionary<ProtoId<DamageTypePrototype>, float> DamageTypeOffsets = new();
+
+    /// <summary>
+    /// Corvinella - base chance of the curve (before the bone and damage type multipliers).
+    /// </summary>
+    public float BaseChance(float integrity, float cap, float bonePenalty, float offset)
+    {
+        return 1f - (MathF.Pow(integrity + offset, IntegrityExponent) / cap - 1f) * bonePenalty;
+    }
+
     public override FixedPoint2? Calculate(in TraumaChanceArgs args)
     {
         var em = args.EntityManager;
@@ -173,10 +182,15 @@ public sealed partial class DismembermentChance : TraumaChance
             && em.TryGetComponent(bone, out BoneComponent? boneComp))
             multiplier = BoneMultipliers.GetValueOrDefault(boneComp.BoneSeverity, 1f);
 
-        if (DamageTypeMultipliers.Count > 0
+        var offset = 0f; // Corvinella
+        if ((DamageTypeMultipliers.Count > 0 || DamageTypeOffsets.Count > 0) // Corvinella - offsets
             && em.TryGetComponent(args.Inflicter, out WoundComponent? inflicterWound))
+        {
             multiplier *= DamageTypeMultipliers.GetValueOrDefault(inflicterWound.DamageType, 1f);
+            offset = DamageTypeOffsets.GetValueOrDefault(inflicterWound.DamageType, 0f); // Corvinella
+        }
 
-        return (1f - (MathF.Pow(target.Comp.WoundableIntegrity.Float(), IntegrityExponent) / target.Comp.IntegrityCap - 1f) * bonePenalty) * multiplier;
+        // Corvinella - the curve moved into BaseChance, shifted by the damage type offset.
+        return FixedPoint2.New(BaseChance(target.Comp.WoundableIntegrity.Float(), target.Comp.IntegrityCap.Float(), bonePenalty.Float(), offset) * multiplier);
     }
 }

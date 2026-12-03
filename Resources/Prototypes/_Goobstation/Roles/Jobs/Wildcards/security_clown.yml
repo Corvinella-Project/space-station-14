@@ -36,7 +36,7 @@
       snore: /Audio/Voice/Misc/silly_snore.ogg
       interval: 10
   - !type:AddImplantSpecial
-    implants: [ SadTromboneImplant, MindShieldImplant ]
+    implants: [ SadTromboneImplant, MindShieldImplant, PainkillerImplant ] # Corvinella - painkiller chip
 
 - type: startingGear
   id: SecurityClownGear

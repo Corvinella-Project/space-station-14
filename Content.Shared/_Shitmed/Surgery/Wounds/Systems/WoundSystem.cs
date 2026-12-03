@@ -57,6 +57,8 @@ public sealed partial class WoundSystem : EntitySystem
     [Dependency] private readonly ThrowingSystem _throwing = default!;
     [Dependency] private readonly InventorySystem _inventory = default!;
     [Dependency] private readonly TraumaSystem _trauma = default!;
+    [Dependency] private readonly Content.Shared._Grit.Organs.OrganSystem _organs = default!; // Corvinella
+    [Dependency] private readonly Content.Shared._Grit.Health.HealthRulesSystem _health = default!; // Corvinella - per part regen limits
     private float _medicalHealingTickrate = 0.5f;
     private TimeSpan _minimumTimeBeforeHeal = TimeSpan.FromSeconds(2f);
 
@@ -148,7 +150,7 @@ public sealed partial class WoundSystem : EntitySystem
 
             body.HealAt = _timing.CurTime + TimeSpan.FromSeconds(1f / _medicalHealingTickrate);
             foreach (var woundable in GetAllWoundableChildren(rootPart.Value))
-                if (woundable.Comp.CanHealDamage || woundable.Comp.CanHealBleeds)
+                if (_health.CanNaturallyHeal(woundable, woundable.Comp) || woundable.Comp.CanHealBleeds) // Corvinella - per part regen limit
                     _woundJobQueue.EnqueueJob(new WoundJob(this, woundable, ent, WoundJobTime));
         }
     }
@@ -158,7 +160,7 @@ public sealed partial class WoundSystem : EntitySystem
         if (woundable.Comp.CanHealBleeds)
             TryHealBleedingWounds(woundable, (float) -woundable.Comp.BleedingTreatmentAbility, out _, woundable);
 
-        if (!woundable.Comp.CanHealDamage)
+        if (!_health.CanNaturallyHeal(woundable, woundable.Comp)) // Corvinella - per part regen limit instead of integrity > 45
             return;
 
         var healableCount = 0;
@@ -184,6 +186,7 @@ public sealed partial class WoundSystem : EntitySystem
 
             var damageType = wound.Comp.DamageType;
             var adjustedHealAmount = ApplyHealingRateMultipliers(wound, woundable, healAmount);
+            adjustedHealAmount *= _organs.GetNaturalHealMultiplier(bodyEnt, wound.Comp.DamageGroup); // Corvinella - damaged kidneys / liver
 
             if (adjustedHealAmount != 0)
                 anythingToHeal = true;

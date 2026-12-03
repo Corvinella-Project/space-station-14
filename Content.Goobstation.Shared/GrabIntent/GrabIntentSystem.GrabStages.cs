@@ -337,6 +337,10 @@ public sealed partial class GrabIntentSystem
         if (puller.Comp2.GrabVirtualItemStageCount.TryGetValue(puller.Comp2.GrabStage, out var stageCount))
             targetCount += stageCount;
 
+        // Corvinella - a knife in the other hand holds the throat of a suffocating grab instead of a free hand
+        if (_neckCut.TryUseKnifeAsGrabHand(puller.Owner, pullable.Owner, puller.Comp2.GrabStage))
+            targetCount = Math.Max(0, targetCount - 1);
+
         var pullBaseline = puller.Comp1.NeedsHands ? 1 : 0;
         var grabManaged = GetGrabVirtualItems(puller.Owner, pullable.Owner).Skip(pullBaseline).ToList();
         var delta = targetCount - grabManaged.Count;

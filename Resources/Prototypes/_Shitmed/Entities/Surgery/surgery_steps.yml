@@ -324,6 +324,11 @@
     - type: IncisionOpen
     - type: BodyPartReattached
     - type: InternalBleedersClamped
+    # Corvinella - leftovers of an unfinished special trauma treatment
+    - type: NeckVesselsClamped
+    - type: InternalBleedExposed
+    - type: InternalBleedClamped
+    - type: InternalBleedSutured
     duration: 2
   - type: Sprite
     sprite: _Shitmed/Objects/Specific/Medical/Surgery/cautery.rsi
