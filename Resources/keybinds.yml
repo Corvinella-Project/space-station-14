@@ -226,6 +226,29 @@ binds:
   key: MouseLeft
   canFocus: true
   mod1: Shift
+# <Corvinella> - combat. All of these only take the key in combat mode; otherwise it does what it did before.
+- function: CombatKick # Shift+LMB: higher priority than examine
+  type: State
+  key: MouseLeft
+  canFocus: true
+  mod1: Shift
+  priority: 10
+- function: CombatDodge # Shift+Space: outside combat mode Space and Shift keep working
+  type: State
+  key: Space
+  mod1: Shift
+  allowSubCombs: true
+- function: CombatPowerAttack # Shift+RMB: outside combat mode the right click works as before
+  type: State
+  key: MouseRight
+  mod1: Shift
+  canFocus: true
+  allowSubCombs: true
+- function: CombatBlock # F: outside combat mode F keeps flipping objects / smart-equipping as before
+  type: State
+  key: F
+  priority: 10
+# </Corvinella>
 - function: ActivateItemInWorld
   type: State
   key: E

@@ -31,7 +31,7 @@
         stomach: OrganVoxStomach
         liver: OrganVoxLiver
         kidneys: OrganVoxKidneys
-        butt: Butt # Goob
+        # butt: Butt # Corvinella - the butt is not a body organ anymore (admin spawn only)
     right arm:
       part: RightArmVox
       connections:

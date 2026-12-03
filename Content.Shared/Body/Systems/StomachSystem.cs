@@ -16,6 +16,7 @@ namespace Content.Shared.Body.Systems
     {
         [Dependency] private readonly IGameTiming _gameTiming = default!;
         [Dependency] private readonly SharedSolutionContainerSystem _solutionContainerSystem = default!;
+        [Dependency] private readonly Content.Shared._Grit.Organs.OrganSystem _organs = default!; // Corvinella
 
         public const string DefaultSolutionName = "stomach";
 
@@ -65,11 +66,12 @@ namespace Content.Shared.Body.Systems
                     continue;
 
                 var transferSolution = new Solution();
+                var digestion = _organs.GetDigestionMultiplier(body); // Corvinella - damaged stomach
 
                 var queue = new RemQueue<StomachComponent.ReagentDelta>();
                 foreach (var delta in stomach.ReagentDeltas)
                 {
-                    delta.Increment(stomach.AdjustedUpdateInterval);
+                    delta.Increment(stomach.AdjustedUpdateInterval * digestion); // Corvinella
                     if (delta.Lifetime > stomach.DigestionDelay)
                     {
                         if (stomachSolution.TryGetReagent(delta.ReagentQuantity.Reagent, out var reagent))
@@ -94,6 +96,7 @@ namespace Content.Shared.Body.Systems
 
                 // Transfer everything to the body solution!
                 _solutionContainerSystem.TryAddSolution(bodySolution.Value, transferSolution);
+                _organs.OnDigested(body, transferSolution.Volume); // Corvinella - damaged liver
             }
         }
 

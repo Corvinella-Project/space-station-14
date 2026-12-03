@@ -57,6 +57,13 @@ public sealed partial class BlockingSystem
         if (!_toggle.IsActivated(item)) // Goobstation
             return;
 
+        // <Corvinella> - a melee hit taken on the combat «Блок» isn't blocked by the shield a second time
+        var attemptEv = new Content.Shared._Grit.Combat.CombatShieldBlockAttemptEvent(uid);
+        RaiseLocalEvent(item, ref attemptEv);
+        if (attemptEv.Cancelled)
+            return;
+        // </Corvinella>
+
         var blockFraction = blocking.IsBlocking ? blocking.ActiveBlockFraction : blocking.PassiveBlockFraction;
         blockFraction = Math.Clamp(blockFraction, 0, 1);
         _damageable.TryChangeDamage((item, dmgComp), blockFraction * args.OriginalDamage);

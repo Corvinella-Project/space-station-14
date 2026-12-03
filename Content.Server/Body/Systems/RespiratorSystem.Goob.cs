@@ -37,6 +37,10 @@ public sealed partial class RespiratorSystem
 
         if (respirator.Saturation < respirator.SuffocationThreshold)
             return false;
+
+        // Corvinella - chest pain stops the breathing for a while
+        if (HasComp<Content.Shared._Grit.Pain.PainApneaComponent>(uid))
+            return false;
         if (TryComp<GrabbableComponent>(uid, out var grabbable)
             && grabbable.GrabStage == GrabStage.Suffocate)
             return false;

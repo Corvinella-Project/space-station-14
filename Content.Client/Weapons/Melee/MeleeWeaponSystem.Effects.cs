@@ -27,6 +27,11 @@ public sealed partial class MeleeWeaponSystem
         if (!Timing.IsFirstTimePredicted)
             return;
 
+        // <Corvinella> - a wound-up swing resolves on the server and its lunge reaches the attacker too: nothing to animate without a sprite
+        if (!HasComp<SpriteComponent>(user))
+            return;
+        // </Corvinella>
+
         var lunge = GetLungeAnimation(localPos);
 
         // Stop any existing lunges on the user.

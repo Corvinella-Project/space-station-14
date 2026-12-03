@@ -64,7 +64,7 @@
   - Cargo
   special:
   - !type:AddImplantSpecial
-    implants: [ MindShieldImplant, BluespaceLifelineImplant ] 
+    implants: [ MindShieldImplant, BluespaceLifelineImplant, PainkillerImplant ] # Corvinella - painkiller chip
   - !type:AddComponentSpecial
     components:
       - type: CommandStaff

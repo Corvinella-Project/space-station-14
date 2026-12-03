@@ -121,6 +121,7 @@
     - Dismemberment # seems rather reasonable. Wear armour, guys
     - VeinsDamage
     - NerveDamage
+    - OrganDamage # Corvinella - chest slashes can hurt organs, armour protects as usual
     traumasChances:
       Dismemberment: 0.2
       OrganDamage: 0

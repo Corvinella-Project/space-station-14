@@ -93,7 +93,8 @@ public sealed partial class RespiratorSystem : EntitySystem // Goob - made parti
             var multiplier = ShitmedGetSaturationLossMultiplier((uid, respirator));
             UpdateSaturation(uid, multiplier * (float) respirator.UpdateInterval.TotalSeconds, respirator); // Goob - use multiplier instead of just negating. from deltaV
 
-            if (!_mobState.IsIncapacitated(uid) && !HasComp<DebrainedComponent>(uid)) // Goob - Cannot breathe when no brain. shitmed
+            if (!_mobState.IsIncapacitated(uid) && !HasComp<DebrainedComponent>(uid) // Goob - Cannot breathe when no brain. shitmed
+                && !HasComp<Content.Shared._Grit.SoftCrit.SoftCritStateComponent>(uid)) // Corvinella - no breathing in soft crit, like in crit
             {
                 switch (respirator.Status)
                 {
@@ -191,7 +192,8 @@ public sealed partial class RespiratorSystem : EntitySystem // Goob - made parti
     /// </summary>
     public bool IsBreathing(Entity<RespiratorComponent?> ent)
     {
-        if (_mobState.IsIncapacitated(ent))
+        if (_mobState.IsIncapacitated(ent)
+            || HasComp<Content.Shared._Grit.SoftCrit.SoftCritStateComponent>(ent)) // Corvinella - soft crit
             return false;
 
         if (!Resolve(ent, ref ent.Comp))

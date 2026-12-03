@@ -42,7 +42,60 @@ public sealed partial class PartStatusControl : UIWidget
         };
         MouseFilter = MouseFilterMode.Stop;
         OnKeyBindDown += OnClicked;
+        CreatePainOutlines(); // Corvinella
     }
+
+    // Corvinella start - limb pain outlines drawn over the severity textures
+    private readonly Dictionary<TargetBodyPart, TextureRect> _painOutlines = new();
+
+    private void CreatePainOutlines()
+    {
+        if (DollHead.Parent is not { } parent)
+            return;
+
+        foreach (var (part, doll) in _partStatusControls)
+        {
+            var outline = new TextureRect
+            {
+                Stretch = doll.Stretch,
+                SetSize = doll.SetSize,
+                Visible = false,
+                MouseFilter = MouseFilterMode.Ignore,
+            };
+            parent.AddChild(outline);
+            _painOutlines[part] = outline;
+        }
+    }
+
+    /// <summary>
+    /// Sets the pain outline color of every part: 1 yellow, 2 orange, 3 red, otherwise hidden.
+    /// Null hides all outlines.
+    /// </summary>
+    public void SetPainOutlines(IReadOnlyDictionary<TargetBodyPart, byte>? levels)
+    {
+        foreach (var (part, outline) in _painOutlines)
+        {
+            byte level = 0;
+            if (levels != null)
+                levels.TryGetValue(part, out level);
+
+            outline.Visible = level > 0;
+            if (level > 0 && outline.Texture == null) // textures are loaded lazily, entity systems don't exist yet in the constructor
+            {
+                var name = (Enum.GetName(typeof(TargetBodyPart), part) ?? "Unknown").ToLowerInvariant();
+                outline.Texture = _controller.GetTexture(new SpriteSpecifier.Rsi(
+                    new ResPath("/Textures/_Grit/Interface/PainOutline/outline.rsi"), name));
+            }
+
+            outline.ModulateSelfOverride = level switch
+            {
+                1 => Color.FromHex("#FFE14D"),
+                2 => Color.FromHex("#FF8A1F"),
+                _ => Color.FromHex("#FF2A2A"),
+            };
+        }
+    }
+    // Corvinella end
 
     public void SetTextures(Dictionary<TargetBodyPart, WoundableSeverity> state)
     {
@@ -53,6 +106,8 @@ public sealed partial class PartStatusControl : UIWidget
             var texture = new SpriteSpecifier.Rsi(new ResPath($"/Textures/_Shitmed/Interface/Targeting/Status/{enumName.ToLowerInvariant()}.rsi"), $"{enumName.ToLowerInvariant()}_{enumValue}");
             _partStatusControls[bodyPart].Texture = _controller.GetTexture(texture);
         }
+
+        UserInterfaceManager.GetUIController<Content.Client._Grit.Pain.PainOutlineUIController>().Refresh(this); // Corvinella
     }
 
     private void OnClicked(GUIBoundKeyEventArgs args)

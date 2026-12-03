@@ -1,0 +1,27 @@
+<!--
+SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+		<OutputPath>../bin/Content.Client/</OutputPath>
+		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+		<!-- NuGet audit advisories (e.g. engine-pinned SixLabors.ImageSharp) must not break the build -->
+		<WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+		<Configurations>Debug;Release;Tools;DebugOpt</Configurations>
+		<Platforms>AnyCPU</Platforms>
+	</PropertyGroup>
+	<Import Project="../MSBuild/Content.props" />
+
+	<ItemGroup>
+		<ProjectReference Include="../Content.Client/Content.Client.csproj" />
+		<ProjectReference Include="../Content.Grit.Shared/Content.Grit.Shared.csproj" />
+	</ItemGroup>
+
+	<Import Project="../RobustToolbox/Imports/Client.props" />
+	<Import Project="../RobustToolbox/Imports/Shared.props" />
+	<Import Project="../RobustToolbox/MSBuild/Robust.Properties.targets" />
+	<Import Project="../RobustToolbox/MSBuild/XamlIL.targets" />
+	<Import Project="../RobustToolbox/MSBuild/Robust.EntitySystemSubscriptionsGenerator.targets" />
+</Project>

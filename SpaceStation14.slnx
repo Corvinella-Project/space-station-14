@@ -60,6 +60,12 @@
   <Project Path="Content.Goobstation.UIKit/Content.Goobstation.UIKit.csproj" />
   <Project Path="Content.ModuleManager/Content.ModuleManager.csproj" />
   <!-- </Goob End> -->
+  <!-- <Corvinella> -->
+  <Project Path="Content.Grit.Common/Content.Grit.Common.csproj" />
+  <Project Path="Content.Grit.Shared/Content.Grit.Shared.csproj" />
+  <Project Path="Content.Grit.Server/Content.Grit.Server.csproj" />
+  <Project Path="Content.Grit.Client/Content.Grit.Client.csproj" />
+  <!-- </Corvinella> -->
   <Project Path="Content.Tests/Content.Tests.csproj" />
   <Project Path="Content.Tools/Content.Tools.csproj" />
   <Project Path="Content.YAMLLinter/Content.YAMLLinter.csproj" />

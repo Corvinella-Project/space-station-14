@@ -12,6 +12,7 @@ using Content.Shared.Database;
 using Content.Shared.Destructible;
 using Content.Shared.Effects;
 using Content.Shared.Projectiles;
+using Content.Shared.Random.Helpers; // Corvinella
 using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Shared.Network;
 using Robust.Shared.Physics;
@@ -181,7 +182,20 @@ public sealed class PredictedProjectileSystem : EntitySystem
             targetPart = TargetBodyPart.Chest;
         // Goob end
 
-        var damaged = _damageable.TryChangeDamage((target, damageableComponent), ev.Damage, out var damage, component.IgnoreResistances, origin: component.Shooter, targetPart: targetPart); // Goob - add shitmed targeting targetPart
+        // Corvinella-start - a shot aimed at the chest sometimes goes to another body part. The random is predicted:
+        // the same tick and the same projectile / target give the same part on the client and the server.
+        var canMiss = true;
+        if (targetPart is null or TargetBodyPart.Chest
+            && HasComp<TargetingComponent>(target)
+            && _gun.RollChestScatter(component.Shooter,
+                SharedRandomExtensions.PredictedRandom(_timing, GetNetEntity(uid), GetNetEntity(target))) is { } scatter)
+        {
+            targetPart = scatter;
+            canMiss = false; // exactly that part, not the weighted "miss to the chest" of the aimed part
+        }
+        // Corvinella-end
+
+        var damaged = _damageable.TryChangeDamage((target, damageableComponent), ev.Damage, out var damage, component.IgnoreResistances, origin: component.Shooter, targetPart: targetPart, canMiss: canMiss); // Goob - add shitmed targeting targetPart // Corvinella - canMiss
         var deleted = Deleted(target);
         DamageSpecifier? modifiedDamage = damaged ? damage : null;
 

@@ -45,6 +45,7 @@ namespace Content.Shared.Nutrition.EntitySystems;
 /// </summary>
 public sealed partial class IngestionSystem : EntitySystem
 {
+    [Dependency] private readonly Content.Shared._Grit.Pain.BodyPainSystem _bodyPain = default!; // Corvinella
     [Dependency] private readonly IPrototypeManager _proto = default!;
     [Dependency] private readonly ISharedAdminLogManager _adminLogger = default!;
     [Dependency] private readonly EntityWhitelistSystem _whitelistSystem = default!;
@@ -62,6 +63,7 @@ public sealed partial class IngestionSystem : EntitySystem
     [Dependency] private readonly SharedBodySystem _body = default!;
     [Dependency] private readonly ReactiveSystem _reaction = default!;
     [Dependency] private readonly StomachSystem _stomach = default!;
+    [Dependency] private readonly Content.Shared._Grit.Traumas.SpecialTraumaSystem _traumas = default!; // Corvinella
 
     /// <inheritdoc/>
     public override void Initialize()
@@ -129,6 +131,10 @@ public sealed partial class IngestionSystem : EntitySystem
         RaiseLocalEvent(ingested, ref eatEv);
 
         if (eatEv.Cancelled)
+            return false;
+
+        // Corvinella - a pill may slip out of a painful hand
+        if (ingest && HasComp<Content.Shared.Chemistry.Components.PillComponent>(ingested) && _bodyPain.TryFumble(user, ingested))
             return false;
 
         var ingestionEv = new AttemptIngestEvent(user, ingested, ingest);
@@ -276,6 +282,7 @@ public sealed partial class IngestionSystem : EntitySystem
         if (!CanConsume(args.User, entity, args.Ingested, out var solution, out var time))
             return;
 
+        time = (time ?? TimeSpan.Zero) * _traumas.GetIngestDelayMultiplier(entity); // Corvinella - dislocated jaw
         if (!_doAfter.TryStartDoAfter(GetEdibleDoAfterArgs(args.User, entity, food, time ?? TimeSpan.Zero)))
             return;
 

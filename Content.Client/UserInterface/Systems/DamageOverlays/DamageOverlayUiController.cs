@@ -18,6 +18,8 @@ using Robust.Shared.Player;
 using Content.Shared._Shitmed.Medical.Surgery.Consciousness.Components;
 using Content.Shared._Shitmed.Medical.Surgery.Consciousness.Systems;
 using Content.Shared.Body.Components;
+using Content.Shared._Grit.Pain; // Corvinella
+using Content.Shared._Grit.SoftCrit; // Corvinella
 
 namespace Content.Client.UserInterface.Systems.DamageOverlays;
 
@@ -39,6 +41,8 @@ public sealed class DamageOverlayUiController : UIController
         SubscribeLocalEvent<LocalPlayerDetachedEvent>(OnPlayerDetached);
         SubscribeLocalEvent<MobStateChangedEvent>(OnMobStateChanged);
         SubscribeNetworkEvent<MobThresholdChecked>(OnThresholdCheck); // Shitmed Change
+        SubscribeLocalEvent<LocalPainUpdatedEvent>(_ => UpdateLocalOverlays()); // Corvinella
+        SubscribeLocalEvent<LocalSoftCritChangedEvent>(_ => UpdateLocalOverlays()); // Corvinella
     }
 
     private void OnPlayerAttach(LocalPlayerAttachedEvent args)
@@ -73,6 +77,49 @@ public sealed class DamageOverlayUiController : UIController
 
         UpdateOverlays(entity.Value);
     }
+
+    // Corvinella start
+    private void UpdateLocalOverlays()
+    {
+        if (_playerManager.LocalEntity is { } local)
+            UpdateOverlays(local);
+    }
+
+    /// <summary>
+    /// Pain overlay from the general pain and a softer crit vignette for the soft crit.
+    /// Returns false when the entity doesn't use the Corvinella pain.
+    /// </summary>
+    private bool TryOverlay(EntityUid entity, ConsciousnessComponent consciousness)
+    {
+        var hasPain = EntityManager.TryGetComponent<PainComponent>(entity, out var pain);
+        var hasSoftCrit = EntityManager.TryGetComponent<SoftCritStateComponent>(entity, out var softCrit);
+        if (!hasPain && !hasSoftCrit)
+            return false;
+
+        _overlay.CritLevel = 0;
+        _overlay.DeadLevel = 0;
+        _overlay.PainLevel = 0;
+        _overlay.OxygenLevel = 0;
+
+        if (pain != null && !pain.Ignored)
+        {
+            var level = Math.Clamp((pain.GeneralPain.Float() - 20f) / 200f, 0f, 1f);
+            _overlay.PainLevel = level < 0.05f ? 0f : level;
+        }
+
+        if (_consciousness.TryGetNerveSystem(entity, out var nerveSys) &&
+            _consciousness.TryGetConsciousnessModifier(entity, nerveSys.Value, out var modifier, "Suffocation") &&
+            consciousness.Cap > consciousness.Threshold)
+        {
+            _overlay.OxygenLevel = FixedPoint2.Min(1f, modifier.Value.Change / (consciousness.Cap - consciousness.Threshold)).Float();
+        }
+
+        if (softCrit != null)
+            _overlay.OxygenLevel = MathF.Max(_overlay.OxygenLevel, 0.55f + 0.3f * softCrit.Progress);
+
+        return true;
+    }
+    // Corvinella end
 
     private void ClearOverlay()
     {
@@ -166,6 +213,9 @@ public sealed class DamageOverlayUiController : UIController
                 // Why the fuck is this the correct formatting??? Im gonna fucking kill someone.
                 case MobState.Alive:
                     {
+                        if (TryOverlay(entity, consciousness)) // Corvinella
+                            break;
+
                         _overlay.CritLevel = 0;
                         _overlay.DeadLevel = 0;
 

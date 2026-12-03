@@ -1,0 +1,239 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Corvinella - treatment of the special traumas (SpecialTraumaSystem).
+# Internal bleeding: retractor, hemostat, vessel repair, cautery, then close the incision. There is no FixOVein
+# tool in this codebase, the vessel repair step uses Stitches (suture thread).
+# Crude surgeries (CrudeSurgery) work on a standing patient and on yourself, no surgical tools needed.
+
+# Surgeries
+
+- type: entity
+  parent: BasePartSurgery
+  id: SurgeryResetJaw
+  name: Reset the jaw
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Surgery
+    steps:
+    - SurgeryStepResetJaw
+  - type: SurgeryPartCondition
+    parts: [ Head ]
+  - type: SpecialTraumaCondition
+    trauma: Dislocation
+  - type: CrudeSurgery
+
+- type: entity
+  parent: BasePartSurgery
+  id: SurgeryResetDislocation
+  name: Reset the dislocation
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Surgery
+    steps:
+    - SurgeryStepResetDislocation
+  - type: SurgeryPartCondition
+    parts: [ Arm, Hand, Leg, Foot ]
+  - type: SpecialTraumaCondition
+    trauma: Dislocation
+  - type: CrudeSurgery
+
+- type: entity
+  parent: BasePartSurgery
+  id: SurgeryCauterizeNeck
+  name: Cauterize the cut throat
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Surgery
+    steps:
+    - SurgeryStepCauterizeNeck
+  - type: SurgeryPartCondition
+    parts: [ Head ]
+  - type: SpecialTraumaCondition
+    trauma: NeckCut
+  - type: CrudeSurgery
+
+- type: entity
+  parent: BasePartSurgery
+  id: SurgerySutureNeck
+  name: Suture the cut throat
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Surgery
+    requirement: SurgeryOpenIncision
+    steps:
+    - SurgeryStepClampNeckVessels
+    - SurgeryStepSutureNeck
+  - type: SurgeryPartCondition
+    parts: [ Head ]
+  - type: SpecialTraumaCondition
+    trauma: NeckCut
+
+- type: entity
+  parent: BasePartSurgery
+  id: SurgeryInternalBleeding
+  name: Stop the internal bleeding
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Surgery
+    requirement: SurgeryOpenIncision
+    steps:
+    - SurgeryStepExposeVessel
+    - SurgeryStepClampVessel
+    - SurgeryStepSutureVessel
+    - SurgeryStepSealVessel
+  - type: SpecialTraumaCondition
+    trauma: InternalBleeding
+
+# Steps
+
+- type: entity
+  parent: SurgeryStepBase
+  id: SurgeryStepResetJaw
+  name: Reset the jaw
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: SurgeryStep
+    duration: 3
+  - type: CrudeTreatmentStep
+    trauma: Dislocation
+    selfPain: 30
+    otherPain: 15
+  - type: Sprite
+    sprite: _Shitmed/Objects/Specific/Medical/Surgery/bonesetter.rsi
+    state: bonesetter
+
+- type: entity
+  parent: SurgeryStepBase
+  id: SurgeryStepResetDislocation
+  name: Reset the joint
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: SurgeryStep
+    duration: 3
+  - type: CrudeTreatmentStep
+    trauma: Dislocation
+    selfPain: 30
+    otherPain: 15
+  - type: Sprite
+    sprite: _Shitmed/Objects/Specific/Medical/Surgery/bonesetter.rsi
+    state: bonesetter
+
+- type: entity
+  parent: SurgeryStepBase
+  id: SurgeryStepCauterizeNeck
+  name: Cauterize the wound with a hot item
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: SurgeryStep
+    duration: 4
+  - type: CrudeTreatmentStep
+    trauma: NeckCut
+    selfPain: 30
+    otherPain: 30
+    requiredHeat: 5
+    heatDamage: 10
+  - type: Sprite
+    sprite: _Shitmed/Objects/Specific/Medical/Surgery/cautery.rsi
+    state: cautery
+
+- type: entity
+  parent: SurgeryStepBase
+  id: SurgeryStepClampNeckVessels
+  name: Clamp the vessels of the throat
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: SurgeryStep
+    tool:
+    - type: Hemostat
+    add:
+    - type: NeckVesselsClamped
+    duration: 3
+  - type: Sprite
+    sprite: _Shitmed/Objects/Specific/Medical/Surgery/hemostat.rsi
+    state: hemostat
+
+- type: entity
+  parent: SurgeryStepBase
+  id: SurgeryStepSutureNeck
+  name: Suture the throat
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: SurgeryStep
+    tool:
+    - type: Stitches
+    duration: 5
+  - type: TraumaTreatmentStep
+    trauma: NeckCut
+    removeMarkers:
+    - type: NeckVesselsClamped
+  - type: Sprite
+    sprite: _Shitmed/Objects/Specific/Medical/Surgery/stitches.rsi
+    state: stitches
+
+- type: entity
+  parent: SurgeryStepBase
+  id: SurgeryStepExposeVessel
+  name: Expose the bleeding vessel
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: SurgeryStep
+    tool:
+    - type: Retractor
+    add:
+    - type: InternalBleedExposed
+    duration: 3
+  - type: Sprite
+    sprite: _Shitmed/Objects/Specific/Medical/Surgery/retractor.rsi
+    state: retractor
+
+- type: entity
+  parent: SurgeryStepBase
+  id: SurgeryStepClampVessel
+  name: Clamp the bleeding vessel
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: SurgeryStep
+    tool:
+    - type: Hemostat
+    add:
+    - type: InternalBleedClamped
+    duration: 3
+  - type: Sprite
+    sprite: _Shitmed/Objects/Specific/Medical/Surgery/hemostat.rsi
+    state: hemostat
+
+- type: entity
+  parent: SurgeryStepBase
+  id: SurgeryStepSutureVessel
+  name: Repair the vessel
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: SurgeryStep
+    tool:
+    - type: Stitches
+    add:
+    - type: InternalBleedSutured
+    duration: 4
+  - type: Sprite
+    sprite: _Shitmed/Objects/Specific/Medical/Surgery/stitches.rsi
+    state: stitches
+
+- type: entity
+  parent: SurgeryStepBase
+  id: SurgeryStepSealVessel
+  name: Seal the vessel
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: SurgeryStep
+    tool:
+    - type: Cautery
+    duration: 3
+  - type: TraumaTreatmentStep
+    trauma: InternalBleeding
+    removeMarkers:
+    - type: InternalBleedExposed
+    - type: InternalBleedClamped
+    - type: InternalBleedSutured
+  - type: Sprite
+    sprite: _Shitmed/Objects/Specific/Medical/Surgery/cautery.rsi
+    state: cautery

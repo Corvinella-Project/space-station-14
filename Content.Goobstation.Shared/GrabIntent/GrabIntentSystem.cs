@@ -50,6 +50,7 @@ public sealed partial class GrabIntentSystem : EntitySystem
     [Dependency] private PullingSystem _pulling = default!;
     [Dependency] private ThrowingSystem _throwing = default!;
     [Dependency] private GrabThrownSystem _grabThrown = default!;
+    [Dependency] private Content.Goobstation.Shared._Grit.NeckCut.NeckCutGrabSystem _neckCut = default!; // Corvinella
 
     private readonly SoundPathSpecifier _thudswoosh = new("/Audio/Effects/thudswoosh.ogg");
 

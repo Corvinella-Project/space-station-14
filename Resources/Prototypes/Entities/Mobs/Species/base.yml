@@ -11,6 +11,7 @@
   id: BaseMobSpecies
   abstract: true
   components:
+  - type: SoftCrit # Corvinella
   - type: Sprite
     layers:
     - map: [ "enum.HumanoidVisualLayers.TailBehind" ] # Floof

@@ -21,6 +21,7 @@ using Robust.Shared.Utility;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Content.Goobstation.Common.SecondSkin;
+using Content.Shared._Grit.Organs; // Corvinella
 
 namespace Content.Shared._Shitmed.Medical.Surgery.Traumas.Systems;
 
@@ -700,7 +701,10 @@ public partial class TraumaSystem
             || Comp<BodyPartComponent>(target).Body is { } body && AtBodyLimit(body, proto))
             return;
 
-        var targetChosen = SelectTraumaTarget(target, proto.Target);
+        // Corvinella - organ damage picks its organ by part and damage type, living organs only
+        var targetChosen = traumaType == OrganDamage
+            ? _organTrauma.SelectOrgan(target, CompOrNull<WoundComponent>(inflicter)?.DamageType)
+            : SelectTraumaTarget(target, proto.Target);
         if (targetChosen == null)
             return;
 
@@ -791,12 +795,7 @@ public partial class TraumaSystem
         }
         else if (args.TraumaType == OrganDamage)
         {
-            var traumaEnt = AddTrauma(targetChosen, target, inflicter, OrganDamage, severity);
-
-            if (traumaEnt != EntityUid.Invalid
-                && !TryChangeOrganDamageModifier(targetChosen, severity, traumaEnt, "WoundableDamage"))
-                TryCreateOrganDamageModifier(targetChosen, severity, traumaEnt, "WoundableDamage");
-
+            ApplyOrganDamage(target, inflicter, targetChosen, severity); // Corvinella
             args.Handled = true;
         }
         else if (args.TraumaType == NerveDamage)
@@ -843,4 +842,41 @@ public partial class TraumaSystem
     }
 
     #endregion
+
+    // Corvinella start
+    /// <summary>
+    /// Corvinella - deals an OrganDamage trauma of <paramref name="severity"/> wound growth to <paramref name="organ"/>:
+    /// the organ loses <see cref="OrganTraumaSystem.OrganDamageMultiplier"/> times as much integrity.
+    /// An organ that lives in another part than the hit one (the stomach hit through the chest) gets its trauma
+    /// on its own part, so the "Heal Organs" surgery of that part repairs it.
+    /// </summary>
+    public EntityUid ApplyOrganDamage(Entity<WoundableComponent> woundable,
+        Entity<TraumaInflicterComponent> inflicter,
+        EntityUid organ,
+        FixedPoint2 severity)
+    {
+        var host = woundable;
+        var hostInflicter = inflicter;
+        if (_container.TryGetContainingContainer((organ, Transform(organ), MetaData(organ)), out var container)
+            && container.Owner != woundable.Owner
+            && TryComp<WoundableComponent>(container.Owner, out var organPart))
+        {
+            if (!_wound.TryInduceWound(container.Owner, "Blunt", 0f, out var hostWound, organPart))
+                return EntityUid.Invalid;
+
+            host = (container.Owner, organPart);
+            hostInflicter = (hostWound.Value.Owner, EnsureComp<TraumaInflicterComponent>(hostWound.Value.Owner));
+        }
+
+        var traumaEnt = AddTrauma(organ, host, hostInflicter, OrganDamage, severity);
+        if (traumaEnt == EntityUid.Invalid)
+            return traumaEnt;
+
+        var damage = severity * OrganTraumaSystem.OrganDamageMultiplier;
+        if (!TryChangeOrganDamageModifier(organ, damage, traumaEnt, "WoundableDamage"))
+            TryCreateOrganDamageModifier(organ, damage, traumaEnt, "WoundableDamage");
+
+        return traumaEnt;
+    }
+    // Corvinella end
 }

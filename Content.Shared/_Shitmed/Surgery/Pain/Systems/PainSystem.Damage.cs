@@ -24,12 +24,14 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Content.Shared._Shitmed.Medical.Surgery.Traumas.Systems;
+using Content.Shared._Grit.Pain; // Corvinella
 
 namespace Content.Shared._Shitmed.Medical.Surgery.Pain.Systems;
 
 public partial class PainSystem
 {
     private const double PainJobTime = 0.005;
+    private readonly Dictionary<EntityUid, FixedPoint2> _parts = new(); // Corvinella
     private readonly JobQueue _painJobQueue = new(PainJobTime);
 
     #region Public API
@@ -740,6 +742,27 @@ public partial class PainSystem
 
         var newPain = FixedPoint2.Clamp(woundPain, 0, nerveSys.SoftPainCap) + totalPain - woundPain;
 
+        // Corvinella start - per-limb pain: every limb keeps its own pain, the general pain is half of their sum
+        if (_bodyPain.UsesLimbPain(organ.Body.Value))
+        {
+            _parts.Clear();
+            var suppression = FixedPoint2.Zero;
+            var other = FixedPoint2.Zero;
+            foreach (var modifier in nerveSys.Modifiers)
+            {
+                var applied = ApplyModifiersToPain(modifier.Key.Item1, modifier.Value.Change, nerveSys, modifier.Value.PainDamageType);
+                if (applied < 0)
+                    suppression -= applied;
+                else if (HasComp<NerveComponent>(modifier.Key.Item1))
+                    _parts[modifier.Key.Item1] = _parts.GetValueOrDefault(modifier.Key.Item1) + applied;
+                else
+                    other += applied;
+            }
+
+            newPain = _bodyPain.CalculateNerveSystemPain(organ.Body.Value, nerveSys, _parts, suppression, other);
+        }
+        // Corvinella end
+
         nerveSys.UpdateTime = _timing.CurTime + nerveSys.ThresholdUpdateTime;
         if (nerveSys.Pain != newPain)
             nerveSys.ReactionUpdateTime = _timing.CurTime + nerveSys.PainReactionTime;
@@ -758,7 +781,7 @@ public partial class PainSystem
         _consciousness.SetConsciousnessModifier(
             organ.Body.Value,
             uid,
-            -nerveSys.Pain,
+            _bodyPain.UsesLimbPain(organ.Body.Value) ? FixedPoint2.Zero : -nerveSys.Pain, // Corvinella - limb pain does not touch consciousness
             identifier: PainModifierIdentifier,
             type: ConsciousnessModType.Pain);
     }
@@ -874,7 +897,12 @@ public partial class PainSystem
 
         var nearestReflex = PainThresholdTypes.None;
         nerveSys.SortedPainThresholds ??= nerveSys.PainThresholds.OrderByDescending(kv => kv.Value).ToArray();
-        foreach (var (reflex, threshold) in nerveSys.SortedPainThresholds)
+        // Corvinella - limb pain bodies use the 40 / 80 / 160 / 220 reflex thresholds of the general pain
+        var sortedThresholds = TryComp<OrganComponent>(uid, out var painOrgan) && painOrgan.Body is { } painBody &&
+                               _bodyPain.UsesLimbPain(painBody)
+            ? BodyPainSystem.ReflexThresholds
+            : nerveSys.SortedPainThresholds;
+        foreach (var (reflex, threshold) in sortedThresholds)
         {
             if (painInput < threshold)
                 continue;

@@ -1,0 +1,351 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Corvinella - combat: weapon classes, Knife < Club < Sword < TwoHanded < Spear.
+# A blocked hit loses combat.class_bypass_per_step of the block for every class the attacker's weapon is above the guard's.
+# Children inherit the class of their parent (BaseKnife, BaseSword, Spear, ...) unless listed here.
+# CombatEnergyBlade: an active energy blade cuts through any guard that isn't an active energy shield.
+
+- type: entityPatch
+  id: CombatWeaponClasses
+  entities:
+
+    # Knife
+    ArmClawChangeling:
+    - type: CombatWeaponClass
+      class: Knife
+    ArrythmicKnife:
+    - type: CombatWeaponClass
+      class: Knife
+    AtheistFedora:
+    - type: CombatWeaponClass
+      class: Knife
+    BaseKnife:
+    - type: CombatWeaponClass
+      class: Knife
+    BladedFlatcapGrey:
+    - type: CombatWeaponClass
+      class: Knife
+    EnergyDagger:
+    - type: CombatWeaponClass
+      class: Knife
+    - type: CombatEnergyBlade
+    EnergyDaggerLoud:
+    - type: CombatWeaponClass
+      class: Knife
+    - type: CombatEnergyBlade
+    LavalandWeaponKineticClaws:
+    - type: CombatWeaponClass
+      class: Knife
+    PhoronDagger:
+    - type: CombatWeaponClass
+      class: Knife
+    - type: CombatEnergyBlade
+    RitualDagger:
+    - type: CombatWeaponClass
+      class: Knife
+    Shiv:
+    - type: CombatWeaponClass
+      class: Knife
+    SlasherButchCleaver:
+    - type: CombatWeaponClass
+      class: Knife
+    SlasherKitchenKnife:
+    - type: CombatWeaponClass
+      class: Knife
+    UtilityKnife:
+    - type: CombatWeaponClass
+      class: Knife
+    WeaponMeleeNeedle:
+    - type: CombatWeaponClass
+      class: Knife
+
+    # Club
+    BaseBallBat:
+    - type: CombatWeaponClass
+      class: Club
+    BaseCrowbar:
+    - type: CombatWeaponClass
+      class: Club
+    Betty:
+    - type: CombatWeaponClass
+      class: Club
+    BlueshieldMace:
+    - type: CombatWeaponClass
+      class: Club
+    Bulwark:
+    - type: CombatWeaponClass
+      class: Club
+    Cane:
+    - type: CombatWeaponClass
+      class: Club
+    DragonsTail:
+    - type: CombatWeaponClass
+      class: Club
+    GodHand:
+    - type: CombatWeaponClass
+      class: Club
+    Gohei:
+    - type: CombatWeaponClass
+      class: Club
+    HonkmotherMaw:
+    - type: CombatWeaponClass
+      class: Club
+    HydroponicsToolHatchet:
+    - type: CombatWeaponClass
+      class: Club
+    Justice:
+    - type: CombatWeaponClass
+      class: Club
+    LavalandHierophantClub:
+    - type: CombatWeaponClass
+      class: Club
+    MeleeHammer:
+    - type: CombatWeaponClass
+      class: Club
+    MiningDrill:
+    - type: CombatWeaponClass
+      class: Club
+    Nullrod:
+    - type: CombatWeaponClass
+      class: Club
+    OffsetCane:
+    - type: CombatWeaponClass
+      class: Club
+    PoliceBaton:
+    - type: CombatWeaponClass
+      class: Club
+    PolymerBaton:
+    - type: CombatWeaponClass
+      class: Club
+    Rosary:
+    - type: CombatWeaponClass
+      class: Club
+    Silencer:
+    - type: CombatWeaponClass
+      class: Club
+    SlasherCrowbar:
+    - type: CombatWeaponClass
+      class: Club
+    Stunbaton:
+    - type: CombatWeaponClass
+      class: Club
+    Stunprod:
+    - type: CombatWeaponClass
+      class: Club
+    TelescopicBaton:
+    - type: CombatWeaponClass
+      class: Club
+    Truncheon:
+    - type: CombatWeaponClass
+      class: Club
+    UristHand:
+    - type: CombatWeaponClass
+      class: Club
+    WeaponBaguette:
+    - type: CombatWeaponClass
+      class: Club
+    WeaponCudgelBase:
+    - type: CombatWeaponClass
+      class: Club
+    WeaponMeleeToolboxRobust:
+    - type: CombatWeaponClass
+      class: Club
+    WeaponWoodenWand:
+    - type: CombatWeaponClass
+      class: Club
+    WhiteCane:
+    - type: CombatWeaponClass
+      class: Club
+    Wonderprod:
+    - type: CombatWeaponClass
+      class: Club
+    Wrench:
+    - type: CombatWeaponClass
+      class: Club
+
+    # Sword
+    ArmBlade:
+    - type: CombatWeaponClass
+      class: Sword
+    BananiumSword:
+    - type: CombatWeaponClass
+      class: Sword
+    - type: CombatEnergyBlade
+    BaseSword:
+    - type: CombatWeaponClass
+      class: Sword
+    BlessingOfTheReaper:
+    - type: CombatWeaponClass
+      class: Sword
+    CaneBladeNanotrasen:
+    - type: CombatWeaponClass
+      class: Sword
+    EldritchBlade:
+    - type: CombatWeaponClass
+      class: Sword
+    EnergyCutlass:
+    - type: CombatWeaponClass
+      class: Sword
+    - type: CombatEnergyBlade
+    EnergySword:
+    - type: CombatWeaponClass
+      class: Sword
+    - type: CombatEnergyBlade
+    HereticBladeBaseNoTeleport:
+    - type: CombatWeaponClass
+      class: Sword
+    InquisitorChainSword:
+    - type: CombatWeaponClass
+      class: Sword
+    LavalandBaseKatana:
+    - type: CombatWeaponClass
+      class: Sword
+    LavalandWeaponKineticMachete:
+    - type: CombatWeaponClass
+      class: Sword
+    MantisBlade:
+    - type: CombatWeaponClass
+      class: Sword
+    PhoronSabre:
+    - type: CombatWeaponClass
+      class: Sword
+    - type: CombatEnergyBlade
+    RealBananiumSword:
+    - type: CombatWeaponClass
+      class: Sword
+    SlasherMachete:
+    - type: CombatWeaponClass
+      class: Sword
+
+    # TwoHanded
+    ArmHammerChangeling:
+    - type: CombatWeaponClass
+      class: TwoHanded
+    BaseWeaponCrusher:
+    - type: CombatWeaponClass
+      class: TwoHanded
+    Chainsaw:
+    - type: CombatWeaponClass
+      class: TwoHanded
+    Claymore:
+    - type: CombatWeaponClass
+      class: TwoHanded
+    EnergySwordDoubleBase:
+    - type: CombatWeaponClass
+      class: TwoHanded
+    - type: CombatEnergyBlade
+    FireAxe:
+    - type: CombatWeaponClass
+      class: TwoHanded
+    HolyChainsaw:
+    - type: CombatWeaponClass
+      class: TwoHanded
+    HolyClaymore:
+    - type: CombatWeaponClass
+      class: TwoHanded
+    LollyChop:
+    - type: CombatWeaponClass
+      class: TwoHanded
+    Mjollnir:
+    - type: CombatWeaponClass
+      class: TwoHanded
+    NFEnergyPickaxe:
+    - type: CombatWeaponClass
+      class: TwoHanded
+    Pickaxe:
+    - type: CombatWeaponClass
+      class: TwoHanded
+    ReverbScythe:
+    - type: CombatWeaponClass
+      class: TwoHanded
+    ScytheCosmicCult:
+    - type: CombatWeaponClass
+      class: TwoHanded
+    SingularityHammer:
+    - type: CombatWeaponClass
+      class: TwoHanded
+    Sledgehammer:
+    - type: CombatWeaponClass
+      class: TwoHanded
+    Terminus:
+    - type: CombatWeaponClass
+      class: TwoHanded
+    Throngler:
+    - type: CombatWeaponClass
+      class: TwoHanded
+    WeaponBoneAxe:
+    - type: CombatWeaponClass
+      class: TwoHanded
+
+    # Spear
+    CburnSpear:
+    - type: CombatWeaponClass
+      class: Spear
+    MonkStaff:
+    - type: CombatWeaponClass
+      class: Spear
+    RatvarianSpear:
+    - type: CombatWeaponClass
+      class: Spear
+    Spear:
+    - type: CombatWeaponClass
+      class: Spear
+    SpearCosmicCult:
+    - type: CombatWeaponClass
+      class: Spear
+    SpearGreyTide:
+    - type: CombatWeaponClass
+      class: Spear
+    SpearIceHeretic:
+    - type: CombatWeaponClass
+      class: Spear
+    SpearTelescopic:
+    - type: CombatWeaponClass
+      class: Spear
+    StaffTape:
+    - type: CombatWeaponClass
+      class: Spear
+    SupermatterHalberd:
+    - type: CombatWeaponClass
+      class: Spear
+    UnholyHalberd:
+    - type: CombatWeaponClass
+      class: Spear
+    WeaponCrusherGlaive:
+    - type: CombatWeaponClass
+      class: Spear
+    WeaponCrusherHalberd:
+    - type: CombatWeaponClass
+      class: Spear
+
+    # Energy blades that take their class from their parent
+    EnergyKatana:
+    - type: CombatEnergyBlade
+
+# Goob melee weapons that no class list covered before.
+- type: entityPatch
+  id: CombatWeaponClassesGoob
+  entities:
+    BrokenBottle:
+    - type: CombatWeaponClass
+      class: Knife
+    HisGrace:
+    - type: CombatWeaponClass
+      class: Club
+    ToolboxSyndicate:
+    - type: CombatWeaponClass
+      class: Club
+    ToolboxTider:
+    - type: CombatWeaponClass
+      class: Club
+    Shovel:
+    - type: CombatWeaponClass
+      class: Club
+    RollingPin:
+    - type: CombatWeaponClass
+      class: Club
+    Broomstick:
+    - type: CombatWeaponClass
+      class: Club
+    HydroponicsToolScythe:
+    - type: CombatWeaponClass
+      class: Sword
