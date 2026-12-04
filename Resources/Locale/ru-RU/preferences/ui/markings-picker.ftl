@@ -12,22 +12,24 @@ marking-slot-add = Добавить
 marking-slot-remove = Удалить
 marking-slot = Слот { $number }
 
+humanoid-marking-modifier-force = Продвинуть
+humanoid-marking-modifier-ignore-species = Игнорировать особое
+humanoid-marking-modifier-base-layers = Базовый слой
+humanoid-marking-modifier-enable = Включить
+humanoid-marking-modifier-prototype-id = ID прототипа:
+
 # Categories
 
-markings-category-Special = Специальное
-markings-category-Hair = Причёска
-markings-category-FacialHair = Лицевая растительность
+markings-category-Special = Особое
+markings-category-Hair = Волосы
+markings-category-FacialHair = Растительность лица
 markings-category-Head = Голова
-markings-category-HeadTop = Голова (верх)
-markings-category-HeadSide = Голова (бок)
+markings-category-HeadTop = Голова (Верх)
+markings-category-HeadSide = Голова (Боку)
 markings-category-Snout = Морда
+markings-category-SnoutCover = Морда (поверхность)
+markings-category-UndergarmentTop = Нижнее белье (верхняя часть)
+markings-category-UndergarmentBottom = Нижнее белье (нижняя часть)
 markings-category-Chest = Грудь
 markings-category-Tail = Хвост
 markings-category-Overlay = Наложение
-
-humanoid-marking-modifier-base-layers = Базовый слой
-
-humanoid-marking-modifier-enable = Включить
-
-humanoid-marking-modifier-prototype-id = ID прототипа:
-
