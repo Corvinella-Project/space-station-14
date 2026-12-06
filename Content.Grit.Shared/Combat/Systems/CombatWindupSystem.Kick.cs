@@ -43,14 +43,36 @@ public sealed partial class CombatWindupSystem
         TryStartKick(user, coordinates, target);
     }
 
-    /// <summary>Remembers when a mob lay down on purpose (no auto-stand, nothing dropped), for the kick from the floor.</summary>
+    /// <summary>
+    /// Remembers when a mob lay down on purpose (no auto-stand, nothing dropped), for the kick from the floor.
+    /// The soft crit, the pain crawl and the leg / joint traumas fall the same way (<c>TryKnockdown(autoStand: false, drop: false, force: true)</c>),
+    /// but those are not a choice: they never arm the spring-up.
+    /// </summary>
     private void OnKnockDownAttempt(Entity<CombatKickComponent> ent, ref KnockDownAttemptEvent args)
     {
-        if (args.Cancelled || args.AutoStand || args.Drop)
+        if (args.Cancelled || args.AutoStand || args.Drop || !CanSpringUp(ent))
             return;
 
         ent.Comp.LayDownTime = _timing.CurTime;
         Dirty(ent);
+    }
+
+    /// <summary>
+    /// May this mob get up on its own right now, the way the stun system would let it? Alive and not in crit, not knocked down by someone
+    /// (auto-stand) and nothing vetoes <see cref="StandUpAttemptEvent"/> (soft crit, pain crawl, shattered legs, sleep, a knockdown effect...).
+    /// The wind-up of a kick must never stand up a mob the stun system keeps down.
+    /// </summary>
+    public bool CanSpringUp(EntityUid user)
+    {
+        if (TerminatingOrDeleted(user) || _mobState.IsIncapacitated(user))
+            return false;
+
+        if (TryComp<KnockedDownComponent>(user, out var knocked) && knocked.AutoStand)
+            return false;
+
+        var ev = new StandUpAttemptEvent(false);
+        RaiseLocalEvent(user, ref ev);
+        return !ev.Cancelled;
     }
 
     public bool CanKick(EntityUid user, EntityUid? target = null)
@@ -107,7 +129,8 @@ public sealed partial class CombatWindupSystem
         // Kick from the floor: lay down on purpose a moment ago -> you spring up. It stays a kick even with a shield.
         kick.PendingGroundKick = _standing.IsDown(user)
                                  && kick.LayDownTime > TimeSpan.Zero
-                                 && now - kick.LayDownTime <= kick.GroundKickWindow;
+                                 && now - kick.LayDownTime <= kick.GroundKickWindow
+                                 && CanSpringUp(user);
         kick.PendingShieldBash = !kick.PendingGroundKick && _shield.TryGetBashShield(user, out _, out _);
         kick.NextKick = now + (kick.PendingShieldBash ? kick.Cooldown * kick.BashCooldownMultiplier : kick.Cooldown);
         Dirty(user, kick);
@@ -156,9 +179,10 @@ public sealed partial class CombatWindupSystem
         if (!TryComp<CombatKickComponent>(user, out var kick))
             return;
 
-        var ground = kick.PendingGroundKick;
+        // Whatever happened during the wind-up (soft crit, a pain crawl, a knockdown by someone else): no spring-up then.
+        var ground = kick.PendingGroundKick && CanSpringUp(user);
         var bash = kick.PendingShieldBash;
-        if (ground || bash)
+        if (kick.PendingGroundKick || bash)
         {
             kick.PendingGroundKick = false;
             kick.PendingShieldBash = false;
