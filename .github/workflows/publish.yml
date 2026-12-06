@@ -26,6 +26,7 @@ jobs:
       with:
         submodules: 'recursive'
         fetch-depth: 0
+        fetch-tags: true
         filter: blob:none
 
     # Corvax-Secrets-Start
@@ -68,7 +69,7 @@ jobs:
       run: dotnet build Content.Packaging --configuration Release --no-restore /m
 
     - name: Package server
-      run: dotnet run --project Content.Packaging server --platform win-x64 --platform win-arm64 --platform linux-x64 --platform linux-arm64 --platform osx-x64 --platform osx-arm64
+      run: dotnet run --project Content.Packaging server --platform win-x64 --platform win-arm64 --platform linux-x64 --platform linux-arm64 --platform osx-x64 --platform osx-arm64 --platform linux-musl-x64
 
     - name: Package client
       run: dotnet run --project Content.Packaging client --no-wipe-release
@@ -79,6 +80,7 @@ jobs:
     - name: Publish version
       run: Tools/publish_multi_request.py
       env:
+        CDN_PORT: ${{ secrets.CDN_PORT }}
         PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
         GITHUB_REPOSITORY: ${{ vars.GITHUB_REPOSITORY }}
         FORK_ID: ${{ vars.FORK_ID }}
