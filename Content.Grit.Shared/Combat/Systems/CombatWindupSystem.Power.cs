@@ -22,14 +22,20 @@ public sealed partial class CombatWindupSystem
 
     private void OnPowerAttackRequest(CombatPowerAttackRequestEvent msg, EntitySessionEventArgs args)
     {
-        if (args.SenderSession.AttachedEntity is not { Valid: true } user)
+        if (args.SenderSession.AttachedEntity is not { Valid: true } user || !CanSendCombatRequest(user) || !TryAcceptRequest(user))
             return;
 
-        var coordinates = GetCoordinates(msg.Coordinates);
-        if (!coordinates.IsValid(EntityManager))
+        // Only what the user really holds (or its fists) swings.
+        if (!_melee.TryGetWeapon(user, out var weaponUid, out _))
             return;
 
+        // Garbage coordinates drop the whole request.
+        if (!TrySanitizeAim(user, GetReach(weaponUid), GetCoordinates(msg.Coordinates), out var coordinates))
+            return;
+
+        // A deliberate click on yourself stays on yourself (a self-hit); anything else must be in reach.
         TryGetEntity(msg.Target, out var target);
+        target = SanitizeTarget(user, weaponUid, target, selfAllowed: true, args.SenderSession);
         TryStartPowerAttack(user, coordinates, target);
     }
 

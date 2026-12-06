@@ -202,20 +202,28 @@ public sealed partial class CombatWindupSystem : CommonCombatSystem
 
     private void OnWindupAim(MeleeWindupAimEvent msg, EntitySessionEventArgs args)
     {
-        if (args.SenderSession.AttachedEntity is not { Valid: true } user)
+        if (args.SenderSession.AttachedEntity is not { Valid: true } user || !CanSendCombatRequest(user))
             return;
 
-        if (!TryGetEntity(msg.Weapon, out var weaponUid) || !TryComp<MeleeWindupComponent>(weaponUid, out var windup))
+        // Only a weapon the sender really holds (or its own fists / legs) can be re-aimed, and only while its wind-up runs.
+        if (!TryGetEntity(msg.Weapon, out var weaponUid)
+            || TerminatingOrDeleted(weaponUid)
+            || (weaponUid != user && !_hands.IsHolding(user, weaponUid.Value))
+            || !TryComp<MeleeWindupComponent>(weaponUid, out var windup))
+        {
             return;
+        }
 
         if (windup.PendingKind == MeleeWindupKind.None || windup.PendingUser != user)
             return;
 
-        var coordinates = GetCoordinates(msg.Coordinates);
-        if (!coordinates.IsValid(EntityManager))
+        // Garbage coordinates (not finite, other map, deleted parent) keep the previous aim.
+        if (!TrySanitizeAim(user, GetReach(weaponUid.Value), GetCoordinates(msg.Coordinates), out var coordinates))
             return;
 
         TryGetEntity(msg.Target, out var target);
+        var selfAllowed = windup.PendingKind is MeleeWindupKind.Light or MeleeWindupKind.Power;
+        target = SanitizeTarget(user, weaponUid.Value, target, selfAllowed, args.SenderSession);
         SetWindupAim(weaponUid.Value, windup, coordinates, target);
     }
 
@@ -328,6 +336,9 @@ public sealed partial class CombatWindupSystem : CommonCombatSystem
         EntityCoordinates coordinates,
         TimeSpan duration)
     {
+        // Whatever started this (a client event included), the aim a wind-up keeps is finite, on the user's map and in reach.
+        coordinates = SanitizeAimOrDefault(user, weaponUid, coordinates);
+
         var now = _timing.CurTime;
         // The latency allowance: the others see the wind-up late, this gives them the time back.
         // Server and the attacker's client get the same end, so the attacker's prediction doesn't land early.
@@ -462,6 +473,10 @@ public sealed partial class CombatWindupSystem : CommonCombatSystem
             ClearWindup(weaponUid, windup);
             return;
         }
+
+        // The server never lands a swing before its wind-up has run out (nothing the client sends can shorten it).
+        if (_net.IsServer && _timing.CurTime < windup.WindupEnd)
+            return;
 
         ClearWindup(weaponUid, windup);
 

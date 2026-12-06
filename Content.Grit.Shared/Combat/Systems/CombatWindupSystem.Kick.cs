@@ -31,14 +31,15 @@ public sealed partial class CombatWindupSystem
 
     private void OnKickRequest(CombatKickRequestEvent msg, EntitySessionEventArgs args)
     {
-        if (args.SenderSession.AttachedEntity is not { Valid: true } user)
+        if (args.SenderSession.AttachedEntity is not { Valid: true } user || !CanSendCombatRequest(user) || !TryAcceptRequest(user))
             return;
 
-        var coordinates = GetCoordinates(msg.Coordinates);
-        if (!coordinates.IsValid(EntityManager))
+        // Garbage coordinates drop the whole request.
+        if (!TrySanitizeAim(user, GetReach(user), GetCoordinates(msg.Coordinates), out var coordinates))
             return;
 
         TryGetEntity(msg.Target, out var target);
+        target = SanitizeTarget(user, user, target, selfAllowed: false, args.SenderSession);
         TryStartKick(user, coordinates, target);
     }
 
