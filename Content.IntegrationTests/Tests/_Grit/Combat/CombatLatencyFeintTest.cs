@@ -280,10 +280,8 @@ public sealed class CombatLatencyFeintTest
             var now = ctx.Timing.CurTime;
             Assert.That(block.NextParryReady, Is.LessThanOrEqualTo(now), "the parry cooldown was not reset");
             ctx.Block.StopBlock(defender);
-            Assert.That(block.NextBlock, Is.LessThanOrEqualTo(now), "the block cooldown was not reset after a parry");
-            Assert.That(ctx.Block.TryStartBlock(defender), Is.True, "could not raise the guard right after a parry");
-            Assert.That(block.ParryWindowEnd, Is.GreaterThan(now), "no parry window right after a parry");
-            ctx.Block.StopBlock(defender);
+            Assert.That((block.NextBlock - now).TotalSeconds, Is.EqualTo(0.25).Within(0.001), "the parry block cooldown is not 0.25 s");
+            Assert.That(ctx.Block.TryStartBlock(defender), Is.False, "raised the guard inside the 0.25 s after a parry");
         });
         await ctx.Pair.Server.WaitRunTicks(Ticks(ctx, 2.5));
 

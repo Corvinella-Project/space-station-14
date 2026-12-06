@@ -46,6 +46,13 @@ public sealed partial class CombatBlockComponent : Component
     [DataField, AutoNetworkedField]
     public TimeSpan BlockCooldown = TimeSpan.FromSeconds(1);
 
+    /// <summary>
+    /// The exception to <see cref="BlockCooldown"/>: a guard that parried something may be raised again after only this long
+    /// (a parry is rewarded, the 1 s cooldown after an ordinary block stays). 0.25 s stops an instant re-raise after a parry.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public TimeSpan ParryBlockCooldown = TimeSpan.FromSeconds(0.25);
+
     /// <summary>When the last successful parry happened, for the gold shield icon.</summary>
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoNetworkedField, AutoPausedField]
     public TimeSpan LastParry;

@@ -77,9 +77,10 @@ public sealed partial class CombatBlockSystem : EntitySystem
 
     private void OnBlockRequest(CombatBlockRequestEvent msg, EntitySessionEventArgs args)
     {
-        if (args.SenderSession.AttachedEntity is not { Valid: true } uid)
+        if (args.SenderSession.AttachedEntity is not { Valid: true } uid || TerminatingOrDeleted(uid))
             return;
 
+        // The cooldown (BlockCooldown after a block ends, see TryStartBlock) is checked here on the server as well as in the client's prediction.
         if (msg.Blocking)
             TryStartBlock(uid);
         else
@@ -264,9 +265,9 @@ public sealed partial class CombatBlockSystem : EntitySystem
 
         block.Blocking = false;
         block.ParryWindowEnd = TimeSpan.Zero;
-        // A guard that parried something comes back at once.
+        // A guard that parried something comes back after ParryBlockCooldown (0.25 s by default); any other block waits BlockCooldown.
         block.NextBlock = block.LastParry >= block.BlockStart && block.LastParry != TimeSpan.Zero
-            ? _timing.CurTime
+            ? _timing.CurTime + block.ParryBlockCooldown
             : _timing.CurTime + block.BlockCooldown;
         Dirty(uid, block);
         _speed.RefreshMovementSpeedModifiers(uid);
@@ -373,7 +374,7 @@ public sealed partial class CombatBlockSystem : EntitySystem
             block.ParryWindowEnd = TimeSpan.Zero;
             block.LastParry = now;
             block.NextParryReady = now;
-            block.NextBlock = now;
+            block.NextBlock = now + block.ParryBlockCooldown;
             Dirty(ent);
 
             Stagger(attacker, block.ParryStagger);
