@@ -31,7 +31,7 @@
         stomach: OrganMothStomach # CorvaxGoob organs resprite
         liver: OrganMothLiver # CorvaxGoob organs resprite
         kidneys: OrganMothKidneys # CorvaxGoob organs resprite
-        butt: Butt # Goob
+        # butt: Butt # Corvinella - the butt is not a body organ anymore (admin spawn only)
     right arm:
       part: RightArmMoth
       connections:

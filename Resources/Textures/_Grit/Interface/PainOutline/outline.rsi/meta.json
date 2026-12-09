@@ -1,0 +1,44 @@
+{
+    "version": 1,
+    "license": "CC-BY-SA-3.0",
+    "copyright": "Generated from the Shitmed body status silhouettes (taken from tgstation at commit https://github.com/tgstation/tgstation/commit/c7e14784b35b1a136351c396d3a546f461ee2451), edited for Corvinella",
+    "size": {
+        "x": 32,
+        "y": 32
+    },
+    "states": [
+        {
+            "name": "chest"
+        },
+        {
+            "name": "groin"
+        },
+        {
+            "name": "head"
+        },
+        {
+            "name": "leftarm"
+        },
+        {
+            "name": "leftfoot"
+        },
+        {
+            "name": "lefthand"
+        },
+        {
+            "name": "leftleg"
+        },
+        {
+            "name": "rightarm"
+        },
+        {
+            "name": "rightfoot"
+        },
+        {
+            "name": "righthand"
+        },
+        {
+            "name": "rightleg"
+        }
+    ]
+}

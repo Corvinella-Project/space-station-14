@@ -1,0 +1,17 @@
+// Corvinella - pain episode darkening: the circle mask with a capped opacity, the surroundings stay dimly visible.
+uniform highp float Zoom;
+
+uniform highp float CircleRadius;
+uniform highp float CircleMinDist;
+uniform highp float CirclePow;
+uniform highp float CircleMax;
+uniform highp float CircleMult;
+uniform highp float MaxAlpha; // the darkest the edges get, below 1 so they never go fully black
+
+void fragment(){
+    highp vec2 aspect = vec2(1.0/SCREEN_PIXEL_SIZE.x, 1.0/SCREEN_PIXEL_SIZE.y);
+    highp float actualZoom = Zoom;
+
+    highp float circle = zCircleGradient(aspect, FRAGCOORD.xy, CircleMax, CircleRadius / actualZoom, CircleMinDist / actualZoom, CirclePow) * CircleMult;
+    COLOR = vec4(vec3(0.0), clamp(circle, 0.0, 1.0) * MaxAlpha);
+}

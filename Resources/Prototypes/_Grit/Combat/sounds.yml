@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Wind-up of every melee swing: one of these at random, pitched down by MeleeWindupComponent.WindupSound params.
+- type: soundCollection
+  id: CombatWindupSwing
+  files:
+  - /Audio/Misc/woosh.ogg
+  - /Audio/Weapons/punchmiss.ogg
+
+- type: soundCollection
+  id: CombatKickHit
+  files:
+  - /Audio/Weapons/genhit1.ogg
+  - /Audio/Weapons/genhit2.ogg
+  - /Audio/Weapons/genhit3.ogg

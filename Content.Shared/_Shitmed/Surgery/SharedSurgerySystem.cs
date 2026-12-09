@@ -37,6 +37,8 @@ using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 using Content.Shared.Body.Organ;
 
+using Content.Shared._Grit.Traumas; // Corvinella
+
 namespace Content.Shared._Shitmed.Medical.Surgery;
 
 public abstract partial class SharedSurgerySystem : EntitySystem
@@ -61,6 +63,7 @@ public abstract partial class SharedSurgerySystem : EntitySystem
     [Dependency] private readonly TraumaSystem _trauma = default!;
     [Dependency] private readonly ConsciousnessSystem _consciousness = default!;
     [Dependency] private readonly PainSystem _pain = default!;
+    [Dependency] private readonly Content.Shared._Grit.Pain.BodyPainSystem _bodyPain = default!; // Corvinella
     [Dependency] private readonly SharedUserInterfaceSystem _ui = default!;
     [Dependency] protected readonly StatusEffectsSystem Status = default!;
 
@@ -174,6 +177,15 @@ public abstract partial class SharedSurgerySystem : EntitySystem
             || !CanPerformStep(args.User, ent, part, step, tool, false))
         {
             Log.Warning($"{ToPrettyString(args.User)} tried to start invalid surgery.");
+            return;
+        }
+
+        // Corvinella - a painful working hand fails half of the steps
+        if (_bodyPain.TrySurgeryPainFail(args.User))
+        {
+            var failEv = new SurgeryStepFailedEvent(args.User, ent, args.Surgery, args.Step);
+            RaiseLocalEvent(args.User, ref failEv);
+            RefreshUI(ent);
             return;
         }
 
@@ -437,7 +449,6 @@ public abstract partial class SharedSurgerySystem : EntitySystem
         step = default;
 
         if (!HasComp<SurgeryTargetComponent>(body) ||
-            !IsLyingDown(body, user) ||
             GetSingleton(surgery) is not { } surgeryEntId ||
             !TryComp(surgeryEntId, out SurgeryComponent? surgeryComp) ||
             !surgeryComp.Steps.Contains(stepId) ||
@@ -446,6 +457,11 @@ public abstract partial class SharedSurgerySystem : EntitySystem
             && !_bodyQuery.HasComp(targetPart))
             return false;
 
+        // Corvinella - crude surgeries (resetting a dislocation, cauterizing the throat) work on a standing patient and
+        // on yourself; every other surgery needs a lying patient and respects the self surgery rule.
+        if (!HasComp<CrudeSurgeryComponent>(surgeryEntId)
+            && (!IsLyingDown(body, user) || !CanOperateOn(user, body)))
+            return false;
 
         var ev = new SurgeryValidEvent(body, targetPart);
         if (_timing.IsFirstTimePredicted)

@@ -1,0 +1,23 @@
+<!--
+SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+		<!-- NuGet audit advisories (e.g. engine-pinned SixLabors.ImageSharp) must not break the build -->
+		<WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+	</PropertyGroup>
+	<Import Project="../MSBuild/Content.props" />
+
+	<ItemGroup>
+		<ProjectReference Include="../Content.Goobstation.Shared/Content.Goobstation.Shared.csproj" />
+		<ProjectReference Include="../Content.Shared/Content.Shared.csproj" />
+	</ItemGroup>
+
+	<Import Project="../RobustToolbox/Imports/Shared.props" />
+	<Import Project="../RobustToolbox/MSBuild/Robust.Properties.targets" />
+	<Import Project="../RobustToolbox/MSBuild/Robust.CompNetworkGenerator.targets" />
+	<Import Project="../RobustToolbox/MSBuild/Robust.EntitySystemSubscriptionsGenerator.targets" />
+</Project>

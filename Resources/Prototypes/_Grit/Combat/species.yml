@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Corvinella - combat: every species mob blocks, parries, dodges, kicks and winds up its punches.
+- type: entityPatch
+  id: CombatSpecies
+  entities:
+    BaseMobSpecies:
+    - type: CombatBlock # «Блок» / parry
+    - type: CombatStructure # «Стойкость»: what the «Блок» spends; 100 for a human, 50..200 by mass, plus a held shield
+    - type: MeleeWindup # unarmed punches are wound up; held melee items get their own wind-up automatically
+      lightWindup: 0.4
+      heavyWindup: 0.55
+    - type: CombatKick # «Пинок»
+    - type: CombatDodge # «Уворот»
+    - type: CombatMomentum # speed towards the target and body mass scale melee damage and wind-up time

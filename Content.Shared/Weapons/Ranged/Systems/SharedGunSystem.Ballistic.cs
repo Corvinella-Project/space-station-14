@@ -16,6 +16,8 @@ namespace Content.Shared.Weapons.Ranged.Systems;
 
 public abstract partial class SharedGunSystem
 {
+    [Dependency] private readonly Content.Shared._Grit.Pain.BodyPainSystem _bodyPain = default!; // Corvinella
+
     [Dependency] private readonly SharedDoAfterSystem _doAfter = default!;
     [Dependency] private readonly SharedInteractionSystem _interaction = default!;
 
@@ -57,6 +59,13 @@ public abstract partial class SharedGunSystem
         if (args.Handled)
             return;
 
+        // Corvinella - a cartridge may slip out of a painful hand
+        if (CanInsertBallistic(ent, args.Used) && _bodyPain.TryFumble(args.User, args.Used))
+        {
+            args.Handled = true;
+            return;
+        }
+
         if (TryBallisticInsert(ent, args.Used, args.User))
             args.Handled = true;
     }
@@ -91,6 +100,13 @@ public abstract partial class SharedGunSystem
     {
         if (args.Handled || args.Cancelled)
             return;
+
+        // Corvinella - the ammo box may slip out of a painful hand, loading stops
+        if (_bodyPain.TryFumble(args.User, uid))
+        {
+            args.Handled = true;
+            return;
+        }
 
         if (Deleted(args.Target) ||
             !TryComp<BallisticAmmoProviderComponent>(args.Target, out var target) ||

@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# «Стойкость»: a green shield that drains from the top as the «Блок» spends it.
+- type: alert
+  id: CombatPoise
+  icons:
+  - sprite: /Textures/_Grit/Interface/Alerts/combat_poise.rsi
+    state: poise0
+  - sprite: /Textures/_Grit/Interface/Alerts/combat_poise.rsi
+    state: poise1
+  - sprite: /Textures/_Grit/Interface/Alerts/combat_poise.rsi
+    state: poise2
+  - sprite: /Textures/_Grit/Interface/Alerts/combat_poise.rsi
+    state: poise3
+  - sprite: /Textures/_Grit/Interface/Alerts/combat_poise.rsi
+    state: poise4
+  - sprite: /Textures/_Grit/Interface/Alerts/combat_poise.rsi
+    state: poise5
+  - sprite: /Textures/_Grit/Interface/Alerts/combat_poise.rsi
+    state: poise6
+  - sprite: /Textures/_Grit/Interface/Alerts/combat_poise.rsi
+    state: poise7
+  - sprite: /Textures/_Grit/Interface/Alerts/combat_poise.rsi
+    state: poise8
+  - sprite: /Textures/_Grit/Interface/Alerts/combat_poise.rsi
+    state: poise9
+  - sprite: /Textures/_Grit/Interface/Alerts/combat_poise.rsi
+    state: poise10
+  name: alerts-combat-poise-name
+  description: alerts-combat-poise-desc
+  minSeverity: 0
+  maxSeverity: 10

@@ -6,6 +6,8 @@
   parent: [BaseMob, MobDamageable, MobCombat, MobAtmosExposed, MobFlammable]
   abstract: true
   components:
+    - type: PainImmune # Corvinella - inorganic, no pain
+    - type: SoftCrit # Corvinella
     - type: VoiceChatEffect # Goobstation - Voice chat
       effect: Robot
     - type: ContentEye

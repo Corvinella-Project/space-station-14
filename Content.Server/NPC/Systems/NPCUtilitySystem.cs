@@ -402,11 +402,11 @@ public sealed class NPCUtilitySystem : EntitySystem
             }
             case TargetIsAliveCon:
             {
-                return _mobState.IsAlive(targetUid) ? 1f : 0f;
+                return _mobState.IsAlive(targetUid) && !HasComp<Content.Shared._Grit.SoftCrit.SoftCritStateComponent>(targetUid) ? 1f : 0f; // Corvinella - soft crit counts as crit
             }
             case TargetIsCritCon:
             {
-                return _mobState.IsCritical(targetUid) ? 1f : 0f;
+                return _mobState.IsCritical(targetUid) || HasComp<Content.Shared._Grit.SoftCrit.SoftCritStateComponent>(targetUid) ? 1f : 0f; // Corvinella - soft crit counts as crit
             }
             case TargetIsDeadCon:
             {

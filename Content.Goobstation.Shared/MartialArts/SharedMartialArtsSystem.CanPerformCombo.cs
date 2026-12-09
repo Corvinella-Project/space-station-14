@@ -60,8 +60,8 @@ public partial class SharedMartialArtsSystem
         if (!HasComp<MobStateComponent>(args.Target))
             return;
 
-        if (component.CurrentTarget != null && args.Target != component.CurrentTarget.Value)
-            component.LastAttacks.Clear();
+        // Corvinella - a hit on another target no longer clears the series (it counts as a step); only the reset
+        // timer, a hit with a weapon and finishing a combo do.
 
         var afterEv = new AfterComboCheckEvent(uid, args.Target, args.Weapon, args.Type);
 

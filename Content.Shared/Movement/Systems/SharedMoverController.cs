@@ -84,6 +84,7 @@ public abstract partial class SharedMoverController : VirtualController
     protected EntityQuery<FixturesComponent> FixturesQuery; // Tile Movement Change
     protected EntityQuery<TileMovementComponent> TileMovementQuery; // Tile Movement Change
     protected EntityQuery<MomentumSteeringComponent> MomentumSteeringQuery; // Goobstation - momentum steering
+    private EntityQuery<Content.Shared._Grit.Pain.PainDisorientedComponent> _disorientedQuery; // Corvinella - pain disorientation
 
     private bool _relativeMovement;
     private float _minDamping;
@@ -123,6 +124,7 @@ public abstract partial class SharedMoverController : VirtualController
         PilotQuery = GetEntityQuery<PilotComponent>();
         PreventPilotQuery = GetEntityQuery<PreventPilotComponent>();
         MomentumSteeringQuery = GetEntityQuery<MomentumSteeringComponent>(); // Goobstation - momentum steering
+        _disorientedQuery = GetEntityQuery<Content.Shared._Grit.Pain.PainDisorientedComponent>(); // Corvinella - pain disorientation
 
         SubscribeLocalEvent<MovementSpeedModifierComponent, TileFrictionEvent>(OnTileFriction);
         SubscribeLocalEvent<InputMoverComponent, ComponentStartup>(OnMoverStartup);
@@ -317,7 +319,7 @@ public abstract partial class SharedMoverController : VirtualController
             var walkSpeed = moveSpeedComponent?.WeightlessWalkSpeed ?? MovementSpeedModifierComponent.DefaultBaseWalkSpeed;
             var sprintSpeed = moveSpeedComponent?.WeightlessSprintSpeed ?? MovementSpeedModifierComponent.DefaultBaseSprintSpeed;
 
-            wishDir = AssertValidWish(mover, walkSpeed, sprintSpeed);
+            wishDir = AssertValidWish(uid, mover, walkSpeed, sprintSpeed); // Corvinella - uid for the pain disorientation
 
             var ev = new CanWeightlessMoveEvent(uid);
             RaiseLocalEvent(uid, ref ev, true);
@@ -356,7 +358,7 @@ public abstract partial class SharedMoverController : VirtualController
             var walkSpeed = moveSpeedComponent?.CurrentWalkSpeed ?? MovementSpeedModifierComponent.DefaultBaseWalkSpeed;
             var sprintSpeed = moveSpeedComponent?.CurrentSprintSpeed ?? MovementSpeedModifierComponent.DefaultBaseSprintSpeed;
 
-            wishDir = AssertValidWish(mover, walkSpeed, sprintSpeed);
+            wishDir = AssertValidWish(uid, mover, walkSpeed, sprintSpeed); // Corvinella - uid for the pain disorientation
 
             if (wishDir != Vector2.Zero)
             {
@@ -717,11 +719,15 @@ public abstract partial class SharedMoverController : VirtualController
         return sound != null;
     }
 
-    private Vector2 AssertValidWish(InputMoverComponent mover, float walkSpeed, float sprintSpeed)
+    private Vector2 AssertValidWish(EntityUid uid, InputMoverComponent mover, float walkSpeed, float sprintSpeed) // Corvinella - uid
     {
         var (walkDir, sprintDir) = GetVelocityInput(mover);
 
         var total = walkDir * walkSpeed + sprintDir * sprintSpeed;
+
+        // Corvinella - pain disorientation inverts and sways the movement input (predicted, same on client and server).
+        if (_disorientedQuery.TryComp(uid, out var disoriented))
+            total = Content.Shared._Grit.Pain.PainStateSystem.Disorient(disoriented, total, CurrentTime);
 
         var parentRotation = GetParentGridAngle(mover);
         var wishDir = _relativeMovement ? parentRotation.RotateVec(total) : total;

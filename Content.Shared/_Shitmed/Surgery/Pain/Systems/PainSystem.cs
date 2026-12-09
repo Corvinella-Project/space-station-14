@@ -22,6 +22,7 @@ using Robust.Shared.Network;
 using Robust.Shared.Timing;
 using Robust.Shared.Random;
 using Content.Goobstation.Maths.FixedPoint;
+using Content.Shared._Grit.Pain; // Corvinella
 
 namespace Content.Shared._Shitmed.Medical.Surgery.Pain.Systems;
 
@@ -45,6 +46,7 @@ public sealed partial class PainSystem : EntitySystem
     [Dependency] private readonly WoundSystem _wound = default!;
     [Dependency] private readonly ConsciousnessSystem _consciousness = default!;
     [Dependency] private readonly TraumaSystem _trauma = default!;
+    [Dependency] private readonly BodyPainSystem _bodyPain = default!; // Corvinella
 
     private bool _screamsEnabled = false;
     private float _screamChance = 0.20f;
@@ -256,6 +258,7 @@ public sealed partial class PainSystem : EntitySystem
         if (elapsed >= decay.DecayDuration)
         {
             nerveSystem.Pain = FixedPoint2.Zero;
+            PainDecayed(uid, nerveSystem, decay.InitialPain); // Corvinella
             Dirty(uid, nerveSystem);
             RemComp<PainDecayComponent>(uid);
             UpdatePainConsciousness(uid, nerveSystem);
@@ -270,10 +273,19 @@ public sealed partial class PainSystem : EntitySystem
         if (currentPain < nerveSystem.Pain)
         {
             nerveSystem.Pain = currentPain;
+            PainDecayed(uid, nerveSystem, decay.InitialPain); // Corvinella
             Dirty(uid, nerveSystem);
             UpdatePainConsciousness(uid, nerveSystem);
         }
     }
+
+    // Corvinella start - the decayed general pain scales the limb pain too
+    private void PainDecayed(EntityUid uid, NerveSystemComponent nerveSystem, FixedPoint2 initialPain)
+    {
+        if (TryComp<Content.Shared.Body.Organ.OrganComponent>(uid, out var organ) && organ.Body is { } body)
+            _bodyPain.OnPainDecayed(body, nerveSystem, initialPain);
+    }
+    // Corvinella end
 
     #endregion
 }
