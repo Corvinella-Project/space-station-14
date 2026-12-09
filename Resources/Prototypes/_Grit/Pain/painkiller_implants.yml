@@ -1,0 +1,41 @@
+# Corvinella - painkiller chips: the implanted body receives less pain.
+
+- type: entity
+  parent: BaseSubdermalImplant
+  id: PainkillerImplant
+  name: painkiller implant
+  description: A subdermal chip that dampens nerve signals. Halves the pain its carrier feels.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: SubdermalImplant
+  - type: PainkillerImplant
+    multiplier: 0.5
+
+- type: entity
+  parent: BaseSubdermalImplant
+  id: PainkillerImplantSyndicate
+  name: syndicate painkiller implant
+  description: An illegal military-grade nerve dampener. Cuts the pain its carrier feels by three quarters.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: SubdermalImplant
+  - type: PainkillerImplant
+    multiplier: 0.25
+
+- type: entity
+  id: PainkillerImplanter
+  name: painkiller implanter
+  suffix: Painkiller
+  parent: BaseImplantOnlyImplanter
+  components:
+  - type: Implanter
+    implant: PainkillerImplant
+
+- type: entity
+  id: PainkillerImplanterSyndicate
+  name: syndicate painkiller implanter
+  suffix: Painkiller 75%
+  parent: BaseImplantOnlyImplanterSyndi
+  components:
+  - type: Implanter
+    implant: PainkillerImplantSyndicate

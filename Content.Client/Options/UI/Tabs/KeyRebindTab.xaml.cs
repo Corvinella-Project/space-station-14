@@ -208,6 +208,12 @@ namespace Content.Client.Options.UI.Tabs
 
             AddButton(ContentKeyFunctions.OfferItem); // CorvaxGoob-Offer
             AddHeader("ui-options-header-interaction-adv");
+            // <Corvinella> - combat
+            AddButton(Content.Grit.Common.Input.CombatKeyFunctions.CombatBlock);
+            AddButton(Content.Grit.Common.Input.CombatKeyFunctions.CombatKick);
+            AddButton(Content.Grit.Common.Input.CombatKeyFunctions.CombatDodge);
+            AddButton(Content.Grit.Common.Input.CombatKeyFunctions.CombatPowerAttack);
+            // </Corvinella>
             AddButton(ContentKeyFunctions.SmartEquipBackpack);
             AddButton(ContentKeyFunctions.SmartEquipBelt);
             AddButton(ContentKeyFunctions.SmartEquipPocket1);

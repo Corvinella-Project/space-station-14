@@ -29,7 +29,7 @@
         stomach: OrganShadowkinStomach
         liver:  OrganShadowkinLiver
         kidneys: OrganShadowkinKidneys
-        butt: Butt # Goob
+        # butt: Butt # Corvinella - the butt is not a body organ anymore (admin spawn only)
     right arm:
       part: RightArmShadowkin
       connections:

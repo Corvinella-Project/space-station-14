@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Corvinella - combat: shields. Each keeps its own item protection (Blocking) and ranged reflection;
+# CombatShield adds «Стойкость» while held by shape (buckler +30, round +50, rectangular / tower / great +75),
+# counts as armed for the «Блок», and an energy shield (while switched on) blocks and parries energy blades.
+# Shield bash extra «Стойкость» damage: buckler 15, round 20, rectangular 30.
+# Joke / flimsy shields (size: None) give neither: no bonus, no extra bash damage.
+
+- type: entityPatch
+  id: CombatShields
+  entities:
+    # small round wooden buckler
+    WoodenBuckler:
+    - type: CombatShield
+      size: Buckler
+    # round cogwheel shield
+    ClockworkShield:
+    - type: CombatShield
+      size: Round
+    # round mirror
+    MirrorShield:
+    - type: CombatShield
+      size: Round
+    # round energy disc (when switched on)
+    EnergyShield:
+    - type: CombatShield
+      size: Round
+      energy: true
+    # joke / flimsy shields: no «Стойкость» bonus, no extra bash damage (cardboard)
+    CardShield:
+    - type: CombatShield
+      size: None
+    # joke / flimsy shields: spun spider web
+    WebShield:
+    - type: CombatShield
+      size: None
+    # tower riot shield
+    RiotShield:
+    - type: CombatShield
+      size: Rectangular
+    # tower riot shield
+    RiotLaserShield:
+    - type: CombatShield
+      size: Rectangular
+    # tower riot shield
+    RiotBulletShield:
+    - type: CombatShield
+      size: Rectangular
+    # telescopic riot (tower) shield
+    TelescopicShield:
+    - type: CombatShield
+      size: Rectangular
+    # rectangular scrap shield
+    MakeshiftShield:
+    - type: CombatShield
+      size: Rectangular
+    # large tall organic shield
+    ChangelingShield:
+    - type: CombatShield
+      size: Rectangular
+    # greatshield, energy while switched on (BlueShieldShieldEvil inherits)
+    BlueShieldShield:
+    - type: CombatShield
+      size: Rectangular
+      energy: true
+    # enormous two-handed tower shield
+    Bulwark:
+    - type: CombatShield
+      size: Rectangular

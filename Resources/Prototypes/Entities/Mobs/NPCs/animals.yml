@@ -1591,6 +1591,7 @@
   parent: MobBaseAncestor
   description: New church of neo-darwinists actually believe that EVERY animal evolved from a monkey. Tastes like pork, and killing them is both fun and relaxing.
   components:
+  - type: SoftCrit # Corvinella
   - type: NameIdentifier
     group: Monkey
   - type: Speech
@@ -1636,6 +1637,7 @@
   description: New church of neo-darwinists actually believe that EVERY animal evolved from a monkey. Tastes like pork, and killing them is both fun and relaxing.
   suffix: syndicate base
   components:
+  - type: SoftCrit # Corvinella
   - type: NameIdentifier
     group: Monkey
   - type: SentienceTarget
@@ -1695,6 +1697,7 @@
   description: Cousins to the sentient race of lizard people, kobolds blend in with their natural habitat and are as nasty as monkeys; ready to pull out your hair and stab you to death.
   abstract: true
   components:
+  - type: SoftCrit # Corvinella
   - type: NameIdentifier
     group: Kobold
   - type: LizardAccent

@@ -127,7 +127,7 @@ public sealed partial class FartSystem : EntitySystem
     private void SuperFart(Entity<FartComponent> ent)
     {
         ent.Comp.Inhaled = false;
-        ent.Comp.Buttless = true;
+        // Corvinella - bodies have no butt organ anymore: only a (rare, admin-given) butt organ flies off
         ent.Comp.NextFart = _timing.CurTime + ent.Comp.Cooldown;
         Dirty(ent);
 
@@ -152,10 +152,14 @@ public sealed partial class FartSystem : EntitySystem
         {
             butt = butts[0].Owner;
             _body.RemoveOrgan(butt, butts[0].Comp2);
+            // Corvinella - buttless only after losing a real butt organ
+            ent.Comp.Buttless = true;
+            Dirty(ent);
         }
         else
         {
-            butt = Spawn(ent.Comp.ButtPrototype, coords);
+            // Corvinella - no butt organ, nothing to lose (the butt is an admin spawn item only)
+            return;
         }
 
         _throwing.TryThrow(butt, _random.NextAngle().ToVec() * ent.Comp.ButtThrowDistance);

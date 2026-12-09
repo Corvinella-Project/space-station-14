@@ -48,6 +48,7 @@ public abstract partial class SharedBloodstreamSystem : EntitySystem
     [Dependency] private readonly AlertsSystem _alertsSystem = default!;
     [Dependency] private readonly MobStateSystem _mobStateSystem = default!;
     [Dependency] private readonly DamageableSystem _damageableSystem = default!;
+    [Dependency] private readonly Content.Shared._Grit.Organs.OrganSystem _organs = default!; // Corvinella
 
     private float _bloodlossMultiplier = 4f; // Goobstation
 
@@ -91,7 +92,7 @@ public abstract partial class SharedBloodstreamSystem : EntitySystem
             // Blood level regulation. Must be alive.
             if (!_mobStateSystem.IsDead(uid))
             {
-                TryRegulateBloodLevel(uid, bloodstream.BloodRefreshAmount);
+                TryRegulateBloodLevel(uid, bloodstream.BloodRefreshAmount * _organs.GetBloodRegenMultiplier(uid)); // Corvinella - damaged heart
 
                 TickBleed((uid, bloodstream));
 

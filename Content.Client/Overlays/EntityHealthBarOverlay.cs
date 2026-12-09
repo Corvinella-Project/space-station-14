@@ -4,6 +4,7 @@ using System.Numerics;
 using Content.Client.StatusIcon;
 using Content.Client.UserInterface.Systems;
 using Content.Shared._Shitmed.Medical.Surgery.Consciousness.Components; // Shitmed Change
+using Content.Shared._Grit.SoftCrit; // Corvinella
 using Content.Shared.Damage;
 using Content.Goobstation.Maths.FixedPoint;
 using Content.Shared.Damage.Components;
@@ -34,6 +35,7 @@ public sealed class EntityHealthBarOverlay : Overlay
     private readonly StatusIconSystem _statusIconSystem;
     private readonly SpriteSystem _spriteSystem;
     private readonly ProgressColorSystem _progressColor;
+    private readonly SoftCritSystem _softCrit; // Corvinella
 
 
     public override OverlaySpace Space => OverlaySpace.WorldSpaceBelowFOV;
@@ -50,6 +52,7 @@ public sealed class EntityHealthBarOverlay : Overlay
         _statusIconSystem = _entManager.System<StatusIconSystem>();
         _spriteSystem = _entManager.System<SpriteSystem>();
         _progressColor = _entManager.System<ProgressColorSystem>();
+        _softCrit = _entManager.System<SoftCritSystem>(); // Corvinella
     }
 
     protected override void Draw(in OverlayDrawArgs args)
@@ -134,6 +137,22 @@ public sealed class EntityHealthBarOverlay : Overlay
     private (float ratio, bool inCrit)? CalcProgress(EntityUid uid, MobStateComponent component, DamageableComponent dmg, MobThresholdsComponent thresholds)
     {
         var totalDamage = _mobThresholdSystem.CheckVitalDamage(uid, dmg); // GoobStation
+
+        // Corvinella-start - soft crit moves the crit threshold up (human 100 -> 150), but a body without a player has
+        // no soft crit and goes into the full crit at the old threshold, and a player stays in the full crit until
+        // healed below it. Measure the bar from the soft crit threshold: alive 0..soft, soft crit and crit soft..dead.
+        if (_softCrit.GetSoftCritThreshold(uid) is { } softThreshold &&
+            _mobThresholdSystem.TryGetThresholdForState(uid, MobState.Dead, out var softDead, thresholds) &&
+            SoftCritBarProgress(_mobStateSystem.IsAlive(uid, component), _mobStateSystem.IsCritical(uid, component),
+                _softCrit.IsSoftCrit(uid), totalDamage, softThreshold, softDead.Value) is { } softProgress)
+        {
+            if (softProgress is { inCrit: false } && dmg.HealthBarThreshold != null && totalDamage < dmg.HealthBarThreshold)
+                return null;
+
+            return softProgress;
+        }
+        // Corvinella-end
+
         if (_mobStateSystem.IsAlive(uid, component))
         {
             if (dmg.HealthBarThreshold != null && totalDamage < dmg.HealthBarThreshold) // GoobStation
@@ -157,10 +176,30 @@ public sealed class EntityHealthBarOverlay : Overlay
 
             var ratio = 1 - ((totalDamage - critThreshold) / (deadThreshold - critThreshold)).Value.Float(); // GoobStation
 
-            return (ratio, true);
+            return (Math.Clamp(ratio, 0f, 1f), true); // Corvinella - never wider than the bar
         }
 
         return (0, true);
+    }
+
+    /// <summary>
+    /// Corvinella - health bar of a mob with the soft crit, measured from the soft crit threshold (the old crit):
+    /// alive 1..0 over 0..soft, soft crit and the full crit 1..0 over soft..dead (crit colour). Null when the
+    /// thresholds make no sense; then the usual math is used.
+    /// </summary>
+    public static (float ratio, bool inCrit)? SoftCritBarProgress(bool alive, bool critical, bool inSoftCrit,
+        FixedPoint2 damage, FixedPoint2 soft, FixedPoint2 dead)
+    {
+        if (soft <= FixedPoint2.Zero || dead <= soft)
+            return null;
+
+        if (alive && !inSoftCrit)
+            return (Math.Clamp(1f - damage.Float() / soft.Float(), 0f, 1f), false);
+
+        if (alive || critical)
+            return (Math.Clamp(1f - (damage - soft).Float() / (dead - soft).Float(), 0f, 1f), true);
+
+        return (0f, true);
     }
 
     public Color GetProgressColor(float progress, bool crit)

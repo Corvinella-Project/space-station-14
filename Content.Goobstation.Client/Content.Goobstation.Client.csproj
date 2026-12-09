@@ -20,6 +20,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
   <ItemGroup>
     <ProjectReference Include="..\Content.Client\Content.Client.csproj" />
+    <ProjectReference Include="..\Content.Grit.Client\Content.Grit.Client.csproj" /> <!-- Corvinella - combat module -->
     <ProjectReference Include="..\Content.Goobstation.Shared\Content.Goobstation.Shared.csproj" />
   </ItemGroup>
 

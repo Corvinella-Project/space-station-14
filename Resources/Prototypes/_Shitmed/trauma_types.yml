@@ -27,10 +27,12 @@
   traumaEntity: Dismemberment
   causes:
   - !type:WoundSeverityCause
-    damageTypes: [ Blunt, Piercing, Slash ]
+    damageTypes: [ Piercing, Slash ] # Corvinella - blunt destroys limbs instead (HealthRulesSystem)
     chance: !type:DismembermentChance
       damageTypeMultipliers:
         Piercing: 0.05
+      damageTypeOffsets: # Corvinella - slashes start cutting limbs off 30 damage later
+        Slash: 30
 
 - type: traumaType
   id: OrganDamage
@@ -41,6 +43,11 @@
   causes:
   - !type:WoundSeverityCause
     damageTypes: [ Blunt, Piercing, Heat, Shock, Cellular, Radiation, Poison ]
+    chance: !type:OrganTraumaChance
+  # Corvinella - slashes reach the organs through the chest only (stomach 50 / heart 25 / lungs 25)
+  - !type:WoundSeverityCause
+    damageTypes: [ Slash ]
+    allowedParts: [ Chest ]
     chance: !type:OrganTraumaChance
 
 - type: traumaType

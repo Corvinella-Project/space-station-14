@@ -33,6 +33,7 @@ using Content.Shared.Inventory.VirtualItem;
 using Content.Shared.Item;
 using Content.Shared.Item.ItemToggle.Components;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Mobs.Components; // Corvinella
 using Content.Shared.Physics;
 using Content.Shared.Popups;
 using Content.Shared.StatusEffect;
@@ -40,6 +41,7 @@ using Content.Shared.Throwing;
 using Content.Shared.Tag;
 using Content.Shared.Weapons.Melee.Components;
 using Content.Shared.Weapons.Melee.Events;
+using Content.Shared._Grit.Combat; // Corvinella
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Events;
 using Content.Shared.Weapons.Ranged.Systems;
@@ -469,6 +471,13 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem // Goob - p
         if (!CombatMode.IsInCombatMode(user))
             return false;
 
+        // <Corvinella> - combat: e.g. the shared cooldown of punches, kicks and the power attack
+        var gateEv = new CombatAttackGateEvent(user, weaponUid, attack);
+        RaiseLocalEvent(ref gateEv);
+        if (gateEv.Cancelled)
+            return false;
+        // </Corvinella>
+
         EntityUid? target = null;
         switch (attack)
         {
@@ -495,7 +504,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem // Goob - p
                     return false;
 
                 // Can't self-attack if you're the weapon
-                if (weaponUid == target)
+                if (weaponUid == target && target != user) // Corvinella - a deliberate click on yourself hits yourself
                     return false;
 
                 // Goobstation start
@@ -574,6 +583,26 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem // Goob - p
         }
         // Shitmed Change End
 
+        // <Corvinella> - combat wind-up: telegraph now, resolve later with PerformCombatSwing
+        var swingEv = new CombatAttackSwingEvent(user, weaponUid, weapon, attack);
+        RaiseLocalEvent(ref swingEv);
+        if (!swingEv.Deferred && !PerformAttackSwings(user, weaponUid, weapon, attack, session, swings))
+            return false;
+
+        weapon.Attacking = true;
+        DirtyField(weaponUid, weapon, nameof(MeleeWeaponComponent.Attacking));
+        return true;
+    }
+
+    /// <summary>
+    /// Corvinella - resolves an attack the combat module deferred (a wind-up that has ended): one swing, no new cooldown.
+    /// </summary>
+    public bool PerformCombatSwing(EntityUid user, EntityUid weaponUid, MeleeWeaponComponent weapon, AttackEvent attack)
+        => PerformAttackSwings(user, weaponUid, weapon, attack, null, 1);
+
+    // Corvinella - extracted from AttemptAttack so a wound-up attack can be resolved later.
+    private bool PerformAttackSwings(EntityUid user, EntityUid weaponUid, MeleeWeaponComponent weapon, AttackEvent attack, ICommonSession? session, int swings)
+    {
         // Attack confirmed
         for (var i = 0; i < swings; i++)
         {
@@ -608,9 +637,6 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem // Goob - p
 
         var attackEv = new MeleeAttackEvent(weaponUid);
         RaiseLocalEvent(user, ref attackEv);
-
-        weapon.Attacking = true;
-        DirtyField(weaponUid, weapon, nameof(MeleeWeaponComponent.Attacking));
         return true;
     }
 
@@ -669,6 +695,16 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem // Goob - p
             return;
         // Goobstation end
 
+        // <Corvinella> - combat block / parry / dodge
+        var defenseEv = new CombatMeleeDefenseCheckEvent(user, target.Value, meleeUid, damage, false);
+        RaiseLocalEvent(ref defenseEv);
+        if (defenseEv.Stopped)
+        {
+            DoLungeAnimation(user, weapon, component.Angle, TransformSystem.ToMapCoordinates(target.Value.ToCoordinates()), rangeEv.Range, component.Animation, component.AnimationRotation, component.FlipAnimation);
+            return;
+        }
+        // </Corvinella>
+
         // Sawmill.Debug($"Melee damage is {damage.Total} out of {component.Damage.Total}");
 
         // Raise event before doing damage so we can cancel damage if the event is handled
@@ -703,13 +739,27 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem // Goob - p
             modifiedDamage.BypassFlatReductions = true;
         // CorvaxGoob-changes-end
 
+        // <Corvinella> - guard share, momentum, counter
+        var damageEv = new CombatMeleeDamageEvent(user, target.Value, meleeUid, modifiedDamage, defenseEv.Blocked, defenseEv.Multiplier);
+        RaiseLocalEvent(ref damageEv);
+        modifiedDamage = damageEv.Damage;
+        // </Corvinella>
+
         // Goob - this is moved to hit variable so we do event after damage but before everything else
         var hit = Damageable.TryChangeDamage(
             target.Value, modifiedDamage, out var damageResult, origin:user,
-            ignoreResistances: resistanceBypass, partMultiplier: component.ClickPartDamageMultiplier); // Goob - Shitmed Change
+            ignoreResistances: resistanceBypass, partMultiplier: component.ClickPartDamageMultiplier, // Goob - Shitmed Change
+            targetPart: damageEv.TargetPart, canMiss: false); // Corvinella - melee always hits the aimed part
+        // <Corvinella>
+        var landedEv = new CombatMeleeLandedEvent(user, target.Value, meleeUid, defenseEv.Blocked, defenseEv.Multiplier, hit);
+        RaiseLocalEvent(ref landedEv);
+        // </Corvinella>
         // Goob start - Martial Arts
-        var comboEv = new ComboAttackPerformedEvent(user, target.Value, meleeUid, ComboAttackType.Harm);
-        RaiseLocalEvent(user, comboEv);
+        if (!defenseEv.Blocked) // Corvinella - a hit on a guard doesn't advance combos
+        {
+            var comboEv = new ComboAttackPerformedEvent(user, target.Value, meleeUid, ComboAttackType.Harm);
+            RaiseLocalEvent(user, comboEv);
+        }
         // Goob end
 
         if (hit)
@@ -831,6 +881,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem // Goob - p
 
         var targets = new List<EntityUid>();
         var damageQuery = GetEntityQuery<DamageableComponent>();
+        var defenses = new Dictionary<EntityUid, (bool Blocked, float Multiplier)>(); // Corvinella
 
         foreach (var entity in entities)
         {
@@ -847,6 +898,14 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem // Goob - p
             if (beforeEvent.Cancelled)
                 continue;
             // Goobstation end
+
+            // <Corvinella> - combat block / parry / dodge
+            var defenseEv = new CombatMeleeDefenseCheckEvent(user, entity, meleeUid, damage, true);
+            RaiseLocalEvent(ref defenseEv);
+            if (defenseEv.Stopped)
+                continue;
+            defenses[entity] = (defenseEv.Blocked, defenseEv.Multiplier);
+            // </Corvinella>
 
             targets.Add(entity);
         }
@@ -910,12 +969,27 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem // Goob - p
             // Goob end
 
 
+            // <Corvinella> - guard share, momentum, counter; a hit on a guard doesn't advance combos
+            var (defenseBlocked, defenseMultiplier) = defenses.GetValueOrDefault(entity, (false, 1f));
+            var damageEv = new CombatMeleeDamageEvent(user, entity, meleeUid, modifiedDamage, defenseBlocked, defenseMultiplier);
+            RaiseLocalEvent(ref damageEv);
+            modifiedDamage = damageEv.Damage;
+            // </Corvinella>
+
             // Goob start - Martial Arts
-            var comboEv = new ComboAttackPerformedEvent(user, entity, meleeUid, ComboAttackType.HarmLight);
-            RaiseLocalEvent(user, comboEv);
+            if (!defenseBlocked) // Corvinella
+            {
+                var comboEv = new ComboAttackPerformedEvent(user, entity, meleeUid, ComboAttackType.HarmLight);
+                RaiseLocalEvent(user, comboEv);
+            }
             // Goob end
 
-            var damageResult = Damageable.ChangeDamage(entity, modifiedDamage, origin: user, ignoreResistances: resistanceBypass, partMultiplier: component.HeavyPartDamageMultiplier); // Goob - Shitmed Change
+            var damageResult = Damageable.ChangeDamage(entity, modifiedDamage, origin: user, ignoreResistances: resistanceBypass, partMultiplier: component.HeavyPartDamageMultiplier, // Goob - Shitmed Change
+                targetPart: damageEv.TargetPart, canMiss: false); // Corvinella - melee always hits the aimed part
+            // <Corvinella>
+            var landedEv = new CombatMeleeLandedEvent(user, entity, meleeUid, defenseBlocked, defenseMultiplier, damageResult.GetTotal() > FixedPoint2.Zero);
+            RaiseLocalEvent(ref landedEv);
+            // </Corvinella>
 
             if (damageResult.GetTotal() > FixedPoint2.Zero)
             {
@@ -1114,6 +1188,17 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem // Goob - p
         if (beforeEvent.Cancelled)
             return false;
 
+        // <Corvinella> - a raised guard stops the shove (no push, no stamina, no disarm, no combo progress);
+        // a shove during a parry counter knocks the target down instead of the disarm roll
+        var shoveEv = new CombatShoveCheckEvent(user, target, meleeUid, CalculateShoveStaminaDamage(user, target));
+        RaiseLocalEvent(ref shoveEv);
+        if (shoveEv.Blocked)
+        {
+            _meleeSound.PlaySwingSound(user, meleeUid, component);
+            return true;
+        }
+        // </Corvinella>
+
         var comboEv = new ComboAttackPerformedEvent(user, target, meleeUid, ComboAttackType.Disarm);
         RaiseLocalEvent(user, comboEv);
         // Goobstation end
@@ -1123,6 +1208,15 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem // Goob - p
 
         PhysicalShove(user, target);
         Interaction.DoContactInteraction(user, target, null, true); // Goob
+
+        // <Corvinella>
+        if (shoveEv.CounterShove)
+        {
+            _audio.PlayPredicted(combatMode.DisarmSuccessSound, user, user, AudioParams.Default.WithVariation(0.025f).WithVolume(5f));
+            AdminLogger.Add(LogType.DisarmedAction, $"{ToPrettyString(user):user} counter-shoved {ToPrettyString(target):target} to the floor");
+            return true;
+        }
+        // </Corvinella>
 
         if (MobState.IsIncapacitated(target))
             return true;
@@ -1170,7 +1264,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem // Goob - p
         AdminLogger.Add(LogType.DisarmedAction,
             $"{ToPrettyString(user):user} used disarm on {ToPrettyString(target):target}");
 
-        var staminaDamage = CalculateShoveStaminaDamage(user, target);
+        var staminaDamage = CalculateShoveStaminaDamage(user, target) * shoveEv.StaminaMultiplier; // Corvinella - a broken guard lets part of it through
 
         var eventArgs = new DisarmedEvent(target,user,chance)
         {
@@ -1209,6 +1303,12 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem // Goob - p
         }
     }
 
+    /// <summary>
+    /// Corvinella - the attack lunge of a swing the combat module resolves itself (a kick, a blocked hit).
+    /// </summary>
+    public void DoCombatLunge(EntityUid user, EntityUid weapon, MeleeWeaponComponent component, MapCoordinates coordinates, bool miss = false)
+        => DoLungeAnimation(user, weapon, component.Angle, coordinates, component.Range, miss ? component.MissAnimation : component.Animation, component.AnimationRotation, component.FlipAnimation);
+
     private void DoLungeAnimation(EntityUid user, EntityUid weapon, Angle angle, MapCoordinates coordinates, float length, string? animation, Angle spriteRotation, bool flipAnimation)
     {
         // TODO: Assert that offset eyes are still okay.
@@ -1241,7 +1341,14 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem // Goob - p
         var targetPos = TransformSystem.ToMapCoordinates(target.ToCoordinates()).Position;
         var pushVector = (targetPos - userPos).Normalized() * force;
         var animated = HasComp<ItemComponent>(target);
-        _throwing.TryThrow(target, pushVector, force * _shoveSpeed, animated: animated);
+        // <Corvinella> - a shoved mob is pushed by the server alone: the shover's client predicting someone else's body
+        // pushed it, snapped it back when the server state came and pushed it again
+        var mob = HasComp<MobStateComponent>(target);
+        if (mob && _netMan.IsClient)
+            return;
+
+        _throwing.TryThrow(target, pushVector, force * _shoveSpeed, animated: animated, predicted: !mob);
+        // </Corvinella>
     }
 
     public abstract void DoLunge(EntityUid user, EntityUid weapon, Angle angle, Vector2 localPos, string? animation, Angle spriteRotation, bool flipAnimation, bool predicted = true);

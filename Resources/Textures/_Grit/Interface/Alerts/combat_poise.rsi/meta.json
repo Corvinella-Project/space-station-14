@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Made for Corvinella (combat system «Стойкость» alert)",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "poise0"
+    },
+    {
+      "name": "poise1"
+    },
+    {
+      "name": "poise2"
+    },
+    {
+      "name": "poise3"
+    },
+    {
+      "name": "poise4"
+    },
+    {
+      "name": "poise5"
+    },
+    {
+      "name": "poise6"
+    },
+    {
+      "name": "poise7"
+    },
+    {
+      "name": "poise8"
+    },
+    {
+      "name": "poise9"
+    },
+    {
+      "name": "poise10"
+    }
+  ]
+}

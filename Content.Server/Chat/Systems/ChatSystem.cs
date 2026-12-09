@@ -290,6 +290,15 @@ public sealed partial class ChatSystem : SharedChatSystem
         if (language.SpeechOverride.ChatTypeOverride is { } chatTypeOverride)
             desiredType = chatTypeOverride;
 
+        // Corvinella - soft crit can only whisper
+        if (desiredType == InGameICChatType.Speak)
+        {
+            var speechEv = new Content.Shared._Grit.SoftCrit.SpeechTypeEvent(false);
+            RaiseLocalEvent(source, ref speechEv);
+            if (speechEv.Whisper)
+                desiredType = InGameICChatType.Whisper;
+        }
+
         // This message may have a radio prefix, and should then be whispered to the resolved radio channel
         if (checkRadioPrefix)
         {
@@ -798,7 +807,12 @@ public sealed partial class ChatSystem : SharedChatSystem
         _replay.RecordServerMessage(new ChatMessage(ChatChannel.Whisper, message, replayWrap, GetNetEntity(source), null, MessageRangeHideChatForReplay(range)));
         // Einstein Engines - Languages end
 
-        var ev = new EntitySpokeEvent(source, message, channel, true, language); // Einstein Engines - Languages
+        // Corvinella - soft crit radio messages are garbled even more
+        var radioEv = new Content.Shared._Grit.SoftCrit.RadioMessageEvent(message);
+        if (channel != null)
+            RaiseLocalEvent(source, ref radioEv);
+
+        var ev = new EntitySpokeEvent(source, radioEv.Message, channel, true, language); // Einstein Engines - Languages
         RaiseLocalEvent(source, ev, true);
         if (!hideLog)
             if (originalMessage == message)

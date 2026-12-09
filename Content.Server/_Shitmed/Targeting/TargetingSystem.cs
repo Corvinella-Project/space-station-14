@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Content.Goobstation.Common.Weapons.Ranged;
+using Content.Shared._Grit.Combat; // Corvinella
 using Content.Shared._Lavaland.Weapons.Ranged.Events;
 using Content.Shared._Shitmed.Medical.Surgery.Wounds;
 using Content.Shared._Shitmed.Medical.Surgery.Wounds.Systems;
@@ -22,11 +23,17 @@ public sealed class TargetingSystem : SharedTargetingSystem
 
     private void OnTargetChange(TargetChangeEvent message, EntitySessionEventArgs args)
     {
-        if (!TryComp<TargetingComponent>(GetEntity(message.Uid), out var target))
+        var uid = GetEntity(message.Uid);
+
+        // Corvinella - the client picks only its own doll and one real body part; anything else is ignored (the old part stays)
+        if (args.SenderSession.AttachedEntity != uid || !TargetPartValidation.IsValid(message.BodyPart))
+            return;
+
+        if (!TryComp<TargetingComponent>(uid, out var target))
             return;
 
         target.Target = message.BodyPart;
-        Dirty(GetEntity(message.Uid), target);
+        Dirty(uid, target);
     }
 
     private void OnMobStateChange(EntityUid uid, TargetingComponent component, MobStateChangedEvent args)

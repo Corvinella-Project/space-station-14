@@ -323,13 +323,13 @@
         sprite: _Shitmed/Mobs/Effects/burn_damage.rsi
     bleedingOverlay: null
   - type: Woundable
-    integrity: 50
-    integrityCap: 50
-    thresholds:
-      Minor: 42
-      Moderate: 36
-      Severe: 26
-      Critical: 15
+    integrity: 60 # Corvinella - same as the right hand (was 50)
+    integrityCap: 60 # Corvinella
+    thresholds: # Corvinella - same as the right hand
+      Minor: 50
+      Moderate: 40
+      Severe: 30
+      Critical: 18
       Mangled: 0
 
 - type: entity

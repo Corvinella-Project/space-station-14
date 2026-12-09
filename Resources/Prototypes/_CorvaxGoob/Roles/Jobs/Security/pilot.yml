@@ -31,7 +31,7 @@
   - Cryogenics
   special:
   - !type:AddImplantSpecial
-    implants: [ MindShieldImplant ]
+    implants: [ MindShieldImplant, PainkillerImplant ] # Corvinella - painkiller chip
 
 - type: startingGear
   id: PilotGear
