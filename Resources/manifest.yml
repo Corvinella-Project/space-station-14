@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-defaultWindowTitle: Space Station 14 - Corvax Station [RU]
-windowIconSet: /Textures/Logo/icon-ru # Corvax-Theme
-splashLogo: /Textures/Logo/logo-ru.png # Corvax-Theme
+defaultWindowTitle: Space Station 14 - Nova Station [RU][MRP]
+windowIconSet: /Textures/Logo/icon-ru # Corvinella
+splashLogo: /Textures/Logo/logo-ru.png # Corvinella
 
 # PJB PLEASE
