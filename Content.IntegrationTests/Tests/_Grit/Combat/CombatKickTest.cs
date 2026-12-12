@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using Content.Goobstation.Maths.FixedPoint;
 using Content.IntegrationTests.Pair;
@@ -12,6 +14,8 @@ using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Standing;
+using Content.Shared.Throwing;
+using Content.Shared._Trauma.Throwing;
 using Content.Shared.Weapons.Melee;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
@@ -236,20 +240,21 @@ public sealed class CombatKickTest
             Assert.That(Dmg(ctx, punched), Is.GreaterThan(FixedPoint2.Zero), "punch missed");
             Assert.That(punch, Is.EqualTo(0.2f).Within(0.05f), "punch knockback at equal mass");
             Assert.That(kick, Is.EqualTo(1f).Within(0.1f), "kick knockback at equal mass");
-            Assert.That(heavyPunch, Is.EqualTo(0.4f).Within(0.06f), "twice as heavy attacker should push twice as far");
+            Assert.That(heavyPunch, Is.EqualTo(0.4f).Within(0.12f), "twice as heavy attacker should push twice as far (a throw settles to within about a tick of the asked distance)");
         });
         await ctx.Pair.CleanReturnAsync();
     }
 
     /// <summary>
-    /// Knockback moves the victim the whole distance in the same tick (no multi-tick slide that a predicted victim
-    /// saw as steps) and still stops short of a wall.
+    /// Knockback is a smooth throw (the way a melee-throw weapon pushes): the victim does not jump in one tick, glides the
+    /// whole distance, carries no predicted-throw state, is not hurt or spun by the throw and still stops at a wall.
+    /// The fixed (countering) push is thrown faster than a normal one over the same distance.
     /// </summary>
     [Test]
-    public async Task KnockbackIsInstantAndStopsAtWalls()
+    public async Task KnockbackIsASmoothThrowAndStopsAtWalls()
     {
         var ctx = await Setup();
-        EntityUid user = default, target = default, user2 = default, target2 = default, wall = default;
+        EntityUid user = default, target = default, user2 = default, target2 = default, wall = default, user3 = default, target3 = default;
         await ctx.Pair.Server.WaitPost(() =>
         {
             user = SpawnMob(ctx, new Vector2(-6.5f, -4f));
@@ -257,34 +262,110 @@ public sealed class CombatKickTest
             user2 = SpawnMob(ctx, new Vector2(-6.5f, 4f));
             target2 = SpawnMob(ctx, new Vector2(-5.5f, 4f));
             wall = ctx.EntMan.SpawnEntity("WallSolid", ctx.Map.GridCoords.Offset(new Vector2(-2.5f, 4f)));
+            user3 = SpawnMob(ctx, new Vector2(-6.5f, 0f));
+            target3 = SpawnMob(ctx, new Vector2(-5.5f, 0f));
         });
         await ctx.Pair.Server.WaitRunTicks(5);
 
-        Vector2 p0 = default, q0 = default;
+        Vector2 p0 = default, q0 = default, r0 = default;
         await ctx.Pair.Server.WaitAssertion(() =>
         {
             p0 = Pos(ctx, target);
             q0 = Pos(ctx, target2);
+            r0 = Pos(ctx, target3);
             ctx.Windup.ApplyCombatKnockback(user, target, 3f, exact: true);
             ctx.Windup.ApplyCombatKnockback(user2, target2, 6f, exact: true);
+            ctx.Windup.ApplyCombatKnockback(user3, target3, 3f); // the same distance, the normal (slower) speed
 
-            Assert.That((Pos(ctx, target) - p0).X, Is.EqualTo(3f).Within(0.01f), "the whole knockback in the same tick");
-            Assert.That((Pos(ctx, target) - p0).Y, Is.EqualTo(0f).Within(0.01f));
-            Assert.That((Pos(ctx, target2) - q0).X, Is.GreaterThan(0.5f), "pushed towards the wall");
-            Assert.That(Pos(ctx, target2).X, Is.LessThan(Pos(ctx, wall).X - 0.8f), "stopped short of the wall");
+            Assert.That((Pos(ctx, target) - p0).Length(), Is.LessThan(0.01f), "the push must not teleport");
+            Assert.That(ctx.EntMan.HasComponent<ThrownItemComponent>(target), Is.True, "the push is a throw");
+            Assert.That(ctx.EntMan.HasComponent<PredictedThrownItemComponent>(target), Is.False, "a pushed mob is a predicted throw");
         });
 
-        Vector2 p1 = default, q1 = default;
-        await ctx.Pair.Server.WaitPost(() =>
+        // It glides: in the first few ticks the victim is between the start and the end, and it never goes backwards.
+        var path = new List<float>();
+        var fast = -1;
+        var slow = -1;
+        for (var i = 0; i < 60; i++)
         {
-            p1 = Pos(ctx, target);
-            q1 = Pos(ctx, target2);
-        });
-        await ctx.Pair.Server.WaitRunTicks(10);
+            await ctx.Pair.Server.WaitRunTicks(1);
+            await ctx.Pair.Server.WaitPost(() =>
+            {
+                path.Add((Pos(ctx, target) - p0).X);
+                if (fast < 0 && (Pos(ctx, target) - p0).X > 2.9f)
+                    fast = i;
+                if (slow < 0 && (Pos(ctx, target3) - r0).X > 2.9f)
+                    slow = i;
+            });
+        }
+
         await ctx.Pair.Server.WaitAssertion(() =>
         {
-            Assert.That((Pos(ctx, target) - p1).Length(), Is.LessThan(0.02f), "no slide after the knockback");
-            Assert.That((Pos(ctx, target2) - q1).Length(), Is.LessThan(0.02f), "no slide after the knockback");
+            TestContext.Out.WriteLine("KNOCKPATH " + string.Join(" ", path.Take(20).Select(x => x.ToString("0.00"))));
+            TestContext.Out.WriteLine($"KNOCKDONE exact {(Pos(ctx, target) - p0).X:0.000} normal {(Pos(ctx, target3) - r0).X:0.000} wall-side {Pos(ctx, target2).X:0.000} fastTick {fast} slowTick {slow}");
+            Assert.That(path[0], Is.LessThan(2f), "the push moved the whole way in a single tick");
+            Assert.That(path.Count(x => x > 0.05f && x < 2.95f), Is.GreaterThanOrEqualTo(2), "the push is not a glide");
+            for (var i = 1; i < path.Count; i++)
+                Assert.That(path[i], Is.GreaterThanOrEqualTo(path[i - 1] - 0.01f), "the pushed mob went backwards");
+
+            Assert.That((Pos(ctx, target) - p0).X, Is.EqualTo(3f).Within(0.3f), "the fixed push should settle about 3 tiles away");
+            Assert.That((Pos(ctx, target) - p0).Y, Is.EqualTo(0f).Within(0.05f));
+            Assert.That((Pos(ctx, target3) - r0).X, Is.EqualTo(3f).Within(0.3f), "the normal push covers the same distance");
+            Assert.That(fast, Is.GreaterThanOrEqualTo(0));
+            Assert.That(slow, Is.GreaterThanOrEqualTo(fast), "the fixed push is not faster than the normal one");
+
+            Assert.That((Pos(ctx, target2) - q0).X, Is.GreaterThan(0.5f), "pushed towards the wall");
+            Assert.That(Pos(ctx, target2).X, Is.LessThan(Pos(ctx, wall).X - 0.8f), "stopped short of the wall");
+            Assert.That(ctx.EntMan.HasComponent<ThrownItemComponent>(target), Is.False, "the throw did not end");
+            Assert.That(Dmg(ctx, target), Is.EqualTo(FixedPoint2.Zero), "the push itself hurt");
+            Assert.That(Math.Abs(ctx.EntMan.GetComponent<TransformComponent>(target).LocalRotation.Theta), Is.LessThan(0.01), "the push spun the mob");
+        });
+
+        // No slide after it settled.
+        Vector2 p1 = default;
+        await ctx.Pair.Server.WaitPost(() => p1 = Pos(ctx, target));
+        await ctx.Pair.Server.WaitRunTicks(10);
+        await ctx.Pair.Server.WaitAssertion(() =>
+            Assert.That((Pos(ctx, target) - p1).Length(), Is.LessThan(0.02f), "the mob kept sliding after the push"));
+        await ctx.Pair.CleanReturnAsync();
+    }
+
+    /// <summary>
+    /// The push throws a lying mob too, and a throw is not a toss of the mob's belongings: whatever it holds stays in
+    /// its hands, the throw hurts nobody and the mob lands without a stun.
+    /// </summary>
+    [Test]
+    public async Task KnockbackThrowsLyingTargetWithoutSideEffects()
+    {
+        var ctx = await Setup();
+        EntityUid user = default, target = default, bystander = default, crowbar = default;
+        await ctx.Pair.Server.WaitPost(() =>
+        {
+            user = SpawnMob(ctx, new Vector2(-6.5f, 0f));
+            target = SpawnMob(ctx, new Vector2(-5.5f, 0f));
+            bystander = SpawnMob(ctx, new Vector2(-3.5f, 0f));
+            crowbar = ctx.EntMan.SpawnEntity("Crowbar", ctx.Map.GridCoords.Offset(new Vector2(-5.5f, 0f)));
+            Assert.That(ctx.Pair.Server.System<SharedHandsSystem>().TryPickupAnyHand(target, crowbar, checkActionBlocker: false), Is.True);
+            Assert.That(ctx.Pair.Server.System<StandingStateSystem>().Down(target, playSound: false, force: true), Is.True);
+        });
+        await ctx.Pair.Server.WaitRunTicks(5);
+
+        Vector2 start = default;
+        await ctx.Pair.Server.WaitPost(() =>
+        {
+            start = Pos(ctx, target);
+            ctx.Windup.ApplyCombatKnockback(user, target, 2f);
+        });
+        await ctx.Pair.Server.WaitRunTicks(Ticks(ctx, 2));
+        await ctx.Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That((Pos(ctx, target) - start).X, Is.GreaterThan(0.5f), "a lying target was not pushed");
+            Assert.That(ctx.Pair.Server.System<SharedHandsSystem>().IsHolding(target, crowbar), Is.True, "the push made the target drop its item");
+            Assert.That(Dmg(ctx, target), Is.EqualTo(FixedPoint2.Zero), "the throw hurt the target");
+            Assert.That(Dmg(ctx, bystander), Is.EqualTo(FixedPoint2.Zero), "the throw hurt a bystander");
+            Assert.That(ctx.EntMan.HasComponent<ThrownItemComponent>(target), Is.False, "the throw did not end");
+            Assert.That(ctx.EntMan.HasComponent<Content.Shared.Stunnable.StunnedComponent>(target), Is.False, "the throw stunned the target");
+            Assert.That(ctx.EntMan.GetComponent<StandingStateComponent>(target).Standing, Is.False, "the push stood the lying target up");
         });
         await ctx.Pair.CleanReturnAsync();
     }

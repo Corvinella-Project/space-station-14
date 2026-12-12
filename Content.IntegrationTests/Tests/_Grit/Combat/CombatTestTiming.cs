@@ -3,7 +3,10 @@
 using Content.Grit.Common.CCVar;
 using Content.Grit.Shared.Combat.Components;
 using Content.IntegrationTests.Pair;
+using Content.Server.Gravity;
+using Content.Shared.Gravity;
 using Content.Shared.Mobs.Components;
+using Robust.Shared.Map.Components;
 using Robust.Shared.GameObjects;
 
 namespace Content.IntegrationTests.Tests._Grit.Combat;
@@ -15,10 +18,28 @@ namespace Content.IntegrationTests.Tests._Grit.Combat;
 public static class CombatTestTiming
 {
     /// <summary>No network allowance on wind-ups for this pair (reverted when the pair is returned).</summary>
+    /// <remarks>Also turns gravity on for every grid: a knockback is a throw now, and without gravity (a vacuum test map) it drifts for ever.</remarks>
     public static async Task NoAllowance(TestPair pair)
     {
-        await pair.Server.WaitPost(() => pair.Server.CfgMan.SetCVar(CombatCVars.CombatWindupLatencyAllowance, 0f));
+        await pair.Server.WaitPost(() =>
+        {
+            pair.Server.CfgMan.SetCVar(CombatCVars.CombatWindupLatencyAllowance, 0f);
+            Gravity(pair);
+        });
         await pair.RunTicksSync(2);
+    }
+
+    /// <summary>Gravity on every grid of the server, so thrown bodies land and slide like on a station.</summary>
+    public static void Gravity(TestPair pair)
+    {
+        var entMan = pair.Server.EntMan;
+        var gravity = pair.Server.System<GravitySystem>();
+        var query = entMan.AllEntityQueryEnumerator<MapGridComponent>();
+        while (query.MoveNext(out var grid, out _))
+        {
+            var comp = entMan.EnsureComponent<GravityComponent>(grid);
+            gravity.EnableGravity(grid, comp);
+        }
     }
 
     /// <summary>

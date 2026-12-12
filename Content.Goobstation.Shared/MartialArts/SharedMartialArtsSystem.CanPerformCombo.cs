@@ -63,6 +63,12 @@ public partial class SharedMartialArtsSystem
         // Corvinella - a hit on another target no longer clears the series (it counts as a step); only the reset
         // timer, a hit with a weapon and finishing a combo do.
 
+        // Corvinella - a swing that lands on your own body (the cursor over yourself) isn't an attack on anyone: it doesn't
+        // add a step, make you your own combo target or clear the series. Only the self-combos (a shove on yourself) count.
+        if (args.Performer == args.Target
+            && !component.AllowedCombos.Any(c => c.PerformOnSelf && c.AttackTypes.Contains(args.Type)))
+            return;
+
         var afterEv = new AfterComboCheckEvent(uid, args.Target, args.Weapon, args.Type);
 
         if (args.Weapon != uid)
