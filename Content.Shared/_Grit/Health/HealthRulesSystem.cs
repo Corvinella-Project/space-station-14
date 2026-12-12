@@ -42,6 +42,11 @@ public sealed class HealthRulesSystem : EntitySystem
     public const float BluntDestroyFactor = 2f;
 
     /// <summary>
+    /// Flat extra blunt damage added on top of the destruction threshold of every part.
+    /// </summary>
+    public const float BluntDestroyExtra = 50f;
+
+    /// <summary>
     /// Natural regeneration works while the part damage is below this.
     /// </summary>
     public static FixedPoint2 DefaultRegenLimit(BodyPartType type)
@@ -83,7 +88,7 @@ public sealed class HealthRulesSystem : EntitySystem
 
     public static float BluntDestroyDamage(float cap)
     {
-        return SlashDismemberStartDamage(cap) * BluntDestroyFactor;
+        return SlashDismemberStartDamage(cap) * BluntDestroyFactor + BluntDestroyExtra;
     }
 
     /// <summary>

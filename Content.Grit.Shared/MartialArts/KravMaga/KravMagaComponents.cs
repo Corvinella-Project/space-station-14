@@ -233,7 +233,7 @@ public abstract partial class BaseKravMagaComboEvent : EntityEventArgs
 public sealed partial class KravMagaPressureZonePerformedEvent : BaseKravMagaComboEvent
 {
     [DataField]
-    public float Knockback = 2f;
+    public float Knockback = 1f;
 
     [DataField]
     public float StaminaDamage = 40f;
