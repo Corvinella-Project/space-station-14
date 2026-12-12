@@ -204,7 +204,8 @@ public sealed partial class CombatBlockSystem : EntitySystem
 
     public bool HasMartialArt(EntityUid uid)
     {
-        return TryComp<MartialArtsKnowledgeComponent>(uid, out var knowledge) && !knowledge.Blocked;
+        return TryComp<MartialArtsKnowledgeComponent>(uid, out var knowledge) && !knowledge.Blocked
+            || HasComp<Content.Grit.Shared.MartialArts.KravMaga.KravMagaActiveComponent>(uid); // Corvinella
     }
 
     /// <summary>Nothing in the hands to block with. A held shield counts as armed.</summary>

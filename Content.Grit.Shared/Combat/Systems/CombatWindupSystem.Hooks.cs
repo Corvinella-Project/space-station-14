@@ -116,7 +116,7 @@ public sealed partial class CombatWindupSystem
 
         CombatKnockdown(target, CounterShoveKnockdown);
         CombatStunKeepHands(target, CounterShoveStun);
-        RaiseCounterLanded(user, target);
+        RaiseCounterLanded(user, target, CombatCounterKind.Shove);
         _combatPopup.Popup(Loc.GetString("combat-counter-shove-popup", ("target", Identity.Entity(target, EntityManager))),
             target, PopupType.MediumCaution);
         return true;
@@ -257,23 +257,34 @@ public sealed partial class CombatWindupSystem
             _shield.BeginGuardedHit(args.Target);
     }
 
-    private void RaiseCounterLanded(EntityUid user, EntityUid target)
+    private void RaiseCounterLanded(EntityUid user, EntityUid target, CombatCounterKind kind = CombatCounterKind.Light)
     {
-        var ev = new CombatCounterLandedEvent(user, target);
+        var ev = new CombatCounterLandedEvent(user, target, kind);
         RaiseLocalEvent(user, ref ev);
+    }
+
+    /// <summary>True when a martial art of the attacker replaces the generic extras of this counter with its own.</summary>
+    public bool IsCounterOverridden(EntityUid user, EntityUid target, CombatCounterKind kind)
+    {
+        var ev = new CombatCounterOverrideEvent(user, target, kind);
+        RaiseLocalEvent(user, ref ev);
+        return ev.Handled;
     }
 
     private void OnMeleeLanded(ref CombatMeleeLandedEvent args)
     {
         _shield.EndGuardedHit();
 
-        if (args.Dealt && !args.Blocked && args.User != args.Target && _counterUser == args.User && _counterBonus > 0f)
-            RaiseCounterLanded(args.User, args.Target);
+        var counter = args.Dealt && !args.Blocked && args.User != args.Target && _counterUser == args.User && _counterBonus > 0f;
+        var kind = IsResolvingPowerAttack(args.User) ? CombatCounterKind.Heavy : CombatCounterKind.Light;
+        var overridden = counter && IsCounterOverridden(args.User, args.Target, kind);
+        if (counter)
+            RaiseCounterLanded(args.User, args.Target, kind);
 
-        if (args.Dealt && !args.Blocked)
+        if (args.Dealt && !args.Blocked && !overridden)
             TryCounterDisarm(args.User, args.Target);
 
-        if (args.Dealt)
+        if (args.Dealt && !(overridden && kind == CombatCounterKind.Heavy))
         {
             var knockback = CompOrNull<MeleeWindupComponent>(args.Weapon)?.Knockback ?? DefaultKnockback;
             ApplyCombatKnockback(args.User, args.Target, knockback, args.Multiplier);

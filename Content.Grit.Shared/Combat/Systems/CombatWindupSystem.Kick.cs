@@ -304,12 +304,18 @@ public sealed partial class CombatWindupSystem
 
     private void ApplyKickEffects(EntityUid user, EntityUid target, CombatKickComponent kick, float multiplier, bool counter)
     {
+        if (counter && IsCounterOverridden(user, target, CombatCounterKind.Kick))
+        {
+            RaiseCounterLanded(user, target, CombatCounterKind.Kick);
+            return;
+        }
+
         if (counter)
         {
             // Countering kick: 3 tiles back and a short stun.
             ApplyCombatKnockback(user, target, kick.CounterKnockback * _exo.GetKnockbackMultiplier(user), 1f, exact: true);
             CombatStun(target, kick.CounterStun);
-            RaiseCounterLanded(user, target);
+            RaiseCounterLanded(user, target, CombatCounterKind.Kick);
             return;
         }
 
@@ -323,7 +329,7 @@ public sealed partial class CombatWindupSystem
             // Countering bash: twice as far back, onto the floor, and whatever it held goes flying.
             ApplyCombatKnockback(user, target, kick.CounterKnockback * kick.BashKnockbackMultiplier * _exo.GetKnockbackMultiplier(user), 1f, exact: true);
             CombatKnockdown(target, kick.BashCounterKnockdown, drop: true);
-            RaiseCounterLanded(user, target);
+            RaiseCounterLanded(user, target, CombatCounterKind.Bash);
             _combatPopup.Popup(Loc.GetString("combat-shield-bash-counter-popup", ("target", Identity.Entity(target, EntityManager))),
                 target, PopupType.MediumCaution);
             return;

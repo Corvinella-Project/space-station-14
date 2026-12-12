@@ -1,0 +1,29 @@
+{
+    "version": 1,
+    "license": "CC-BY-SA-3.0",
+    "copyright": "Based on Paradise kravmaga actions (ParadiseSS13/Paradise a5726efe), edited for Corvinella",
+    "size": {
+        "x": 32,
+        "y": 32
+    },
+    "states": [
+        {
+            "name": "throat"
+        },
+        {
+            "name": "groin"
+        },
+        {
+            "name": "eyes"
+        },
+        {
+            "name": "aimed"
+        },
+        {
+            "name": "disarm"
+        },
+        {
+            "name": "reload"
+        }
+    ]
+}

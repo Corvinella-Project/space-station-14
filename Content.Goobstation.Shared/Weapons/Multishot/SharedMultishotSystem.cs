@@ -74,7 +74,7 @@ public sealed partial class SharedMultishotSystem : EntitySystem
 
     private void OnGunShot(EntityUid uid, MultishotComponent comp, ref GunShotEvent args)
     {
-        if (!comp.MultishotAffected)
+        if (!comp.MultishotAffected || IsSteadyOneHanded(uid)) // Corvinella: Krav Maga
             return;
 
         DamageHands(uid, comp, args.User);
@@ -83,7 +83,7 @@ public sealed partial class SharedMultishotSystem : EntitySystem
 
     private void OnAmmoShot(EntityUid uid, MultishotComponent comp, ref AmmoShotEvent args)
     {
-        if (!comp.MultishotAffected)
+        if (!comp.MultishotAffected || IsSteadyOneHanded(uid)) // Corvinella: Krav Maga
             return;
 
         args.FiredProjectiles.ForEach(ent => _miss.ApplyMissChance(ent, comp.MissChance));
@@ -122,7 +122,7 @@ public sealed partial class SharedMultishotSystem : EntitySystem
 
     private void OnRefreshModifiers(EntityUid uid, MultishotComponent comp, ref GunRefreshModifiersEvent args)
     {
-        if (!comp.MultishotAffected)
+        if (!comp.MultishotAffected || IsSteadyOneHanded(uid)) // Corvinella: Krav Maga
             return;
 
         args.MaxAngle = args.MaxAngle * comp.SpreadMultiplier + Angle.FromDegrees(comp.SpreadAddition);
@@ -189,5 +189,12 @@ public sealed partial class SharedMultishotSystem : EntitySystem
         }
 
         return itemList;
+    }
+
+    // Corvinella: the Krav Maga firearm passive drops the dual wield penalties of guns held in one hand.
+    private bool IsSteadyOneHanded(EntityUid gun)
+    {
+        var holder = Transform(gun).ParentUid;
+        return HasComp<Content.Shared._Grit.Weapons.SteadyOneHandedGunsComponent>(holder) && _handsSystem.IsHolding(holder, gun);
     }
 }

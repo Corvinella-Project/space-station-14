@@ -786,7 +786,7 @@ public sealed partial class CombatWindupSystem : CommonCombatSystem
         return _inventory.TryGetSlotEntity(user, "gloves", out var gloves) && gloves == weapon;
     }
 
-    private void CombatKnockdown(EntityUid target, TimeSpan time, bool drop = false)
+    public void CombatKnockdown(EntityUid target, TimeSpan time, bool drop = false)
     {
         if (_net.IsServer)
             _stun.TryKnockdown(target, time, refresh: true, autoStand: true, drop: drop);
@@ -802,7 +802,7 @@ public sealed partial class CombatWindupSystem : CommonCombatSystem
     /// A stun that does not throw the held items out (<see cref="SharedStunSystem.TryUpdateStunDuration"/> drops them):
     /// the same stun status effect, still refused by the stun immunities.
     /// </summary>
-    private void CombatStunKeepHands(EntityUid target, TimeSpan time)
+    public void CombatStunKeepHands(EntityUid target, TimeSpan time)
     {
         if (!_net.IsServer)
             return;

@@ -1,0 +1,16 @@
+krav-maga-combo-pressure-zone = Pressure Zone
+krav-maga-combo-knee-kick = Knee Kick
+krav-maga-combo-pain-series = Pain Series
+krav-maga-combo-popup = { CAPITALIZE($user) } performs { $combo }!
+krav-maga-steal-popup = { CAPITALIZE($user) } snatches { $item }!
+krav-maga-disarm-popup = { CAPITALIZE($user) } disarms { $target }!
+krav-maga-armed-throatstrike = Your next hit goes for the throat.
+krav-maga-armed-groinstrike = Your next hit goes for the groin.
+krav-maga-armed-eyepoke = Your next hit goes for the eyes.
+krav-maga-armed-disarm = The first one you hurt will lose their weapon.
+krav-maga-armed-aimedshot = You take aim.
+krav-maga-armed-reload = Reloading.
+krav-maga-reload-done = You reload in an instant.
+krav-maga-reload-nothing = Nothing to reload with.
+alerts-grit-krav-maga-mastery-name = Counter Mastery
+alerts-grit-krav-maga-mastery-desc = Each counterattack inflicts 50% more pain than the last. The chain resets after 15 seconds without a counter.

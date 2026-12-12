@@ -113,6 +113,16 @@ public abstract class SharedWieldableSystem : EntitySystem
         }
     }
 
+    // Corvinella: the Krav Maga firearm passive.
+    private bool IsSteadyOneHanded(EntityUid gun)
+    {
+        if (HasComp<GunRequiresWieldComponent>(gun))
+            return false;
+
+        var holder = Transform(gun).ParentUid;
+        return HasComp<Content.Shared._Grit.Weapons.SteadyOneHandedGunsComponent>(holder) && _hands.IsHolding(holder, gun);
+    }
+
     private void OnGunUnwielded(EntityUid uid, GunWieldBonusComponent component, ItemUnwieldedEvent args)
     {
         _gun.RefreshModifiers(uid, args.User);
@@ -134,7 +144,7 @@ public abstract class SharedWieldableSystem : EntitySystem
     private void OnGunRefreshModifiers(Entity<GunWieldBonusComponent> bonus, ref GunRefreshModifiersEvent args)
     {
         if (TryComp(bonus, out WieldableComponent? wield) &&
-            (wield.Wielded)
+            (wield.Wielded || IsSteadyOneHanded(bonus)) // Corvinella: Krav Maga holds one-handed guns as if wielded
             )
         {
             args.MinAngle += bonus.Comp.MinAngle;

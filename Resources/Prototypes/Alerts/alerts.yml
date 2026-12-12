@@ -37,6 +37,7 @@
   - alertType: Stealthy
   - alertType: ShadowCloak # Goobstation
   - alertType: DragonPower # Goobstation
+  - alertType: GritKravMagaCounterMastery # Corvinella
   - category: Ninjutsu # Goobstation
   - category: Counter # WD EDIT
 

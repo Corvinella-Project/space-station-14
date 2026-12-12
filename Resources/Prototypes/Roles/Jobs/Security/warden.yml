@@ -49,7 +49,7 @@
   - GenpopLeave
   special:
   - !type:AddImplantSpecial
-    implants: [ MindShieldImplant, PainkillerImplant ] # Corvinella - painkiller chip
+    implants: [ MindShieldImplant, PainkillerImplant, GritKravMagaSynchronizerImplant ] # Corvinella - painkiller chip, Krav Maga synchronizer
   - !type:AddComponentSpecial # goobstation
     components:
       - type: SecurityStaff

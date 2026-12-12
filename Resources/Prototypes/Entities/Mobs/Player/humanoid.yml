@@ -92,7 +92,7 @@
   parent: CentcommHumanoid # Goobstation
   components:
     - type: AutoImplant
-      implants: [ FreedomImplant, BluespaceLifelineImplant, RadioImplantCentcomm, NutrimentPumpImplant, StypticStimulatorImplant, DeathRattleImplantCentcomm] # Goobstation
+      implants: [ FreedomImplant, BluespaceLifelineImplant, RadioImplantCentcomm, NutrimentPumpImplant, StypticStimulatorImplant, DeathRattleImplantCentcomm, PainkillerImplantCentcomm ] # Goobstation, Corvinella - painkiller 75%
     - type: DeathSquadMember # Goobstation
     - type: GhostRole
       name: ghost-role-information-Death-Squad-name
@@ -145,7 +145,7 @@
       prototypes: [ ERTLeaderGear ]
       roleLoadout: [ RoleSurvivalMilitaryDouble ]
     - type: AutoImplant # Goob
-      implants: [ FreedomImplant, RadioImplantCentcomm, NutrimentPumpImplant, StypticStimulatorImplant, DeathRattleImplantCentcomm ] # Goobstation
+      implants: [ FreedomImplant, RadioImplantCentcomm, NutrimentPumpImplant, StypticStimulatorImplant, PainkillerImplant, DeathRattleImplantCentcomm ] # Goobstation, Corvinella - painkiller 50%
     - type: RandomMetadata
       nameSegments:
       - NamesMilitaryLast
@@ -418,7 +418,7 @@
       prototypes: [ ERTSecurityGear ]
       roleLoadout: [ RoleSurvivalMilitaryDouble ]
     - type: AutoImplant # Goobstation
-      implants: [ FreedomImplant, RadioImplantCentcomm, NutrimentPumpImplant, StypticStimulatorImplant ] # Goobstation
+      implants: [ FreedomImplant, RadioImplantCentcomm, NutrimentPumpImplant, StypticStimulatorImplant, PainkillerImplant ] # Goobstation, Corvinella - painkiller 50%
 
 - type: entity
   id: RandomHumanoidSpawnerERTSecurityEVA
@@ -449,7 +449,7 @@
       prototypes: [ ERTSecurityGearEVA ]
       roleLoadout: [ RoleSurvivalMilitaryDouble ]
     - type: AutoImplant
-      implants: [ FreedomImplant, RadioImplantCentcomm, NutrimentPumpImplant, StypticStimulatorImplant ] # Goobstation
+      implants: [ FreedomImplant, RadioImplantCentcomm, NutrimentPumpImplant, StypticStimulatorImplant, PainkillerImplant ] # Goobstation, Corvinella - painkiller 50%
 
 - type: entity
   id: RandomHumanoidSpawnerERTSecurityArmedRifle
@@ -570,7 +570,7 @@
       prototypes: [ ERTMedicalGear ]
       roleLoadout: [ RoleSurvivalMilitaryDouble ]
     - type: AutoImplant
-      implants: [ FreedomImplant, RadioImplantCentcomm, NutrimentPumpImplant, StypticStimulatorImplant ] # Goobstation
+      implants: [ FreedomImplant, RadioImplantCentcomm, NutrimentPumpImplant, StypticStimulatorImplant, PainkillerImplant ] # Goobstation, Corvinella - painkiller 50%
     - type: SurgerySpeedModifier # CorvaxGoob-ERT-Skills
       speedModifier: 2.5
 
@@ -596,7 +596,7 @@
       prototypes: [ ERTMedicalGearEVA ]
       roleLoadout: [ RoleSurvivalMilitaryDouble ]
     - type: AutoImplant
-      implants: [ FreedomImplant, RadioImplantCentcomm, NutrimentPumpImplant, StypticStimulatorImplant ] # Goobstation
+      implants: [ FreedomImplant, RadioImplantCentcomm, NutrimentPumpImplant, StypticStimulatorImplant, PainkillerImplant ] # Goobstation, Corvinella - painkiller 50%
 
 - type: entity
   parent: RandomHumanoidSpawnerERTMedicalEVA

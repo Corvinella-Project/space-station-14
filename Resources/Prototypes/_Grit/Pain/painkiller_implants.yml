@@ -23,6 +23,17 @@
     multiplier: 0.25
 
 - type: entity
+  parent: BaseSubdermalImplant
+  id: PainkillerImplantCentcomm
+  name: centcomm painkiller implant
+  description: A Central Command nerve dampener for its strike teams. Cuts the pain its carrier feels by three quarters.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: SubdermalImplant
+  - type: PainkillerImplant
+    multiplier: 0.25
+
+- type: entity
   id: PainkillerImplanter
   name: painkiller implanter
   suffix: Painkiller
