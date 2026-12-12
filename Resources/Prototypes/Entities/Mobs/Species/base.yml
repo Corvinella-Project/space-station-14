@@ -259,6 +259,7 @@
   - type: Consciousness
     cap: 190
     threshold: 95
+  - type: Pain # Corvinella - present from spawn (VV, blackouts), not only after the first damage
   - type: Penetratable # Goobstation - Better snipers
     penetrateDamage: 50
     damagePenalty: 0.2

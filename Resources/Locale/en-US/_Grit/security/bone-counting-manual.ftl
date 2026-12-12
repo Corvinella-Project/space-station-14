@@ -7,3 +7,5 @@ grit-bone-counting-success-learned = You have learned the bone counting manual. 
 martial-arts-combo-GritRibCrusher = Rib Crusher
 martial-arts-combo-GritJointBreaker = Joint Breaker
 martial-arts-combo-GritBoneSeeker = Bone Seeker
+alerts-grit-bone-counting-trade-name = Trade
+alerts-grit-bone-counting-trade-desc = The more injuries you have taken, the harder you hit. The bonus grows with the damage taken and peaks at the critical threshold.

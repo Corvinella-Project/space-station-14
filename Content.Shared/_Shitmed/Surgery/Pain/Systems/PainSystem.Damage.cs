@@ -856,13 +856,7 @@ public partial class PainSystem
                 var screamSpecifier = nerveSys.Comp.PainShockScreams[sex];
                 PlayPainSound(body, nerveSys, screamSpecifier, AudioParams.Default.WithVolume(12f), screamString: shockString);
 
-                TryAddPainMultiplier(
-                    nerveSys,
-                    PainAdrenalineIdentifier,
-                    0.7f,
-                    PainDamageTypes.WoundPain,
-                    nerveSys,
-                    nerveSys.Comp.PainShockAdrenalineTime);
+                // Corvinella - removed the pain shock "adrenaline" (x0.7 wound pain for 30 s): pain persists while its source exists.
 
                 _stun.TryUpdateParalyzeDuration(body, nerveSys.Comp.PainShockStunTime);
                 _jitter.DoJitter(body, nerveSys.Comp.PainShockStunTime, true, 20f, 7f);

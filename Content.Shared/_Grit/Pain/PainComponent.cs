@@ -174,8 +174,10 @@ public sealed partial class PainBlackout
 
 /// <summary>
 /// Corvinella - a general pain bump that fades from <see cref="Amount"/> at <see cref="Start"/> to 0 at <see cref="End"/>.
+/// <see cref="Pooled"/> marks the single pool of slow fading pain (Krav Maga): new pain is added to what is left of it,
+/// so however much of it stacks, the whole pool falls at one slow rate.
 /// </summary>
-public record struct TimedPainEntry(FixedPoint2 Amount, TimeSpan Start, TimeSpan End);
+public record struct TimedPainEntry(FixedPoint2 Amount, TimeSpan Start, TimeSpan End, bool Pooled = false);
 
 /// <summary>
 /// Corvinella - bodies (inorganic races) that never feel pain.

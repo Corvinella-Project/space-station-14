@@ -7,3 +7,5 @@ grit-bone-counting-success-learned = Вы усвоили инструкцию п
 martial-arts-combo-GritRibCrusher = дроблением рёбер
 martial-arts-combo-GritJointBreaker = переломом сустава
 martial-arts-combo-GritBoneSeeker = искателем костей
+alerts-grit-bone-counting-trade-name = Размен
+alerts-grit-bone-counting-trade-desc = Чем больше травм вы получили, тем сильнее ваши удары. Сила растёт вместе с полученным уроном и достигает предела у порога критического состояния.

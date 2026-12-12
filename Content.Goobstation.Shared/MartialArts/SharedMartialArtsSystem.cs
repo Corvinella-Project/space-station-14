@@ -371,6 +371,9 @@ public abstract partial class SharedMartialArtsSystem : EntitySystem
             case MartialArtsForms.Capoeira:
                 OnCapoeiraMeleeHit(ent, ref args);
                 break;
+            case MartialArtsForms.GritBoneCounting: // Corvinella
+                OnGritTradeMeleeHit(ent, ref args);
+                break;
         }
 
 
@@ -391,6 +394,8 @@ public abstract partial class SharedMartialArtsSystem : EntitySystem
     {
         if (TerminatingOrDeleted(ent))
             return;
+
+        _alerts.ClearAlert(ent.Owner, GritTradeAlert); // Corvinella
 
         if(TryComp<CanPerformComboComponent>(ent, out var comboComponent))
             comboComponent.AllowedCombos.Clear();
@@ -674,6 +679,7 @@ public abstract partial class SharedMartialArtsSystem : EntitySystem
             var modifierSet = GetDamageModifierSet(damage, mult, mod);
             damage = DamageSpecifier.ApplyModifierSet(damage, modifierSet);
         }
+        damage = ApplyGritTrade(ent, damage); // Corvinella
         _damageable.TryChangeDamage(target,
             damage,
             origin: ent,

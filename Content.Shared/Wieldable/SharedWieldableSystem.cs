@@ -116,7 +116,8 @@ public abstract class SharedWieldableSystem : EntitySystem
     // Corvinella: the Krav Maga firearm passive.
     private bool IsSteadyOneHanded(EntityUid gun)
     {
-        if (HasComp<GunRequiresWieldComponent>(gun))
+        // A gun held in a two-handed grip is never one-handed.
+        if (HasComp<GunRequiresWieldComponent>(gun) || TryComp<WieldableComponent>(gun, out var wieldable) && wieldable.Wielded)
             return false;
 
         var holder = Transform(gun).ParentUid;

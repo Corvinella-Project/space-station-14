@@ -100,6 +100,7 @@ public sealed partial class KravMagaSystem : EntitySystem
         SubscribeLocalEvent<KravMagaActiveComponent, DidUnequipHandEvent>(OnUnequipHand);
         SubscribeLocalEvent<KravMagaActiveComponent, AmmoShotUserEvent>(OnUserShot);
         SubscribeLocalEvent<KravMagaDeflectedComponent, AmmoShotUserEvent>(OnDeflectedShot);
+        SubscribeLocalEvent<KravMagaDeflectedComponent, HitscanPassThroughEvent>(OnDeflectedPassThrough);
         SubscribeLocalEvent<KravMagaDisarmProjectileComponent, ProjectileHitEvent>(OnDisarmProjectileHit);
         SubscribeLocalEvent<KravMagaEyePokedComponent, GetBlurEvent>(OnGetBlur);
         SubscribeLocalEvent<KravMagaAimingComponent, GetEyePvsScaleEvent>(OnAimPvsScale);
@@ -367,18 +368,18 @@ public sealed partial class KravMagaSystem : EntitySystem
 
         // «Отведение»: the shoved victim's bullets pass through the user for a moment.
         var deflected = EnsureComp<KravMagaDeflectedComponent>(args.Target);
-        deflected.Deflectors[args.User] = _timing.CurTime + Settings(krav).DeflectionTime;
+        deflected.Deflectors[GetNetEntity(args.User)] = _timing.CurTime + Settings(krav).DeflectionTime;
+        Dirty(args.Target, deflected);
     }
 
     private void OnDeflectedShot(Entity<KravMagaDeflectedComponent> ent, ref AmmoShotUserEvent args)
     {
         var now = _timing.CurTime;
-        foreach (var (deflector, until) in ent.Comp.Deflectors)
+        foreach (var (net, until) in ent.Comp.Deflectors)
         {
-            if (until < now || TerminatingOrDeleted(deflector))
+            if (until < now || !TryGetEntity(net, out var deflector) || TerminatingOrDeleted(deflector))
                 continue;
 
-            var net = GetNetEntity(deflector);
             foreach (var projectile in args.FiredProjectiles)
             {
                 if (!TryComp<ProjectileComponent>(projectile, out var proj) || proj.IgnoredEntities.Contains(net))
@@ -390,6 +391,25 @@ public sealed partial class KravMagaSystem : EntitySystem
         }
     }
 
+    /// <summary>«Отведение» for hitscan and lasers: the ray goes through the deflecting user and on to what is behind.</summary>
+    private void OnDeflectedPassThrough(Entity<KravMagaDeflectedComponent> ent, ref HitscanPassThroughEvent args)
+    {
+        if (IsDeflectedBy(ent.Comp, args.Crossed))
+            args.Ignored = true;
+    }
+
+    public bool IsDeflectedBy(KravMagaDeflectedComponent comp, EntityUid deflector)
+    {
+        return comp.Deflectors.TryGetValue(GetNetEntity(deflector), out var until) && until >= _timing.CurTime;
+    }
+
+    /// <summary>A gun that needs two hands, or is held in a two-handed grip right now, is not a one-handed gun.</summary>
+    private bool IsOneHanded(EntityUid gun)
+    {
+        return !HasComp<GunRequiresWieldComponent>(gun)
+               && !(TryComp<WieldableComponent>(gun, out var wieldable) && wieldable.Wielded);
+    }
+
     /// <summary>Krav Maga fires every one-handed gun it holds, not only the one in the active hand.</summary>
     private void OnRequestShoot(RequestShootEvent msg, EntitySessionEventArgs args)
     {
@@ -399,7 +419,7 @@ public sealed partial class KravMagaSystem : EntitySystem
             return;
 
         var requested = GetEntity(msg.Gun);
-        if (!HasComp<GunComponent>(requested) || HasComp<GunRequiresWieldComponent>(requested) || !_hands.IsHolding(user, requested))
+        if (!HasComp<GunComponent>(requested) || !IsOneHanded(requested) || !_hands.IsHolding(user, requested))
             return;
 
         var coords = GetCoordinates(msg.Coordinates);
@@ -408,7 +428,7 @@ public sealed partial class KravMagaSystem : EntitySystem
         {
             if (held == requested
                 || !TryComp<GunComponent>(held, out var gun)
-                || HasComp<GunRequiresWieldComponent>(held)
+                || !IsOneHanded(held)
                 || HasComp<MultishotComponent>(held) && HasComp<MultishotComponent>(requested)) // the multishot pair fires on its own
                 continue;
 
@@ -590,13 +610,14 @@ public sealed partial class KravMagaSystem : EntitySystem
     {
         var poked = EnsureComp<KravMagaEyePokedComponent>(target);
         poked.BlurPerStack = proto.EyeBlurPerStack;
-        poked.Stacks.Add(_timing.CurTime + proto.EyeStackTime);
+        poked.Stacks++;
+        poked.Expires = _timing.CurTime + proto.EyeStackTime; // every poke renews the timer of all stacks
         _blurry.UpdateBlurMagnitude(target);
     }
 
     private void OnGetBlur(Entity<KravMagaEyePokedComponent> ent, ref GetBlurEvent args)
     {
-        args.Blur += ent.Comp.Stacks.Count * ent.Comp.BlurPerStack;
+        args.Blur += ent.Comp.Stacks * ent.Comp.BlurPerStack;
     }
 
     public void DisarmTarget(EntityUid user, EntityUid target)
@@ -725,6 +746,8 @@ public sealed partial class KravMagaSystem : EntitySystem
         if (_slots.TryGetSlot(gun, SharedGunSystem.MagazineSlot, out var slot))
             reloaded |= SwapMagazine(user, gun, slot, sources);
 
+        reloaded |= RackIfNeeded(gun);
+
         if (TryComp<BallisticAmmoProviderComponent>(gun, out var ballistic))
             reloaded |= FillBallistic(user, (gun, ballistic), sources);
 
@@ -773,17 +796,31 @@ public sealed partial class KravMagaSystem : EntitySystem
 
         if (old is { } spare)
         {
-            if (magContainer == null || !HasComp<StorageComponent>(magContainer.Owner) || !_container.Insert(spare, magContainer))
+            // The spare goes where the new magazine came from (a pocket, a backpack), else into a free hand.
+            if (magContainer == null || !_container.Insert(spare, magContainer))
                 _hands.TryPickupAnyHand(user, spare, checkActionBlocker: false);
         }
 
-        // Rack the new magazine so the gun is ready to fire.
-        if (TryComp<ChamberMagazineAmmoProviderComponent>(gun, out var chamber) && chamber.BoltClosed == true && _gun.GetChamberEntity(gun) == null)
+        return true;
+    }
+
+    /// <summary>A magazine gun with an open bolt, or a closed one with an empty chamber, is racked so it is ready to fire.</summary>
+    private bool RackIfNeeded(EntityUid gun)
+    {
+        if (!TryComp<ChamberMagazineAmmoProviderComponent>(gun, out var chamber) || chamber.BoltClosed == null)
+            return false;
+
+        if (chamber.BoltClosed == false)
         {
-            _gun.SetBoltClosed(gun, chamber, false);
             _gun.SetBoltClosed(gun, chamber, true);
+            return true;
         }
 
+        if (_gun.GetChamberEntity(gun) != null || _gun.GetAmmoCount(gun) <= 0)
+            return false;
+
+        _gun.SetBoltClosed(gun, chamber, false);
+        _gun.SetBoltClosed(gun, chamber, true);
         return true;
     }
 
@@ -851,16 +888,27 @@ public sealed partial class KravMagaSystem : EntitySystem
     private bool FillRevolver(EntityUid user, Entity<RevolverAmmoProviderComponent> gun, List<EntityUid> sources)
     {
         var comp = gun.Comp;
-        var spent = false;
+
+        // Only the spent cartridges leave the cylinder; the live rounds stay where they are.
+        var removed = false;
         for (var i = 0; i < comp.Capacity; i++)
         {
-            if (comp.Chambers[i] == false
-                || comp.AmmoSlots[i] is { } slotEnt && TryComp<CartridgeAmmoComponent>(slotEnt, out var c) && c.Spent)
-                spent = true;
+            var slotEnt = comp.AmmoSlots[i];
+            var isSpent = comp.Chambers[i] == false
+                          || slotEnt is { } e && TryComp<CartridgeAmmoComponent>(e, out var c) && c.Spent;
+            if (!isSpent)
+                continue;
+
+            if (slotEnt is { } casing)
+                _container.Remove(casing, comp.AmmoContainer);
+
+            comp.AmmoSlots[i] = null;
+            comp.Chambers[i] = null;
+            removed = true;
         }
 
-        if (spent)
-            _gun.EmptyRevolver(gun, user);
+        if (removed)
+            Dirty(gun);
 
         var inserted = false;
         foreach (var source in sources)
@@ -897,7 +945,7 @@ public sealed partial class KravMagaSystem : EntitySystem
             }
         }
 
-        return inserted;
+        return inserted || removed;
     }
 
     #endregion
@@ -907,7 +955,7 @@ public sealed partial class KravMagaSystem : EntitySystem
     private void AddGeneralPain(EntityUid target, float amount, KravMagaPrototype proto)
     {
         if (amount > 0f)
-            _bodyPain.AddTimedPain(target, amount, proto.PainFade);
+            _bodyPain.AddSlowFadingPain(target, amount, proto.PainFadeSecondsPerPoint);
     }
 
     private void DamagePart(EntityUid target, EntityUid user, float amount, TargetBodyPart part)
@@ -965,13 +1013,8 @@ public sealed partial class KravMagaSystem : EntitySystem
         var cleared = new List<EntityUid>();
         while (poked.MoveNext(out var uid, out var comp))
         {
-            if (comp.Stacks.RemoveAll(t => t <= now) == 0)
-                continue;
-
-            if (comp.Stacks.Count == 0)
+            if (comp.Expires <= now)
                 cleared.Add(uid);
-            else
-                _blurry.UpdateBlurMagnitude(uid);
         }
         foreach (var uid in cleared)
         {
@@ -983,10 +1026,13 @@ public sealed partial class KravMagaSystem : EntitySystem
         var expired = new List<EntityUid>();
         while (deflected.MoveNext(out var uid, out var comp))
         {
-            foreach (var key in comp.Deflectors.Where(p => p.Value < now).Select(p => p.Key).ToList())
+            var stale = comp.Deflectors.Where(p => p.Value < now).Select(p => p.Key).ToList();
+            foreach (var key in stale)
                 comp.Deflectors.Remove(key);
             if (comp.Deflectors.Count == 0)
                 expired.Add(uid);
+            else if (stale.Count > 0)
+                Dirty(uid, comp);
         }
         foreach (var uid in expired)
             RemComp<KravMagaDeflectedComponent>(uid);

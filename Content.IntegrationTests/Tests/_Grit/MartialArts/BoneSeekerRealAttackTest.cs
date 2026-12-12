@@ -62,6 +62,8 @@ public sealed class BoneSeekerRealAttackTest
             CombatTestTiming.LegacyAll(entMan);
             server.System<SharedCombatModeSystem>().SetInCombatMode(world.Attacker, true);
             entMan.RemoveComponent<BarotraumaComponent>(world.Attacker);
+            // No suffocation: the damage the attacker takes would feed his «Размен» and change the numbers.
+            entMan.EnsureComponent<Content.Shared._Shitmed.Body.Components.BreathingImmunityComponent>(world.Attacker);
             entMan.EnsureComponent<TargetingComponent>(world.Attacker).Target = TargetBodyPart.Chest;
             var book = entMan.SpawnEntity("GritBoneCountingManual", map.GridCoords);
             entMan.EventBus.RaiseLocalEvent(book, new UseInHandEvent(world.Attacker));
@@ -259,11 +261,12 @@ public sealed class BoneSeekerRealAttackTest
         {
             Assert.That(whole.Fired && elsewhere.Fired && withChest.Fired, Is.True,
                 "the bone seeker did not fire with real attacks");
-            // The same real hit, with 0, 2 and 3 broken bones: +5 Blunt and +10 stamina for each of them.
-            Assert.That(elsewhere.Blunt - whole.Blunt, Is.EqualTo(10f).Within(0.5f), "2 broken bones elsewhere: +5 Blunt each");
-            Assert.That(elsewhere.Stamina - whole.Stamina, Is.EqualTo(20f).Within(1f), "+10 stamina each");
-            Assert.That(withChest.Blunt - whole.Blunt, Is.EqualTo(15f).Within(0.5f), "3 broken bones: +5 Blunt each");
-            Assert.That(withChest.Stamina - whole.Stamina, Is.EqualTo(30f).Within(1f), "+10 stamina each");
+            // The same real hit, with 0, 2 and 3 broken bones (3 stages each): +5 Blunt and +10 stamina per stage.
+            Assert.That(elsewhere.Blunt - whole.Blunt, Is.EqualTo(30f).Within(0.5f), "2 broken bones elsewhere: 6 stages, +5 Blunt each");
+            Assert.That(elsewhere.Stamina - whole.Stamina, Is.EqualTo(60f).Within(1f), "+10 stamina per stage");
+            Assert.That(withChest.Blunt - whole.Blunt, Is.EqualTo(45f).Within(0.5f), "3 broken bones: 9 stages, +5 Blunt each");
+            // +90 stamina would pass the 100 stamina limit of the body, so it just goes up more than with 6 stages.
+            Assert.That(withChest.Stamina - whole.Stamina, Is.GreaterThan(elsewhere.Stamina - whole.Stamina + 5f), "+10 stamina per stage");
         });
 
         await pair.CleanReturnAsync();

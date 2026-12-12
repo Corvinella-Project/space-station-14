@@ -38,6 +38,7 @@
   - alertType: ShadowCloak # Goobstation
   - alertType: DragonPower # Goobstation
   - alertType: GritKravMagaCounterMastery # Corvinella
+  - alertType: GritBoneCountingTrade # Corvinella
   - category: Ninjutsu # Goobstation
   - category: Counter # WD EDIT
 

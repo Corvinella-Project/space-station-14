@@ -62,8 +62,9 @@ public sealed partial class GritJointBreakerPerformedEvent : EntityEventArgs
 
 /// <summary>
 /// Corvinella - «искатель костей» (harm, heavy attack, harm, heavy attack): extra blunt and stamina damage to the
-/// targeted part, and more of both for every broken bone of the victim's body. If the bone of the targeted part itself
-/// is broken, it also has a chance to crumble.
+/// targeted part, and more of both for every damage stage of every bone of the victim's body (damaged 1, cracked 2,
+/// broken 3), up to a cap. The combo also cracks the bone of the targeted part one stage further (counted after the
+/// bonus). If the bone of the targeted part was already broken, it also has a chance to crumble.
 /// </summary>
 [Serializable, NetSerializable, DataDefinition]
 public sealed partial class GritBoneSeekerPerformedEvent : EntityEventArgs
@@ -72,19 +73,31 @@ public sealed partial class GritBoneSeekerPerformedEvent : EntityEventArgs
     public SoundSpecifier Sound = new SoundCollectionSpecifier("BoneGone");
 
     /// <summary>
-    /// Extra blunt damage per broken bone of the victim's body.
+    /// Extra blunt damage per bone damage stage of the victim's body.
     /// </summary>
     [DataField]
-    public float DamagePerBrokenBone = 5f;
+    public float DamagePerStage = 5f;
 
     /// <summary>
-    /// Extra stamina damage per broken bone of the victim's body.
+    /// Extra stamina damage per bone damage stage of the victim's body.
     /// </summary>
     [DataField]
-    public float StaminaPerBrokenBone = 10f;
+    public float StaminaPerStage = 10f;
 
     /// <summary>
-    /// True: the per-bone bonus only counts when the bone of the targeted part itself is broken (the earlier rule).
+    /// The most the bone stages can add to the blunt damage.
+    /// </summary>
+    [DataField]
+    public float MaxExtraDamage = 50f;
+
+    /// <summary>
+    /// The most the bone stages can add to the stamina damage.
+    /// </summary>
+    [DataField]
+    public float MaxExtraStamina = 100f;
+
+    /// <summary>
+    /// True: the bone bonus only counts when the bone of the targeted part itself is broken (the earlier rule).
     /// </summary>
     [DataField]
     public bool BonusNeedsBrokenAimedBone;

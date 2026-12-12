@@ -557,7 +557,7 @@ public sealed class PainEffectsSystem : EntitySystem
 
             case PainThresholdTypes.PainShock:
                 Emote(body, nerveSys, ShockString(body), nerveSys.Comp.PainShockScreams.GetValueOrDefault(sex), 12f);
-                _shitmedPain.TryAddPainMultiplier(nerveSys, "PainAdrenaline", 0.7f, PainDamageTypes.WoundPain, nerveSys.Comp, nerveSys.Comp.PainShockAdrenalineTime);
+                // Corvinella - no Shitmed "adrenaline" here (it cut the wound pain by 30% for 30 s after a pain shock): pain persists while its source exists.
                 _stun.TryUpdateParalyzeDuration(body, stun);
                 _jitter.DoJitter(body, stun, true, 20f, 7f);
                 break;

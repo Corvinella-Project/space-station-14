@@ -9,6 +9,7 @@ using Content.Shared._Grit.Organs;
 using Content.Shared._Grit.Pain;
 using Content.Shared._Grit.Traumas;
 using Content.Shared._Shitmed.Medical.Surgery;
+using Content.Shared._Shitmed.Medical.Surgery.Traumas;
 using Content.Shared._Shitmed.Medical.Surgery.Traumas.Components;
 using Content.Shared._Shitmed.Medical.Surgery.Traumas.Systems;
 using Content.Shared._Shitmed.Medical.Surgery.Wounds.Components;
@@ -97,6 +98,7 @@ public sealed partial class BoneCountingManualTest
         await using var pair = await PoolManager.GetServerClient();
         var duel = await SetupDuel(pair);
         var entMan = pair.Server.EntMan;
+        var special = entMan.System<SpecialTraumaSystem>();
 
         await pair.Server.WaitAssertion(() =>
         {
@@ -112,6 +114,8 @@ public sealed partial class BoneCountingManualTest
 
             Assert.Multiple(() =>
             {
+                Assert.That(special.GetBoneSeverity(GetPart(entMan, duel.Victim, TargetBodyPart.Chest)), Is.EqualTo(BoneSeverity.Damaged),
+                    "the combo cracks the struck bone one stage further");
                 Assert.That(PartBlunt(entMan, duel.Victim, TargetBodyPart.Chest) - before, Is.EqualTo(5f).Within(0.01f), "+5 Blunt");
                 Assert.That(Blunt(entMan, duel.Victim) - total, Is.EqualTo(5f).Within(0.01f));
                 Assert.That(Stamina(entMan, duel.Victim) - stamina, Is.EqualTo(10f).Within(0.01f), "+10 stamina damage");
@@ -142,8 +146,8 @@ public sealed partial class BoneCountingManualTest
 
             Assert.Multiple(() =>
             {
-                Assert.That(PartBlunt(entMan, duel.Victim, TargetBodyPart.Chest) - before, Is.EqualTo(15f).Within(0.01f), "5 + 5 x 2");
-                Assert.That(Stamina(entMan, duel.Victim) - stamina, Is.EqualTo(30f).Within(0.01f), "10 + 10 x 2");
+                Assert.That(PartBlunt(entMan, duel.Victim, TargetBodyPart.Chest) - before, Is.EqualTo(35f).Within(0.01f), "5 + 5 x 6 stages");
+                Assert.That(Stamina(entMan, duel.Victim) - stamina, Is.EqualTo(70f).Within(0.01f), "10 + 10 x 6");
                 Assert.That(special.HasTrauma(GetPart(entMan, duel.Victim, TargetBodyPart.Chest), SpecialTrauma.CrumbledBones),
                     Is.False, "only a broken bone of the hit part can crumble");
             });
@@ -202,12 +206,150 @@ public sealed partial class BoneCountingManualTest
 
             Assert.Multiple(() =>
             {
-                Assert.That(PartBlunt(entMan, duel.Victim, TargetBodyPart.LeftArm) - before, Is.EqualTo(20f).Within(0.01f),
-                    "5 + 5 x 3 broken bones");
-                Assert.That(Stamina(entMan, duel.Victim) - stamina, Is.EqualTo(40f).Within(0.01f), "10 + 10 x 3");
+                Assert.That(PartBlunt(entMan, duel.Victim, TargetBodyPart.LeftArm) - before, Is.EqualTo(50f).Within(0.01f),
+                    "5 + 5 x 9 stages");
+                Assert.That(Stamina(entMan, duel.Victim) - stamina, Is.EqualTo(100f).Within(0.01f), "10 + 10 x 9");
                 Assert.That(special.HasTrauma(GetPart(entMan, duel.Victim, TargetBodyPart.LeftArm), SpecialTrauma.CrumbledBones),
                     Is.False, "the roll missed");
             });
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task BoneSeekerCountsEveryBoneDamageStage()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var duel = await SetupDuel(pair);
+        var entMan = pair.Server.EntMan;
+        var trauma = entMan.System<TraumaSystem>();
+        var special = entMan.System<SpecialTraumaSystem>();
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            // A damaged bone (1), a cracked one (2) and a broken one (3): 6 stages, the aimed chest is whole.
+            void SetBone(TargetBodyPart part, int integrity)
+            {
+                var bone = GetBone(entMan, GetPart(entMan, duel.Victim, part));
+                trauma.SetBoneIntegrity(bone, integrity);
+            }
+
+            SetBone(TargetBodyPart.LeftArm, 30);
+            SetBone(TargetBodyPart.RightArm, 15);
+            SetBone(TargetBodyPart.LeftLeg, 5);
+            Assert.That(special.GetBoneSeverity(GetPart(entMan, duel.Victim, TargetBodyPart.LeftArm)), Is.EqualTo(BoneSeverity.Damaged));
+            Assert.That(special.GetBoneSeverity(GetPart(entMan, duel.Victim, TargetBodyPart.RightArm)), Is.EqualTo(BoneSeverity.Cracked));
+            Assert.That(special.GetBoneSeverity(GetPart(entMan, duel.Victim, TargetBodyPart.LeftLeg)), Is.EqualTo(BoneSeverity.Broken));
+            Assert.That(special.SumBoneStages(duel.Victim), Is.EqualTo(6), "1 + 2 + 3");
+
+            var before = PartBlunt(entMan, duel.Victim, TargetBodyPart.Chest);
+            var stamina = Stamina(entMan, duel.Victim);
+            BoneSeeker(entMan, duel, TargetBodyPart.Chest);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(PartBlunt(entMan, duel.Victim, TargetBodyPart.Chest) - before, Is.EqualTo(35f).Within(0.01f), "5 + 5 x 6 stages");
+                Assert.That(Stamina(entMan, duel.Victim) - stamina, Is.EqualTo(70f).Within(0.01f), "10 + 10 x 6 stages");
+            });
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task BoneSeekerBonusesAreCapped()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var duel = await SetupDuel(pair);
+        var entMan = pair.Server.EntMan;
+        var proto = pair.Server.ProtoMan.Index<ComboPrototype>("GritBoneSeeker");
+        var seeker = (GritBoneSeekerPerformedEvent) proto.ResultEvent!;
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(seeker.MaxExtraDamage, Is.EqualTo(50f));
+            Assert.That(seeker.MaxExtraStamina, Is.EqualTo(100f));
+
+            // Four broken bones are 12 stages: +60 Blunt would be too much - the extra is capped at 50.
+            foreach (var part in new[] { TargetBodyPart.LeftArm, TargetBodyPart.RightArm, TargetBodyPart.LeftLeg, TargetBodyPart.RightLeg })
+                BreakPart(entMan, duel.Victim, part);
+
+            var before = PartBlunt(entMan, duel.Victim, TargetBodyPart.Chest);
+            BoneSeeker(entMan, duel, TargetBodyPart.Chest);
+            Assert.That(PartBlunt(entMan, duel.Victim, TargetBodyPart.Chest) - before, Is.EqualTo(55f).Within(0.01f), "5 + the extra capped at 50");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
+    /// The stamina cap (100 by default) is the same as the stamina limit of a body, so it is checked with smaller caps.
+    /// </summary>
+    [Test]
+    public async Task BoneSeekerCapsApplyToBothBonuses()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var duel = await SetupDuel(pair);
+        var entMan = pair.Server.EntMan;
+        var proto = pair.Server.ProtoMan.Index<ComboPrototype>("GritBoneSeeker");
+        var seeker = (GritBoneSeekerPerformedEvent) proto.ResultEvent!;
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            var (oldDamage, oldStamina) = (seeker.MaxExtraDamage, seeker.MaxExtraStamina);
+            seeker.MaxExtraDamage = 20f;
+            seeker.MaxExtraStamina = 40f;
+            try
+            {
+                BreakPart(entMan, duel.Victim, TargetBodyPart.LeftArm);
+                BreakPart(entMan, duel.Victim, TargetBodyPart.RightArm); // 6 stages: 30 / 60 uncapped
+                var before = PartBlunt(entMan, duel.Victim, TargetBodyPart.Chest);
+                var stamina = Stamina(entMan, duel.Victim);
+                BoneSeeker(entMan, duel, TargetBodyPart.Chest);
+                Assert.That(PartBlunt(entMan, duel.Victim, TargetBodyPart.Chest) - before, Is.EqualTo(25f).Within(0.01f), "5 + 20");
+                Assert.That(Stamina(entMan, duel.Victim) - stamina, Is.EqualTo(50f).Within(0.01f), "10 + 40");
+            }
+            finally
+            {
+                seeker.MaxExtraDamage = oldDamage;
+                seeker.MaxExtraStamina = oldStamina;
+            }
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task BoneSeekerCracksTheStruckBoneOneStageAndCountsItBeforehand()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var duel = await SetupDuel(pair);
+        var entMan = pair.Server.EntMan;
+        var special = entMan.System<SpecialTraumaSystem>();
+        var chest = GetPart(entMan, duel.Victim, TargetBodyPart.Chest);
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(special.GetBoneSeverity(chest), Is.EqualTo(BoneSeverity.Normal));
+
+            // Each combo is counted by the stage the bone had BEFORE it: 0, 1 and 2 stages, then the bone is broken.
+            var expected = new (BoneSeverity After, float Blunt)[]
+            {
+                (BoneSeverity.Damaged, 5f),
+                (BoneSeverity.Cracked, 10f),
+                (BoneSeverity.Broken, 15f),
+                (BoneSeverity.Broken, 20f),
+            };
+            // Broken stays broken, and counts as 3 stages: 5 + 15 = 20 (a missed crumble roll).
+            foreach (var (after, blunt) in expected)
+            {
+                var before = PartBlunt(entMan, duel.Victim, TargetBodyPart.Chest);
+                BoneSeeker(entMan, duel, TargetBodyPart.Chest);
+                Assert.That(PartBlunt(entMan, duel.Victim, TargetBodyPart.Chest) - before, Is.EqualTo(blunt).Within(0.01f),
+                    $"bonus counted before the advance (bone becomes {after})");
+                Assert.That(special.GetBoneSeverity(chest), Is.EqualTo(after));
+            }
         });
 
         await pair.CleanReturnAsync();

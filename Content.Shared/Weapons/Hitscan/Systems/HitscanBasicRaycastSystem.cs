@@ -3,6 +3,7 @@ using Content.Shared._Trauma.Projectiles;
 using Robust.Shared.Network;
 using Robust.Shared.Timing;
 // </Trauma>
+using System.Linq; // Corvinella
 using System.Numerics;
 using Content.Shared.Administration.Logs;
 using Content.Shared.Damage.Components;
@@ -47,6 +48,14 @@ public sealed class HitscanBasicRaycastSystem : EntitySystem
         var mapCords = _transform.ToMapCoordinates(args.FromCoordinates);
         var ray = new CollisionRay(mapCords.Position, args.ShotDirection, (int) ent.Comp.CollisionMask);
         var rayCastResults = _physics.IntersectRay(mapCords.MapId, ray, ent.Comp.MaxDistance, shooter, false);
+        // Corvinella: the Krav Maga «Отведение» lets the ray pass through the user, on to whatever is behind
+        rayCastResults = rayCastResults.Where(hit =>
+        {
+            var pass = new Content.Shared._Grit.Weapons.HitscanPassThroughEvent(shooter, hit.HitEntity);
+            RaiseLocalEvent(shooter, ref pass);
+            return !pass.Ignored;
+        }).ToList();
+        // Corvinella-end
 
         var target = args.Target;
         // If you are in a container, use the raycast result

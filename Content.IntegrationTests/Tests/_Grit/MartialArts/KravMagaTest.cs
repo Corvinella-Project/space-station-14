@@ -263,6 +263,56 @@ public sealed class KravMagaTest
         await pair.CleanReturnAsync();
     }
 
+    /// <summary>
+    /// Regression: the +20 general pain of «Серия боли» (and the counter pain) used to fade over a flat 60 s, so five
+    /// series (+100) dropped about 2 pain per second. Now all of it fades in one pool at the slow rate of the pain left after
+    /// healing (12 s per point), so the pain just stays.
+    /// </summary>
+    [Test]
+    public async Task PainSeriesPainDoesNotDropFast()
+    {
+        var (pair, map) = await Setup();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var user = await KravFighter(pair, map);
+        EntityUid victim = default;
+        await server.WaitPost(() => victim = Mob(pair, map, new Vector2(1, 0)));
+
+        float General() => entMan.GetComponent<PainComponent>(victim).GeneralPain.Float();
+
+        var start = 0f;
+        await server.WaitAssertion(() =>
+        {
+            entMan.EnsureComponent<TargetingComponent>(user).Target = TargetBodyPart.Chest;
+            for (var i = 0; i < 5; i++)
+            {
+                foreach (var type in new[] { ComboAttackType.Grab, ComboAttackType.Harm, ComboAttackType.Grab, ComboAttackType.Harm })
+                    entMan.EventBus.RaiseLocalEvent(user, new ComboAttackPerformedEvent(user, victim, user, type));
+            }
+
+            start = General();
+            Assert.That(start, Is.GreaterThanOrEqualTo(100f), "five series add 5 x 20 general pain");
+        });
+
+        var maxDrop = 0f;
+        var last = start;
+        for (var second = 0; second < 40; second++)
+        {
+            await pair.RunSeconds(1);
+            await server.WaitAssertion(() =>
+            {
+                var now = General();
+                maxDrop = Math.Max(maxDrop, last - now);
+                last = now;
+            });
+        }
+
+        Assert.That(maxDrop, Is.LessThan(0.2f), "the pain drops slowly, not by about 2 per second");
+        Assert.That(last, Is.GreaterThan(start - 8f), "40 s later nearly all of the pain is still there");
+
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task CombosAndAbilities()
     {
@@ -301,7 +351,8 @@ public sealed class KravMagaTest
             Attack(ComboAttackType.Harm);
             Attack(ComboAttackType.Grab);
             Attack(ComboAttackType.Harm);
-            Assert.That(PartBlunt(pair, victim, BodyPartType.Chest) - before, Is.GreaterThanOrEqualTo(FixedPoint2.New(14)), "«Серия боли»");
+            Assert.That(PartBlunt(pair, victim, BodyPartType.Chest) - before, Is.GreaterThanOrEqualTo(FixedPoint2.New(5)), "«Серия боли»: +5 blunt");
+            Assert.That(new KravMagaPainSeriesPerformedEvent().Blunt, Is.EqualTo(5f));
 
             // Only the last picked ability works.
             var krav = entMan.GetComponent<KravMagaActiveComponent>(user);
@@ -312,7 +363,7 @@ public sealed class KravMagaTest
             Assert.That(krav.Armed, Is.EqualTo(KravMagaAbility.EyePoke));
             Attack(ComboAttackType.HarmLight);
             Assert.That(krav.Armed, Is.EqualTo(KravMagaAbility.None));
-            Assert.That(entMan.GetComponent<KravMagaEyePokedComponent>(victim).Stacks, Has.Count.EqualTo(1));
+            Assert.That(entMan.GetComponent<KravMagaEyePokedComponent>(victim).Stacks, Is.EqualTo(1));
             Assert.That(entMan.HasComponent<KravMagaSilencedComponent>(victim), Is.False);
 
             entMan.EventBus.RaiseLocalEvent(user, new KravMagaAbilityActionEvent { Ability = KravMagaAbility.ThroatStrike });
@@ -321,9 +372,9 @@ public sealed class KravMagaTest
             Assert.That(entMan.HasComponent<Content.Goobstation.Common.MartialArts.KravMagaBlockedBreathingComponent>(victim));
         });
 
-        await pair.RunTicksSync((int) (11 / server.Timing.TickPeriod.TotalSeconds));
+        await pair.RunTicksSync((int) (41 / server.Timing.TickPeriod.TotalSeconds));
         await server.WaitAssertion(() =>
-            Assert.That(entMan.HasComponent<KravMagaEyePokedComponent>(victim), Is.False, "eye poke stacks fade after 10 s"));
+            Assert.That(entMan.HasComponent<KravMagaEyePokedComponent>(victim), Is.False, "eye poke stacks fade after 40 s"));
 
         await pair.CleanReturnAsync();
     }

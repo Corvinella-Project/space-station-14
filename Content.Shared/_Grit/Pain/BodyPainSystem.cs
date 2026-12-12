@@ -225,6 +225,43 @@ public sealed partial class BodyPainSystem : EntitySystem
     }
 
     /// <summary>
+    /// Corvinella - general pain that fades slowly, <paramref name="secondsPerPoint"/> seconds for each point (the rate
+    /// of the pain left after healing is 12). Unlike <see cref="AddTimedPain"/> the pain is added to one pool: what is
+    /// left of the pool plus the new pain fades together, so stacking many hits doesn't make the whole fall faster
+    /// (server only).
+    /// </summary>
+    public void AddSlowFadingPain(EntityUid body, FixedPoint2 amount, float secondsPerPoint)
+    {
+        if (_net.IsClient || amount <= 0 || secondsPerPoint <= 0 || !UsesLimbPain(body))
+            return;
+
+        if (!TryComp<PainComponent>(body, out var comp))
+        {
+            if (!_consciousness.TryGetNerveSystem(body, out _))
+                return;
+
+            comp = EnsureComp<PainComponent>(body);
+        }
+
+        var now = _timing.CurTime;
+        var total = amount.Float();
+        for (var i = comp.TimedPain.Count - 1; i >= 0; i--)
+        {
+            var entry = comp.TimedPain[i];
+            if (!entry.Pooled)
+                continue;
+
+            comp.TimedPain.RemoveAt(i);
+            var length = (entry.End - entry.Start).TotalSeconds;
+            if (now < entry.End && length > 0)
+                total += entry.Amount.Float() * (float) Math.Clamp((entry.End - now).TotalSeconds / length, 0, 1);
+        }
+
+        comp.TimedPain.Add(new TimedPainEntry(total, now, now + TimeSpan.FromSeconds(total * secondsPerPoint), true));
+        Recalculate((body, comp));
+    }
+
+    /// <summary>
     /// Current sum of the fading pain bumps, drops the finished ones.
     /// </summary>
     private FixedPoint2 GetTimedPain(PainComponent comp)

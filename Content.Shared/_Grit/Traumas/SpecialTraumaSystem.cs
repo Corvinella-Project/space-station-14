@@ -767,6 +767,22 @@ public sealed class SpecialTraumaSystem : EntitySystem
     }
 
     /// <summary>
+    /// The damage stages of all the bones of the body added up: Damaged 1, Cracked 2, Broken 3 (the
+    /// <see cref="BoneSeverity"/> value), a whole bone 0.
+    /// </summary>
+    public int SumBoneStages(EntityUid body)
+    {
+        var sum = 0;
+        foreach (var (partId, _) in _body.GetBodyChildren(body))
+        {
+            if (GetBoneSeverity(partId) is { } severity)
+                sum += (int) severity;
+        }
+
+        return sum;
+    }
+
+    /// <summary>
     /// Incoming damage multiplier of an organ from the crumbled bones of its body: the head for the brain and the
     /// eyes, the chest for every other organ.
     /// </summary>

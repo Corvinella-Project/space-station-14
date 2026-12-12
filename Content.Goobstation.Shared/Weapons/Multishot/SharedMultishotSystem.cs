@@ -17,6 +17,7 @@ using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Events;
 using Content.Shared.Weapons.Ranged.Systems;
+using Content.Shared.Wieldable.Components;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Utility;
 
@@ -194,6 +195,10 @@ public sealed partial class SharedMultishotSystem : EntitySystem
     // Corvinella: the Krav Maga firearm passive drops the dual wield penalties of guns held in one hand.
     private bool IsSteadyOneHanded(EntityUid gun)
     {
+        // Guns that need two hands, and guns held in a two-handed grip right now, are never one-handed.
+        if (HasComp<GunRequiresWieldComponent>(gun) || TryComp<WieldableComponent>(gun, out var wieldable) && wieldable.Wielded)
+            return false;
+
         var holder = Transform(gun).ParentUid;
         return HasComp<Content.Shared._Grit.Weapons.SteadyOneHandedGunsComponent>(holder) && _handsSystem.IsHolding(holder, gun);
     }

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-# Corvinella - guidebook page for the bone-counting manual, and the heavy-attack intent icon used in its combos.
+# Corvinella - guidebook page for the bone-counting manual, and the intent icons (heavy hit, kick) used in combos.
 
 - type: guideEntry
   id: GritBoneCounting
@@ -14,3 +14,27 @@
   - type: Sprite
     sprite: _Goobstation/Interface/Misc/intents.rsi
     state: harmlight
+
+- type: entity
+  id: GuidebookHeavy
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _Grit/Interface/Misc/combo_attacks.rsi
+    state: heavy
+
+- type: entity
+  id: GuidebookKick
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _Grit/Interface/Misc/combo_attacks.rsi
+    state: kick
+
+- type: entity
+  id: GuidebookGritTrade
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _Grit/Interface/Alerts/grit_trade.rsi
+    state: icon

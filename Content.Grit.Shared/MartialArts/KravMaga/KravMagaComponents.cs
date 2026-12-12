@@ -32,9 +32,12 @@ public sealed partial class KravMagaPrototype : IPrototype
     [DataField]
     public TimeSpan MasteryWindow = TimeSpan.FromSeconds(15);
 
-    /// <summary>How long the general pain added by Krav Maga takes to fade.</summary>
+    /// <summary>
+    /// How many seconds every point of general pain added by Krav Maga takes to fade: the same slow rate Shitmed uses
+    /// for the pain left after healing (12 s per point, 100 pain - 20 minutes), so it doesn't drop fast.
+    /// </summary>
     [DataField]
-    public TimeSpan PainFade = TimeSpan.FromSeconds(60);
+    public float PainFadeSecondsPerPoint = 12f;
 
     /// <summary>«Отведение»: the shoved victim's bullets pass through the user this long.</summary>
     [DataField]
@@ -82,7 +85,7 @@ public sealed partial class KravMagaPrototype : IPrototype
     public float EyeBlurPerStack = 1f;
 
     [DataField]
-    public TimeSpan EyeStackTime = TimeSpan.FromSeconds(10);
+    public TimeSpan EyeStackTime = TimeSpan.FromSeconds(40);
 
     [DataField]
     public TimeSpan AimTime = TimeSpan.FromSeconds(10);
@@ -182,19 +185,24 @@ public sealed partial class KravMagaAimingComponent : Component
 }
 
 /// <summary>«Отведение»: this entity's bullets pass through the Krav Maga fighters that shoved it.</summary>
-[RegisterComponent]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
 public sealed partial class KravMagaDeflectedComponent : Component
 {
-    [ViewVariables]
-    public Dictionary<EntityUid, TimeSpan> Deflectors = new();
+    /// <summary>Who deflects this entity's shots, and until when. Networked so hitscan predicts the same on the client.</summary>
+    [DataField, AutoNetworkedField]
+    public Dictionary<NetEntity, TimeSpan> Deflectors = new();
 }
 
-/// <summary>«Тычок в глаза» stacks: each one blurs the vision and fades on its own.</summary>
+/// <summary>«Тычок в глаза» stacks: each one blurs the vision, all of them share one expiry that every new poke resets.</summary>
 [RegisterComponent]
 public sealed partial class KravMagaEyePokedComponent : Component
 {
     [ViewVariables]
-    public List<TimeSpan> Stacks = new();
+    public int Stacks;
+
+    /// <summary>When every stack fades; each poke moves it to now + the stack time.</summary>
+    [ViewVariables]
+    public TimeSpan Expires;
 
     [DataField]
     public float BlurPerStack = 1f;
@@ -248,5 +256,5 @@ public sealed partial class KravMagaPainSeriesPerformedEvent : BaseKravMagaCombo
     public float Pain = 20f;
 
     [DataField]
-    public float Blunt = 15f;
+    public float Blunt = 5f;
 }
