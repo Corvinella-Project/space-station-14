@@ -1,155 +1,155 @@
 roles-antag-gang-leader-name = Лидер банды
-roles-antag-gang-leader-objective = Докажи что у тебя остался порох в пороховницах. Захватывай территории, набивай очки и разнеси любую банду, которая встанет на пути.
+roles-antag-gang-leader-objective = Докажи, что ты всё ещё на что-то способен. Захватывай территории, набирай очки и сокрушай любые вражеские банды, вставшие у тебя на пути.
 
 roles-antag-gang-name = Член банды
-roles-antag-gang-objective = Прикрывай босса, держи район и помоги своей банде подмять станцию раньше конкурентов.
+roles-antag-gang-objective = Поддерживай своего лидера, удерживай свою территорию и помоги своей банде захватить власть на станции раньше соперников.
 
 gang-leader-role-greeting =
-    Ты - лидер банды.
-    Твоё начальство недовольно. Последние твои провалы поставили тебя на тонкий лёд, начальство недовольно.
-    Это твой последний шанс оправдать себя. Провалишься ещё хоть раз и иного шанса более не придётся.
-    Захватить станцию сложно. Вербуй кого сможешь, присваивай любой доступный уголок и заставь всех понять кто здесь главный.
-    Но не расслабляйся. Ходят слухи, что здесь могут водиться и иные банды.
+    Ты лидер банды.
+    Твой босс недоволен. Твои прошлые косяки привели тебя на очень тонкий лёд, и его терпение уже на исходе.
+    Это твой последний шанс доказать, что ты чего-то достоин. Ещё одна ошибка, и следующей допустить ты уже не сможешь.
+    Действуй с этой станцией жестко. Возьми в банду кого только сможешь, подчини любой угол на станции который только сможешь найти, и дай всем понять кто теперь управляет станцией.
+    Впрочем, не расслабляйся. Ходят слухи, что другие банды также положили глаз на эту станцию.
 
-gang-leader-action-summon-locker-name = Призвать шкаф банды
-gang-leader-action-summon-locker-desc = Призвать шкаф своей банды на это место. Если уже размещён - переместит его в это место.
+gang-leader-action-summon-locker-name = Призвать шкафчик банды
+gang-leader-action-summon-locker-desc = Призвать шкафчик банды. Если ранее он уже был призван, повторное нажатие приведет к его телепортации в текущее место.
 
-gang-member-action-toggle-overlay-name = Переключить отображение территории
-gang-member-action-toggle-overlay-desc = Показывает или прячет отображение территории.
+gang-member-action-toggle-overlay-name = Переключить обзор территорий
+gang-member-action-toggle-overlay-desc = Включить или выключить обзор территорий.
 
-gang-leader-locker-summoned = Твой шкаф уже в пути!
+gang-leader-locker-summoned = Ваш шкафчик в пути!
 
-gang-leader-member-accepted = Твоё приглашение в банду было принято.
-gang-leader-member-denied = Твоё приглашение в банду было отклонено.
-gang-invite-target-already-member = Этот член экипажа уже член банды.
-gang-invite-sent = {$name} был приглашён! Ожидайте его решения.
-gang-invite-already-outgoing = Вы уже пригласили кого-то!
-gang-invite-target-invalid = Этот член экипажа не может быть приглашён!
+gang-leader-member-accepted = Ваше приглашение в банду было принято.
+gang-leader-member-denied = Ваше приглашение в банду было отклонено.
+gang-invite-target-already-member = Это существо уже состоит в банде.
+gang-invite-sent = { $name } было отправлено приглашение! Ожидайте его ответа.
+gang-invite-already-outgoing = У вас уже есть отосланное приглашение!
+gang-invite-target-invalid = Это существо не может вступить в банду!
 
 gang-invite-window-title = Приглашение в банду
-gang-invite-window-prompt = {$leader} хочет чтобы ты присоединился к [color=#{$color}]{$gangName}[/color]!
-gang-invite-window-timer = Время осталось: {$seconds}s
+gang-invite-window-prompt = { $leader } хочет чтобы вы вступили в  [color=#{ $color }]{ $gangName }[/color]!
+gang-invite-window-timer = Осталось времени: { $seconds }с
 gang-invite-window-accept = Принять
-gang-invite-window-deny = Отказать
+gang-invite-window-deny = Отклонить
 
 gang-creator-title = Создать свою банду
-gang-creator-color-label = Выбрать цвет своей банды:
-gang-creator-confirm = Завершить
-gang-creator-too-dark = Этот цвет слишком неприметный!
-gang-creator-name-label = Выбрать имя банды:
-gang-creator-name-placeholder = по типу "Чёрная Кобра"
-gang-creator-name-too-short = Название должно быть не менее {$min} символов.
-gang-creator-name-too-long = Название должно быть не более {$max} символов.
-gang-creator-name-already-taken = Это название банды уже занято!
+gang-creator-color-label = Выберите цвет для своей банды:
+gang-creator-confirm = Подтвердить
+gang-creator-too-dark = Этот цвет слишком прозрачный!
+gang-creator-name-label = Выберите название для своей банды:
+gang-creator-name-placeholder = например Кобры
+gang-creator-name-too-short = Название должно иметь как минимум { $min } символов.
+gang-creator-name-too-long = Название не должно привешать { $max } символов.
+gang-creator-name-already-taken = Это название уже было занято другой бандой!
 
-gang-territory-too-close = Ты слишком близок к чужой территории!
-gang-locker-too-close-to-crate = Ты слишком близко к существующему ящику банды!
-gang-color-already-taken = Этот цвет уже выбран!
+gang-territory-too-close = Вы слишком близко к уже занятой территории!
+gang-locker-too-close-to-crate = Вы слишком близко к уже существующему шкафчику банды!
+gang-color-already-taken = Этот цвет уже был выбран!
 
-gang-spray-can-verb-paint = Аэрозольная краска
-gang-spray-can-no-gang = Ты не состоишь в банде!
-gang-spray-can-empty = Банка краски пуста.
-gang-spray-can-clothing-painted = Ты наносишь цвет своей банды.
-gang-spray-can-points-earned = +{$points} очков банды!
+gang-spray-can-verb-paint = Баллончик с краской
+gang-spray-can-no-gang = Вы не состоите ни в одной из банд!
+gang-spray-can-empty = Баллончик с краской опустел.
+gang-spray-can-clothing-painted = Вы заливаете краску с цветом своей банды в баллончик.
+gang-spray-can-points-earned = +{ $points } очков банды!
 gang-spray-can-charges-remaining = {$charges ->
-    [one] Осталось [color=yellow]{$charges}[/color] нанесение.
-    *[other] Осталось [color=yellow]{$charges}[/color] нанесений.
+    [one] Оно имеет [color=yellow]{ $charges }[/color] оставшихся использований.
+    *[other] Оно имеет [color=yellow]{ $charges }[/color] оставшихся использований.
 }
 
 gang-store-title = Магазин банды
-gang-store-in-use = Кто-то уже пользуется этим шкафом!
+gang-store-in-use = Кто -то другой уже использует шкафчик!
 
-store-currency-display-gangpoint = Очков банды
+store-currency-display-gangpoint = Очки банды
 
-gang-store-category-starter-equipment = Стартовое снаряжение
-gang-store-category-consumables = Расходники
+gang-store-category-starter-equipment = Стартовая экипировка
+gang-store-category-consumables = Используемые
 gang-store-category-weapons = Оружие
-gang-store-category-equipment = Снаряжение
+gang-store-category-equipment = Обмундирование
 
-gang-store-listing-beginner-bundle-name = Комплект начинающего
-gang-store-listing-beginner-bundle-desc = Здесь есть всё, что нужно начинающему гангстеру для старта. Очень рекомендуется.
+gang-store-listing-beginner-bundle-name = Набор новичка
+gang-store-listing-beginner-bundle-desc = Содержит всё для нового члена банды. Крайне рекомендовано как первая покупка.
 
-gang-store-listing-medkit-name = Аптечка
-gang-store-listing-medkit-desc = Стандартный медицинский набор. Залечи свои раны перед тем как отправиться на бойню.
+gang-store-listing-medkit-name = Набор медикаментов
+gang-store-listing-medkit-desc = Стандартный набор медицины. Подлатайте себя, прежде чем вернуться в бой.
 
 gang-store-listing-omnizine-name = Омнизин
-gang-store-listing-omnizine-desc = Шприц содержащий омнизин. Лечит большую часть ран в кратчайший срок.
+gang-store-listing-omnizine-desc = Шприц с омнизином. Довольно быстро лечит большинство типов урона.
 
-gang-store-listing-quickhack-name = Быстро-взлом
-gang-store-listing-quickhack-desc = Скрытное устройство, которое создаёт ложные сигналы ИИ для открытия незаболтованных дверей. Срок службы - 5 пользований.
+gang-store-listing-quickhack-name = Быстрый взлом
+gang-store-listing-quickhack-desc = Скрытное устройство, отправляющее фейковые электромагнитные волны, обманывающее шлюзы. Годится для 5 использований.
 
 gang-store-listing-knife-name = Боевой нож
-gang-store-listing-knife-desc = Надёжный клинок для ближнего боя. Быстрый и смертоносный.
+gang-store-listing-knife-desc = Надежный клинок для ближнего боя. Быстрый и смертоносный.
 
 gang-store-listing-machete-name = Мачете гангстера
-gang-store-listing-machete-desc = Достаточно эффективен для отрубания конечностей.
+gang-store-listing-machete-desc = Невероятно эффективно помогает отсекать конечности у неприятелей.
 
 gang-store-listing-throwingknife-name = Метательный нож
-gang-store-listing-throwingknife-desc = Нож сбалансированный для метания. Хорош для устранения противников на расстоянии.
+gang-store-listing-throwingknife-desc = Сбалансированная конструкция, идеально подходящая для нейтрализации недругов на среднем расстоянии.
 
 gang-store-listing-baseballbat-name = Бейсбольная бита
-gang-store-listing-baseballbat-desc = Классическое уличное оружие. Размажь чью-то рожу.
+gang-store-listing-baseballbat-desc = Классическое оружие улиц, явно не подходящее для игры.
 
-gang-store-listing-propaint-name = Аэрозольная краска
-gang-store-listing-propaint-desc = Банка с краской цвета банды. Используется для обозначения территории банды.
+gang-store-listing-propaint-name = Баллончик с краской
+gang-store-listing-propaint-desc = Баллончик с краской, цвета твоей банды. Используй это для захвата территорий.
 
 gang-store-listing-clothes-bundle-name = Набор одежды банды
-gang-store-listing-clothes-bundle-desc = Запасной комплект одежды банды: ботинки, комбинезон, рубашка и броский цилиндр. Выставь напоказ цвета банды, чтобы получить преимущество в пределах территории банды.
+gang-store-listing-clothes-bundle-desc = Запасной комплект одежды банды: ботинки, комбинезон, куртка и броский цилиндр. Носи цвета своей банды, чтобы получать бонусы за контроль над территорией.
 
-gangwar-crate-drop-announcement = Только что поступило сообщение: неподалеку сбросили шкаф банды {$location}. Там есть кое-какие особо ценные штуки. Все банды на станции хотят заполучить это. Иди и забери.
-gangwar-duffelbag-drop-announcement = Только что поступило сообщение: рядом валяется вещевая сумка {$location}. Все банды на станции хотят заполучить это. Иди и забери.
-gangwar-tipoff-drop-announcement = Кто-то заплатил за наводку. Рядом валяется вещевая сумка {$location}. Слухи уже разбредаются. Доберись быстрее.
-gangwar-duffelbag-drop-unknown-location = Неизвестная локация
+gangwar-crate-drop-announcement = Появилась новости, что возле { $location } был сброшен ящик со снаряжением банды. В нём есть какие-то особенные бонусы. Каждая банда на станции захочет его заполучить, поспеши чтобы успеть.
+gangwar-duffelbag-drop-announcement = Появилась новости, что возле { $location } был сброшен мешок со снаряжением. Каждая банда на станции захочет его заполучить, поспеши чтобы успеть.
+gangwar-tipoff-drop-announcement = Кто-то заплатил за наводку. Возле { $location } был сброшен мешок со снаряжением. Новости об этом уже расползлись по станции, двигай лапами быстрее.
+gangwar-duffelbag-drop-unknown-location = неизвестная локация
 
-gang-store-listing-light-armor-vest-name = Лёгкий бронежилет
-gang-store-listing-light-armor-vest-desc = Стандартный бронежилет I типа. Не броский, но позволит сохранить тебя дышащим подольше в битве.
+gang-store-listing-light-armor-vest-name = Лёгкий бронежилет I класса
+gang-store-listing-light-armor-vest-desc = Стандартный бронежилет I класса. Не защитит тебя от всего, но позволит участвовать в перестрелках чуть дольше.
 
-gang-crate-no-locker-nearby = Чтобы открыть это, нужно находиться рядом с шкафчиком банды!
-gang-crate-reward-popup = Твоя банда сохранила шкаф! +{$points} очков банды!
+gang-crate-no-locker-nearby = Ты должен находится рядом со шкафчиком банды чтобы открыть это!
+gang-crate-reward-popup = Твоя банда доставила ящик! +{ $points } очков банды!
 
-gang-duffel-bag-untrapped = Ловушка в мешке зацепила твою руку!
-gang-duffel-bag-untrapping = Ты начал обезвреживать ловушку..
-alerts-gang-trapped-name = В ловушке!
-alerts-gang-trapped-desc = Вещмешок с ловушкой! Теперь ты замедлен.
+gang-duffel-bag-untrapped = Вы порезали свои руки пока пытались открыть сумку!
+gang-duffel-bag-untrapping = Вы начинаете обезвреживать ловушку..
+alerts-gang-trapped-name = Попался!
+alerts-gang-trapped-desc = В сумку была ловушка! Теперь вы замедленны.
 
 gang-store-listing-encryption-key-name = Ключ шифрования банды
-gang-store-listing-encryption-key-desc = Ключ шифрования, настроенный на особую частоту, которую используют банды.
+gang-store-listing-encryption-key-desc = Ключ шифрования, настроенный на специальную частоту, которую используют банды.
 
-chat-radio-gang = Чат банды
+chat-radio-gang = Канал банды
 
-alerts-gang-bonus-name = Бонус территории
-alerts-gang-bonus-desc = Показывает, активен ли в данный момент ваш бонус территории.
+alerts-gang-bonus-name = Бонусы за территории
+alerts-gang-bonus-desc = Показывает, активен ли бонус за территорию.
 
-gang-locker-examine-header = [color=#D2691E][bold]Таблица лидеров банд[/bold][/color]
-gang-locker-examine-gang-entry = {$rank}. [color=#{$color}][bold]{$name}[/bold][/color] - {$score} очков
-gang-locker-examine-update-timer = [italic]Обновится через {$seconds}с[/italic]
-gang-structure-revealed = Структура банды раскрывает себя.
+gang-locker-examine-header = [color=#D2691E][bold]Gang Leaderboard[/bold][/color]
+gang-locker-examine-gang-entry = { $rank }. [color=#{ $color }][bold]{ $name }[/bold][/color] — { $score } очков
+gang-locker-examine-update-timer = [italic]Будет обновлен через { $seconds }с[/italic]
+gang-structure-revealed = Структура банды была раскрыта.
 
 gang-member-role-greeting =
-    Вас приняла в свой круг банда.
-    Ваш лидер поручился за вас — постарайтесь, чтобы ему не пришлось об этом пожалеть.
-    Расширяйте свою территорию, прикрывайте своих людей и помогите взять под контроль эту станцию..
-    Конкурирующие банды уже существуют. Не уступайте им и пяди земли.
+    Вас приняли в свои ряды.
+    Ваш лидер поручился за вас, так что постарайся сделать так, чтобы он не пожалел об этом.
+    Расширяй свою территорию, прикрывай спины членов своей банды и помоги взять станцию ​​под контроль.
+    Враждующие банды уже существуют. Не давайте им ни пяди земли..
 
 objective-issuer-gang = Босс
 
-gang-objective-recruit-title = Содержит {$count ->
-    [one] {$count} участник
-    *[other] {$count} участников
-} в составе банды.
-gang-objective-recruit-description = Используйте действие «предложение», чтобы привлечь верных участников в ряды своей банды.
+gang-objective-recruit-title = Призвать {$count ->
+    [one] { $count } члена
+    *[other] { $count } членов
+} в вашу банду
+gang-objective-recruit-description = Используйте свою способность призыва, чтобы привлечь лояльных солдат.
 
-gang-objective-first-place-title = Будь на первом месте
-gang-objective-first-place-description = Добейтесь того, чтобы к концу раунда ваша банда оказалась на первом месте.
+gang-objective-first-place-title = Будьте на первом месте
+gang-objective-first-place-description = Добейтесь того, чтобы к концу смены, ваша банда показала наилучшие результаты.
 
-gang-objective-earn-points-title = Заработайте {$count} очков банды
-gang-objective-earn-points-description = Помоги своей банде собрать нужное кол-во очков.
+gang-objective-earn-points-title = Заработайте { $count } очков банды
+gang-objective-earn-points-description = Помогите своей банде заработать очки.
 
 gang-store-listing-tipoff-name = Наводка
-gang-store-listing-tipoff-desc = Запланируйте заранее доставку вещевого мешка, наполненного полезными предметами. Случайный мирный житель получит подсказку о месте, где оставлен мешок, через NanoChat.
+gang-store-listing-tipoff-desc = Запланируйте раннюю доставку сумки, набитой полезными предметами. Случайный гражданский получит наводку на место сброса через NanoChat.
 
-gangwar-tipoff-nanochat-sender = Аноним
-gangwar-tipoff-nanochat-message = Не спрашивай, откуда я это знаю, но неподалёку от {$location} припрятана сумка. Забери её, пока до неё не добрались банды. У тебя есть {$seconds} секунд, прежде чем об этом станет известно другим.
+gangwar-tipoff-nanochat-sender = Анонимус
+gangwar-tipoff-nanochat-message = Не спрашивай, откуда я это знаю, но неподалеку от { $location } припрятана спортивная сумка. Забери её, пока до неё не добрались члены банд. У тебя есть { $seconds } секунд, прежде чем об этом станет известно.
 
-quickhack-no-charges = Не осталось зарядов.
-quickhack-failed = Провал отправки сигнала.
+quickhack-no-charges = Не осталось использований.
+quickhack-failed = Ошибка при отправке сигнала.
