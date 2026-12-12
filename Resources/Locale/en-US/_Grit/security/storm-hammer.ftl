@@ -12,3 +12,5 @@ storm-hammer-verb-enable = Awaken the storm
 storm-hammer-verb-disable = Muffle the storm
 storm-hammer-popup-enabled = You turn the ring on the haft, and the head answers with a storm's hum.
 storm-hammer-popup-disabled = You turn the ring on the haft, and the storm in the head dies down.
+storm-hammer-pickup-shock-self = { CAPITALIZE(THE($item)) } shocks you and jumps out of your hand!
+storm-hammer-pickup-shock-others = { CAPITALIZE(THE($user)) } gets shocked and drops { THE($item) }!

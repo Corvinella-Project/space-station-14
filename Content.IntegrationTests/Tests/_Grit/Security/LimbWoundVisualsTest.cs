@@ -55,7 +55,13 @@ public sealed class LimbWoundVisualsTest
             server.System<SharedTransformSystem>().SetLocalRotation(attacker, new Vector2(1f, 0f).ToWorldAngle());
             weapon = em.SpawnEntity(weaponProto, map.GridCoords);
             CombatTestTiming.LegacyAll(em);
+            // Corvinella - an active storm hammer shocks bare hands and jumps out of them: pick it up switched off.
+            var stormHammer = em.TryGetComponent<StormHammerComponent>(weapon, out var pickupStorm);
+            if (stormHammer)
+                server.System<StormHammerSystem>().SetEnabled((weapon, pickupStorm!), false);
             Assert.That(server.System<SharedHandsSystem>().TryPickupAnyHand(attacker, weapon, checkActionBlocker: false), Is.True);
+            if (stormHammer)
+                server.System<StormHammerSystem>().SetEnabled((weapon, pickupStorm!), true);
             if (wield)
                 Assert.That(server.System<SharedWieldableSystem>().TryWield(weapon, em.GetComponent<WieldableComponent>(weapon), attacker), Is.True);
             if (!charged && em.TryGetComponent<StormHammerComponent>(weapon, out var storm))

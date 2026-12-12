@@ -12,3 +12,5 @@ storm-hammer-verb-enable = Пробудить бурю
 storm-hammer-verb-disable = Заглушить бурю
 storm-hammer-popup-enabled = Вы поворачиваете кольцо на рукояти, и наковальня отзывается гулом бури.
 storm-hammer-popup-disabled = Вы поворачиваете кольцо на рукояти, и буря в наковальне затихает.
+storm-hammer-pickup-shock-self = { CAPITALIZE($item) } бьёт вас током и вырывается из руки!
+storm-hammer-pickup-shock-others = { $user } вздрагивает от удара током и роняет { $item }!

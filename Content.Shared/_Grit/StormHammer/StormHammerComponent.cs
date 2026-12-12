@@ -2,7 +2,9 @@
 
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared.Damage;
+using Robust.Shared.Audio;
 using Robust.Shared.GameStates;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Serialization;
 using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
 
@@ -77,6 +79,23 @@ public sealed partial class StormHammerComponent : Component
 
     [DataField]
     public TimeSpan KnockdownTime = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    /// Picking the hammer up in active mode without insulated gloves: dealt to the hand that grabbed it, and the hammer
+    /// jumps out of that hand. Empty = no shock on pickup.
+    /// </summary>
+    [DataField]
+    public DamageSpecifier PickupShockDamage = new();
+
+    /// <summary>How far the hammer jumps out of the shocked hand.</summary>
+    [DataField]
+    public float PickupThrowDistance = 1f;
+
+    [DataField]
+    public SoundSpecifier PickupShockSound = new SoundCollectionSpecifier("sparks");
+
+    [DataField]
+    public EntProtoId PickupShockEffect = "EffectSparks";
 
     /// <summary>Last active state sent to the appearance (server side bookkeeping).</summary>
     [ViewVariables]

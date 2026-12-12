@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Content.Goobstation.Maths.FixedPoint;
+using Content.Shared._Shitmed.Medical.Surgery.Pain;
 using Content.Shared._Shitmed.Targeting;
 using Robust.Shared.GameStates;
 using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
@@ -138,6 +139,37 @@ public sealed partial class PainComponent : Component
     /// </summary>
     [ViewVariables]
     public Dictionary<(TargetBodyPart Limb, byte Level), TimeSpan> LevelMessageTimes = new();
+
+    /// <summary>
+    /// Corvinella pain blackouts - chance and forced sleep time rolled when a general pain reflex fires.
+    /// The body is put to forced sleep for <see cref="PainBlackout.Duration"/>; after it the «Проснуться» action wakes it.
+    /// </summary>
+    [DataField]
+    public Dictionary<PainThresholdTypes, PainBlackout> Blackouts = new()
+    {
+        { PainThresholdTypes.Agony, new PainBlackout { Chance = 0.15f, Duration = TimeSpan.FromSeconds(10) } },
+        { PainThresholdTypes.PainShock, new PainBlackout { Chance = 0.30f, Duration = TimeSpan.FromSeconds(20) } },
+        { PainThresholdTypes.PainShockAndAgony, new PainBlackout { Chance = 0.60f, Duration = TimeSpan.FromSeconds(50) } },
+    };
+
+    /// <summary>
+    /// Number of pain blackouts this body had (server, debugging and tests).
+    /// </summary>
+    [ViewVariables]
+    public int BlackoutCount;
+}
+
+/// <summary>
+/// Corvinella - one pain blackout roll: the chance to pass out and the minimal forced sleep.
+/// </summary>
+[DataDefinition]
+public sealed partial class PainBlackout
+{
+    [DataField]
+    public float Chance;
+
+    [DataField]
+    public TimeSpan Duration = TimeSpan.FromSeconds(10);
 }
 
 /// <summary>

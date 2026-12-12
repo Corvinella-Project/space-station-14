@@ -26,3 +26,6 @@ pain-gun-flies = Отдача вырывает оружие из ноющей р
 softcrit-enter = Силы покидают вас, вы падаете!
 softcrit-cant-stand = У вас нет сил подняться.
 softcrit-cant-fight = У вас нет сил сражаться.
+
+pain-blackout-self = Боль становится невыносимой, и вы проваливаетесь в темноту...
+pain-blackout-others = { $entity } теряет сознание от боли!

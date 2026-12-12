@@ -116,7 +116,11 @@ public sealed class StormHammerTest
         combat.SetInCombatMode(mob, false);
         var item = ctx.EntMan.SpawnEntity(Hammer, ctx.EntMan.GetComponent<TransformComponent>(mob).Coordinates);
         CombatTestTiming.LegacyAll(ctx.EntMan);
+        // Grabbing it in active mode with bare hands would shock the hand and throw it out: pick it up switched off.
+        var storm = (item, ctx.EntMan.GetComponent<StormHammerComponent>(item));
+        ctx.Storm.SetEnabled(storm, false);
         Assert.That(hands.TryPickupAnyHand(mob, item, checkActionBlocker: false), Is.True, "pickup");
+        ctx.Storm.SetEnabled(storm, true);
         combat.SetInCombatMode(mob, true);
         if (!charged)
             ctx.Storm.Discharge((item, ctx.EntMan.GetComponent<StormHammerComponent>(item)));
@@ -164,6 +168,70 @@ public sealed class StormHammerTest
             result[target] = result.GetValueOrDefault(target) + shock;
         }
         return result;
+    }
+
+    private static float HandShock(Ctx ctx, EntityUid mob, out float elsewhere)
+    {
+        var perPart = ShockPerPart(ctx, mob);
+        var hands = perPart.GetValueOrDefault(TargetBodyPart.LeftHand) + perPart.GetValueOrDefault(TargetBodyPart.RightHand);
+        elsewhere = perPart.Where(p => p.Key is not (TargetBodyPart.LeftHand or TargetBodyPart.RightHand)).Sum(p => p.Value);
+        return hands;
+    }
+
+    [Test]
+    public async Task ActivePickupWithBareHandsShocksTheHandAndDrops()
+    {
+        var ctx = await Setup();
+        EntityUid mob = default;
+        EntityUid item = default;
+        await ctx.Pair.Server.WaitPost(() =>
+        {
+            mob = SpawnMob(ctx, new Vector2(0.5f, 0.5f));
+            item = ctx.EntMan.SpawnEntity(Hammer, ctx.EntMan.GetComponent<TransformComponent>(mob).Coordinates);
+            Assert.That(ctx.Storm.IsActive((item, ctx.EntMan.GetComponent<StormHammerComponent>(item))), Is.True, "fresh hammer is not active");
+            Assert.That(ctx.Pair.Server.System<SharedHandsSystem>().TryPickupAnyHand(mob, item, checkActionBlocker: false), Is.True, "pickup");
+        });
+        await ctx.Pair.Server.WaitRunTicks(5);
+        await ctx.Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(ctx.Pair.Server.System<SharedHandsSystem>().IsHolding(mob, item), Is.False, "the active hammer stayed in the bare hand");
+            var hand = HandShock(ctx, mob, out var elsewhere);
+            Assert.That(hand, Is.EqualTo(10f).Within(0.5f), "the grabbing hand did not take 10 Shock");
+            Assert.That(elsewhere, Is.EqualTo(0f).Within(0.01f), "the shock went past the hand");
+        });
+        await ctx.Pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task InsulatedGlovesOrPassiveModeKeepTheHammer()
+    {
+        var ctx = await Setup();
+        EntityUid gloved = default, bare = default, insulatedHammer = default, passiveHammer = default;
+        await ctx.Pair.Server.WaitPost(() =>
+        {
+            var hands = ctx.Pair.Server.System<SharedHandsSystem>();
+            gloved = SpawnMob(ctx, new Vector2(0.5f, 0.5f));
+            bare = SpawnMob(ctx, new Vector2(3.5f, 0.5f));
+            var gloves = ctx.EntMan.SpawnEntity("ClothingHandsGlovesColorYellow", ctx.EntMan.GetComponent<TransformComponent>(gloved).Coordinates);
+            Assert.That(ctx.Pair.Server.System<Content.Shared.Inventory.InventorySystem>().TryEquip(gloved, gloves, "gloves", true, true), Is.True, "gloves");
+
+            insulatedHammer = ctx.EntMan.SpawnEntity(Hammer, ctx.EntMan.GetComponent<TransformComponent>(gloved).Coordinates);
+            Assert.That(hands.TryPickupAnyHand(gloved, insulatedHammer, checkActionBlocker: false), Is.True, "pickup gloved");
+
+            passiveHammer = ctx.EntMan.SpawnEntity(Hammer, ctx.EntMan.GetComponent<TransformComponent>(bare).Coordinates);
+            ctx.Storm.SetEnabled((passiveHammer, ctx.EntMan.GetComponent<StormHammerComponent>(passiveHammer)), false);
+            Assert.That(hands.TryPickupAnyHand(bare, passiveHammer, checkActionBlocker: false), Is.True, "pickup passive");
+        });
+        await ctx.Pair.Server.WaitRunTicks(5);
+        await ctx.Pair.Server.WaitAssertion(() =>
+        {
+            var hands = ctx.Pair.Server.System<SharedHandsSystem>();
+            Assert.That(hands.IsHolding(gloved, insulatedHammer), Is.True, "insulated gloves did not protect");
+            Assert.That(hands.IsHolding(bare, passiveHammer), Is.True, "a switched off hammer still shocked");
+            Assert.That(HandShock(ctx, gloved, out _), Is.EqualTo(0f).Within(0.01f));
+            Assert.That(HandShock(ctx, bare, out _), Is.EqualTo(0f).Within(0.01f));
+        });
+        await ctx.Pair.CleanReturnAsync();
     }
 
     [Test]
@@ -552,7 +620,11 @@ public sealed class StormHammerTest
             player = sEnt.SpawnEntity("MobHuman", map.GridCoords);
             Content.IntegrationTests.Tests._Grit.SoftCrit.SoftCritTestHelpers.MakePlayer(pair, player);
             hammer = sEnt.SpawnEntity(Hammer, map.GridCoords);
+            // An active hammer shocks bare hands and jumps out of them: pick it up switched off.
+            var storm = (hammer, sEnt.GetComponent<StormHammerComponent>(hammer));
+            server.System<StormHammerSystem>().SetEnabled(storm, false);
             Assert.That(server.System<SharedHandsSystem>().TryPickupAnyHand(player, hammer, checkActionBlocker: false), Is.True);
+            server.System<StormHammerSystem>().SetEnabled(storm, true);
         });
         await pair.RunTicksSync(20);
 

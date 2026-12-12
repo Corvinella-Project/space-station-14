@@ -61,6 +61,7 @@ public sealed partial class CombatWindupSystem : CommonCombatSystem
     [Dependency] private CombatPopupSystem _combatPopup = default!;
     [Dependency] private SharedStaminaSystem _stamina = default!;
     [Dependency] private SharedStunSystem _stun = default!;
+    [Dependency] private Content.Shared.StatusEffectNew.StatusEffectsSystem _statusEffects = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private ThrowingSystem _throwing = default!; // Corvinella - knockback is a throw
     [Dependency] private StandingStateSystem _standing = default!;
@@ -795,5 +796,26 @@ public sealed partial class CombatWindupSystem : CommonCombatSystem
     {
         if (_net.IsServer)
             _stun.TryUpdateStunDuration(target, time);
+    }
+
+    /// <summary>
+    /// A stun that does not throw the held items out (<see cref="SharedStunSystem.TryUpdateStunDuration"/> drops them):
+    /// the same stun status effect, still refused by the stun immunities.
+    /// </summary>
+    private void CombatStunKeepHands(EntityUid target, TimeSpan time)
+    {
+        if (!_net.IsServer)
+            return;
+
+        var before = new Content.Goobstation.Common.Stunnable.BeforeStunEvent();
+        RaiseLocalEvent(target, ref before);
+        if (before.Cancelled)
+            return;
+
+        if (!_statusEffects.TryUpdateStatusEffectDuration(target, SharedStunSystem.StunId, time))
+            return;
+
+        var stunned = new StunnedEvent();
+        RaiseLocalEvent(target, ref stunned);
     }
 }

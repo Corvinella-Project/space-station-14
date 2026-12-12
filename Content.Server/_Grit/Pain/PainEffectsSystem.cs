@@ -9,6 +9,8 @@ using Content.Shared._Shitmed.Medical.Surgery.Consciousness.Systems;
 using Content.Shared._Shitmed.Medical.Surgery.Pain;
 using Content.Shared._Shitmed.Medical.Surgery.Pain.Systems;
 using Content.Shared._Shitmed.Targeting;
+using Content.Shared.Actions;
+using Content.Shared.Bed.Sleep;
 using Content.Shared.Chat;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
@@ -19,6 +21,7 @@ using Content.Shared.Medical;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Popups;
 using Content.Shared.Standing;
+using Content.Shared.StatusEffectNew;
 using Content.Shared.Stunnable;
 using Content.Shared.Throwing;
 using Content.Shared.Weapons.Melee.Events;
@@ -57,6 +60,8 @@ public sealed class PainEffectsSystem : EntitySystem
     [Dependency] private readonly SharedAudioSystem _audio = default!;
     [Dependency] private readonly ThrowingSystem _throwing = default!;
     [Dependency] private readonly SharedTransformSystem _transform = default!;
+    [Dependency] private readonly StatusEffectsSystem _statusEffects = default!;
+    [Dependency] private readonly SharedActionsSystem _actions = default!;
 
     // Arms
     public const float MeleeDropChance = 0.5f;
@@ -563,6 +568,43 @@ public sealed class PainEffectsSystem : EntitySystem
                 _jitter.DoJitter(body, stun * 1.4, true, 20f, 7f);
                 break;
         }
+
+        TryBlackout(ent, args.ThresholdType);
+    }
+
+    /// <summary>
+    /// Corvinella pain blackouts - a strong reflex may knock the body out: forced sleep for the blackout time, and the
+    /// «Проснуться» action stays on cooldown until it ends; after that the body wakes up by pressing it.
+    /// </summary>
+    public bool TryBlackout(Entity<PainComponent> ent, PainThresholdTypes threshold, bool force = false)
+    {
+        var body = ent.Owner;
+        if (!ent.Comp.Blackouts.TryGetValue(threshold, out var blackout) || blackout.Duration <= TimeSpan.Zero)
+            return false;
+
+        // In crit or dead nobody sleeps; an already forced sleep is not rolled again.
+        if (!_mobState.IsAlive(body) || _statusEffects.HasEffectComp<ForcedSleepingStatusEffectComponent>(body))
+            return false;
+
+        if (!force && !_random.Prob(Math.Clamp(blackout.Chance, 0f, 1f)))
+            return false;
+
+        if (!_statusEffects.TryUpdateStatusEffectDuration(body, SleepingSystem.StatusEffectForcedSleeping, blackout.Duration)
+            || !TryComp<SleepingComponent>(body, out var sleeping))
+            return false;
+
+        var now = _timing.CurTime;
+        var end = now + blackout.Duration;
+        if (_statusEffects.TryGetTime(body, SleepingSystem.StatusEffectForcedSleeping, out var time) && time.EndEffectTime is { } effectEnd)
+            end = effectEnd;
+
+        if (sleeping.WakeAction is { } wake)
+            _actions.SetCooldown(wake, now, end);
+
+        ent.Comp.BlackoutCount++;
+        _popup.PopupEntity(Loc.GetString("pain-blackout-self"), body, body, PopupType.LargeCaution);
+        _popup.PopupEntity(Loc.GetString("pain-blackout-others", ("entity", body)), body, Filter.PvsExcept(body), true, PopupType.MediumCaution);
+        return true;
     }
 
     private string ShockString(EntityUid body)

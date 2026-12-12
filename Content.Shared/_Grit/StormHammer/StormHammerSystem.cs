@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using Content.Shared._Grit.Pain;
+using Content.Shared._Shitmed.Targeting;
 using Content.Shared._Shitmed.Damage;
+using Content.Shared.Electrocution;
+using Content.Shared.Hands;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.IdentityManagement;
+using Content.Shared.Inventory;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Examine;
 using Content.Shared.Humanoid;
@@ -12,7 +19,10 @@ using Content.Shared.Mobs.Components;
 using Content.Shared.Stunnable;
 using Content.Shared.Throwing;
 using Content.Shared.Weapons.Melee.Events;
+using Robust.Shared.Audio.Systems;
 using Robust.Shared.Network;
+using Robust.Shared.Player;
+using Robust.Shared.Random;
 using Robust.Shared.Timing;
 
 namespace Content.Shared._Grit.StormHammer;
@@ -31,6 +41,13 @@ public sealed class StormHammerSystem : EntitySystem
     [Dependency] private readonly SharedTransformSystem _transform = default!;
     [Dependency] private readonly SharedEmitSoundSystem _emitSound = default!;
     [Dependency] private readonly SharedPopupSystem _popup = default!;
+    [Dependency] private readonly SharedHandsSystem _hands = default!;
+    [Dependency] private readonly InventorySystem _inventory = default!;
+    [Dependency] private readonly SharedAudioSystem _audio = default!;
+    [Dependency] private readonly IRobustRandom _random = default!;
+
+    /// <summary>Hammers grabbed in active mode with bare (not insulated) hands, shocked next tick (server).</summary>
+    private readonly List<(EntityUid Hammer, EntityUid User, TargetBodyPart Part)> _pendingShocks = new();
 
     private static readonly TimeSpan VisualsPeriod = TimeSpan.FromSeconds(1);
     private TimeSpan _nextVisuals;
@@ -43,6 +60,65 @@ public sealed class StormHammerSystem : EntitySystem
         SubscribeLocalEvent<StormHammerComponent, MeleeHitEvent>(OnMeleeHit);
         SubscribeLocalEvent<StormHammerComponent, ExaminedEvent>(OnExamined);
         SubscribeLocalEvent<StormHammerComponent, GetVerbsEvent<AlternativeVerb>>(OnGetVerbs);
+        SubscribeLocalEvent<StormHammerComponent, GotEquippedHandEvent>(OnEquippedHand);
+    }
+
+    /// <summary>
+    /// Grabbing the hammer in active mode without insulated gloves shocks the grabbing hand and the hammer jumps out.
+    /// Server only and deferred to the next tick: the hand must not be emptied while it is still being filled.
+    /// </summary>
+    private void OnEquippedHand(Entity<StormHammerComponent> ent, ref GotEquippedHandEvent args)
+    {
+        if (_net.IsClient || _timing.ApplyingState || ent.Comp.PickupShockDamage.Empty)
+            return;
+
+        if (!IsActive((ent, ent.Comp)) || !HasComp<MobStateComponent>(args.User) || HasInsulatedGloves(args.User))
+            return;
+
+        _pendingShocks.Add((ent.Owner, args.User, BodyPainSystem.HandLimb(args.Hand.Location)));
+    }
+
+    private bool HasInsulatedGloves(EntityUid user)
+    {
+        return _inventory.TryGetSlotEntity(user, "gloves", out var gloves) && HasComp<InsulatedComponent>(gloves);
+    }
+
+    private void ProcessPickupShocks()
+    {
+        if (_pendingShocks.Count == 0)
+            return;
+
+        var pending = _pendingShocks.ToArray();
+        _pendingShocks.Clear();
+        foreach (var (hammer, user, part) in pending)
+        {
+            if (TerminatingOrDeleted(hammer) || TerminatingOrDeleted(user) || !TryComp<StormHammerComponent>(hammer, out var comp))
+                continue;
+
+            // Still held (not dropped or put away meanwhile).
+            if (!_hands.IsHolding(user, hammer, out var hand))
+                continue;
+
+            _damageable.TryChangeDamage(user,
+                comp.PickupShockDamage,
+                origin: hammer,
+                targetPart: part,
+                splitDamage: SplitDamageBehavior.None,
+                canMiss: false);
+
+            _audio.PlayPvs(comp.PickupShockSound, user);
+            Spawn(comp.PickupShockEffect, Transform(user).Coordinates);
+
+            _popup.PopupEntity(Loc.GetString("storm-hammer-pickup-shock-self", ("item", hammer)), user, user, PopupType.MediumCaution);
+            _popup.PopupEntity(Loc.GetString("storm-hammer-pickup-shock-others", ("user", Identity.Entity(user, EntityManager)), ("item", hammer)),
+                user, Filter.PvsExcept(user), true, PopupType.SmallCaution);
+
+            if (!_hands.TryDrop(user, hand, checkActionBlocker: false))
+                continue;
+
+            if (comp.PickupThrowDistance > 0f)
+                _throwing.TryThrow(hammer, _random.NextAngle().ToVec() * comp.PickupThrowDistance, 4f, user, doSpin: true);
+        }
     }
 
     private void OnGetVerbs(Entity<StormHammerComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
@@ -257,6 +333,8 @@ public sealed class StormHammerSystem : EntitySystem
 
         if (_net.IsClient)
             return;
+
+        ProcessPickupShocks();
 
         var now = _timing.CurTime;
         if (now < _nextVisuals)

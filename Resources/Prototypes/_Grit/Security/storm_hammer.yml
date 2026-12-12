@@ -7,6 +7,7 @@
 # the next landed hit adds 200 Structural, 30 Shock to EACH of the torso, arms, hands, legs and feet, 10 Shock to each of
 # the head and the groin (a victim that is not a humanoid takes 100 Shock once instead), knocks every victim down and
 # throws it 3 tiles away.
+# Grabbing it in active mode without insulated gloves shocks the grabbing hand (10 Shock) and the hammer jumps out of it.
 # A full charge is enough for ONE such hit: the hit empties the bar, and it refills linearly in 10 minutes (also while switched off).
 
 - type: entity
@@ -73,6 +74,10 @@
         Shock: 100
     throwDistance: 3
     knockdownTime: 3
+    # Grabbed in active mode without insulated gloves: 10 Shock to the grabbing hand, and it jumps out of the hand.
+    pickupShockDamage:
+      types:
+        Shock: 10
   - type: Item
     sprite: _Grit/Objects/Weapons/Melee/storm_hammer.rsi
     size: Large

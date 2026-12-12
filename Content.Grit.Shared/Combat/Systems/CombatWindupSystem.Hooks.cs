@@ -24,6 +24,9 @@ public sealed partial class CombatWindupSystem
 
     public static readonly TimeSpan CounterShoveKnockdown = TimeSpan.FromSeconds(2);
 
+    /// <summary>The counter shove also stuns the parried attacker for a moment (it still keeps what it holds).</summary>
+    public static readonly TimeSpan CounterShoveStun = TimeSpan.FromSeconds(1);
+
     private EntityUid? _counterUser;
     private float _counterBonus;
     private EntityUid? _counterDisarmTarget;
@@ -101,7 +104,7 @@ public sealed partial class CombatWindupSystem
         return true;
     }
 
-    /// <summary>A shove during the counter after a parry knocks the parried attacker down (it keeps what it holds).</summary>
+    /// <summary>A shove during the counter after a parry knocks the parried attacker down and stuns it for a second (it keeps what it holds).</summary>
     private bool TryCounterShove(EntityUid user, EntityUid target, bool blocked)
     {
         if (!HasDisarmCounter(user, target))
@@ -112,6 +115,7 @@ public sealed partial class CombatWindupSystem
             return false;
 
         CombatKnockdown(target, CounterShoveKnockdown);
+        CombatStunKeepHands(target, CounterShoveStun);
         RaiseCounterLanded(user, target);
         _combatPopup.Popup(Loc.GetString("combat-counter-shove-popup", ("target", Identity.Entity(target, EntityManager))),
             target, PopupType.MediumCaution);
