@@ -25,14 +25,14 @@
 #  - CornivellaRule5
   - CornivellaRule51
   - CornivellaRule52
-  - CornivellaPunishmentTypes
+  # - CornivellaPunishmentTypes
 
-- type: guideEntry
-  id: CornivellaPunishmentTypes
-  name: Игровые наказания
-  priority: 20
-  ruleEntry: true
-  text: "/ServerInfo/_CornivellaGoob/Guidebook/ServerRules/PunishmentTypes.xml"
+#- type: guideEntry
+#  id: CornivellaPunishmentTypes
+#  name: Игровые наказания
+#  priority: 20
+#  ruleEntry: true
+#  text: "/ServerInfo/_CornivellaGoob/Guidebook/ServerRules/PunishmentTypes.xml"
 
 - type: guideEntry
   id: CornivellaRule0

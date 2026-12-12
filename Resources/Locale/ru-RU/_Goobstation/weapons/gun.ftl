@@ -19,7 +19,8 @@ mode-selected = Выбран режим: { $mode }
 dual-wield-component-requires = Это выглядит недостаточно круто. Нужно использовать два оружия одновременно.
 gun-requires-dual-wield-component-examine = Это оружие необходимо использовать в паре с таким же, чтобы стрелять.
 
-№CorvaxGoob start
+# Goobstation markers (not FTL IDs)
+#CorvaxGoob start
 asmb-desc-BulletLaserSpread = Широкий разброс лазера.
 asmb-desc-BulletLaserSpreadNarrow = Узкий разброс лазера.
 asmb-desc-BulletDisablerSmgSpread = Разброс останавливающих зарядов.
@@ -37,4 +38,4 @@ asmb-desc-HeavyPulse = Уничтожить.
 asmb-desc-Pulse = Ликвидировать.
 asmb-desc-LightPulse = Убить.
 asmb-desc-StunPulse = Оглушить.
-№CorvaxGoob end
+#CorvaxGoob end

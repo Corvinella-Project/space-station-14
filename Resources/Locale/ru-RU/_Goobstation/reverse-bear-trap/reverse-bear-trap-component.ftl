@@ -4,10 +4,8 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-
-verb-trigger-timer-set = { $time } секунд
-verb-trigger-timer-set-current = { $time } секунд (сейчас)
-popup-trigger-timer-set = Таймер установлен на { $time } секунд.
+# Timer IDs are shared with weapons/grenades/timer-trigger.ftl
+# verb-trigger-timer-set, verb-trigger-timer-set-current, popup-trigger-timer-set are defined there
 
 reverse-bear-trap-component-target-self = Вы начинаете надевать капкан на голову.
 reverse-bear-trap-component-start-cuffing-observer = { $user } надевает капкан на { $target }!
