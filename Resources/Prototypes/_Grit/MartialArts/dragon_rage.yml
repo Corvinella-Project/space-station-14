@@ -1,0 +1,786 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# «Драконий раж» (Shinji). Granted with `addcombat dragonrage`; the stats live in DragonRageComponent.
+
+- type: martialArt
+  id: DragonRage
+  martialArtsForm: DragonRage
+  roundstartCombos: DragonRageMoves
+  baseDamageModifier: 0
+  randomDamageModifier: false
+
+- type: comboList
+  id: DragonRageMoves
+  combos:
+  - DragonRageRage
+  - DragonRageFlow
+  - DragonRageHeadcutter
+  - DragonRageGrasp
+
+# Harm, harm, disarm, harm, harm: extra Blunt to both arms and the chest.
+- type: combo
+  id: DragonRageRage
+  name: Dragon Rage
+  martialArtsForm: DragonRage
+  attacks:
+  - Harm
+  - Harm
+  - Disarm
+  - Harm
+  - Harm
+  event: !type:DragonRageRagePerformedEvent
+    sound:
+      path: /Audio/Weapons/firepunch2.ogg
+
+# Harm, grab, disarm, kick: extra Blunt to the groin and a 4 tile push.
+- type: combo
+  id: DragonRageFlow
+  name: Chaotic Flow
+  martialArtsForm: DragonRage
+  attacks:
+  - Harm
+  - Grab
+  - Disarm
+  - Kick
+  event: !type:DragonRageFlowPerformedEvent
+    sound:
+      path: /Audio/Weapons/firepunch3.ogg
+
+# Kick, kick, harm, kick, kick, kick: the last three kicks go into the head, the finisher adds Slash to the head
+# and sends the victim flying 3 tiles, spinning clockwise.
+- type: combo
+  id: DragonRageHeadcutter
+  name: Headcutter
+  martialArtsForm: DragonRage
+  attacks:
+  - Kick
+  - Kick
+  - Harm
+  - Kick
+  - Kick
+  - Kick
+  event: !type:DragonRageHeadcutterPerformedEvent
+    sound:
+      path: /Audio/Weapons/bladeslice.ogg
+
+# Harm, disarm, harm, grab: a hard grab, 1 s stun, 40 stamina and 20 asphyxiation.
+- type: combo
+  id: DragonRageGrasp
+  name: Dragon's Grip
+  martialArtsForm: DragonRage
+  attacks:
+  - Harm
+  - Disarm
+  - Harm
+  - Grab
+  event: !type:DragonRageGraspPerformedEvent
+    sound:
+      path: /Audio/Weapons/genhit1.ogg
+
+
+# All effects below are drawn for this art (_Grit/Effects/dragon_rage_*.rsi); the big lightning itself
+# (bolts, «Перегрузка» discharges, the aura) is drawn by the client overlay from the DragonRageBolt entities
+# and the skill components.
+
+- type: entity
+  id: DragonRageEffectBase
+  abstract: true
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Tag
+    tags:
+    - HideContextMenu
+
+# Where the held dodge lands: a white-blue flash.
+- type: entity
+  parent: DragonRageEffectBase
+  id: DragonRageBlinkSpark
+  components:
+  - type: TimedDespawn
+    lifetime: 0.24
+  - type: Sprite
+    drawdepth: Effects
+    noRot: true
+    layers:
+    - sprite: _Grit/Effects/dragon_rage_burst.rsi
+      state: flash
+      shader: DragonRageAdditive
+  - type: PointLight
+    radius: 2.5
+    energy: 3
+    color: "#4080FF"
+
+# A lightning bolt from one point to another (the client draws the arc; a sprite flash at the
+# midpoint stays visible even if the overlay misses a short-lived component state).
+- type: entity
+  parent: DragonRageEffectBase
+  id: DragonRageBolt
+  components:
+  - type: TimedDespawn
+    lifetime: 0.95
+  - type: DragonRageBolt
+  - type: Sprite
+    drawdepth: Effects
+    noRot: true
+    layers:
+    - sprite: _Grit/Effects/dragon_rage_burst.rsi
+      state: flash
+      shader: DragonRageAdditive
+      scale: 0.85, 0.85
+  - type: PointLight
+    radius: 3.2
+    energy: 3.4
+    color: "#8ec8ff"
+
+# His electric silhouette where he stood (the client copies his sprite with the electric shader); fades quickly.
+- type: entity
+  parent: DragonRageEffectBase
+  id: DragonRageSilhouette
+  components:
+  - type: TimedDespawn
+    lifetime: 0.45
+  - type: DragonRageSilhouette
+    lifetime: 0.45
+  - type: PointLight
+    radius: 1.6
+    energy: 2
+    color: "#4fa8ff"
+
+# The afterimages left behind during «Молниеносная скорость».
+- type: entity
+  parent: DragonRageSilhouette
+  id: DragonRageAfterimage
+  components:
+  - type: TimedDespawn
+    lifetime: 0.35
+  - type: DragonRageSilhouette
+    lifetime: 0.35
+    alpha: 0.6
+  - type: PointLight
+    radius: 1
+    energy: 1
+
+# The trail of «Молниеносный рывок»: glowing embers.
+- type: entity
+  parent: DragonRageEffectBase
+  id: DragonRageSparkTrail
+  components:
+  - type: TimedDespawn
+    lifetime: 0.42
+  - type: Sprite
+    drawdepth: Effects
+    noRot: true
+    layers:
+    - sprite: _Grit/Effects/dragon_rage_sparks.rsi
+      state: embers
+      shader: DragonRageAdditive
+  - type: PointLight
+    radius: 1.3
+    energy: 1.5
+    color: "#4080FF"
+
+# A piece of the beam «Молниеносный рывок» leaves along its path (turned along the path by the system).
+- type: entity
+  parent: DragonRageEffectBase
+  id: DragonRageDashBeam
+  components:
+  - type: TimedDespawn
+    lifetime: 0.25
+  - type: Sprite
+    drawdepth: Effects
+    layers:
+    - sprite: _Grit/Effects/dragon_rage_beam.rsi
+      state: segment1
+      shader: DragonRageAdditive
+      scale: 1.4, 1.4
+  - type: RandomSprite
+    available:
+    - 0:
+        segment1: ""
+        segment2: ""
+        segment3: ""
+
+# Hit by the dash: a burst of sparks on him.
+- type: entity
+  parent: DragonRageEffectBase
+  id: DragonRageHitSpark
+  components:
+  - type: TimedDespawn
+    lifetime: 0.28
+  - type: Sprite
+    drawdepth: Effects
+    noRot: true
+    layers:
+    - sprite: _Grit/Effects/dragon_rage_sparks.rsi
+      state: burst
+      shader: DragonRageAdditive
+      scale: 1.5, 1.5
+  - type: PointLight
+    radius: 1.5
+    energy: 2
+    color: "#4f9cff"
+
+# A short crackle of electricity (all over «Перегрузка», where someone is thrown in it).
+- type: entity
+  parent: DragonRageEffectBase
+  id: DragonRageCrackle
+  components:
+  - type: TimedDespawn
+    lifetime: 0.3
+  - type: Sprite
+    drawdepth: Effects
+    layers:
+    - sprite: _Grit/Effects/dragon_rage_sparks.rsi
+      state: crackle
+      shader: DragonRageAdditive
+
+# An electric arc (in «Перегрузка», on a blocked dash).
+- type: entity
+  parent: DragonRageEffectBase
+  id: DragonRageArc
+  components:
+  - type: TimedDespawn
+    lifetime: 0.2
+  - type: Sprite
+    drawdepth: Effects
+    layers:
+    - sprite: _Grit/Effects/dragon_rage_arc.rsi
+      state: arc1
+      shader: DragonRageAdditive
+  - type: RandomSprite
+    available:
+    - 0:
+        arc1: ""
+        arc2: ""
+        arc3: ""
+  - type: PointLight
+    radius: 1.5
+    energy: 2
+    color: "#4fa8ff"
+
+# The small arcs running over someone the dash went through.
+- type: entity
+  parent: DragonRageArc
+  id: DragonRageArcSmall
+  components:
+  - type: Sprite
+    drawdepth: Effects
+    layers:
+    - sprite: _Grit/Effects/dragon_rage_arc.rsi
+      state: arc1
+      shader: DragonRageAdditive
+      scale: 0.6, 0.6
+  - type: PointLight
+    radius: 1
+    energy: 1.5
+    color: "#4fa8ff"
+
+# «Перегрузка»: the light and the thunder of the discharge field, 4 tiles from the centre (9 tiles across).
+# No sprite: the discharges themselves are drawn by the client over the whole area.
+- type: entity
+  parent: DragonRageEffectBase
+  id: DragonRageOverloadField
+  components:
+  - type: TimedDespawn
+    lifetime: 4.5
+  - type: PointLight
+    radius: 6
+    energy: 3
+    color: "#3f8cff"
+  - type: EmitSoundOnSpawn
+    sound:
+      path: /Audio/Effects/Lightning/lightningbolt.ogg
+      params:
+        volume: -2
+
+# He comes back out of the energy (also the start of «Молниеносная скорость»).
+- type: entity
+  parent: DragonRageEffectBase
+  id: DragonRageReappear
+  components:
+  - type: TimedDespawn
+    lifetime: 0.4
+  - type: Sprite
+    drawdepth: Effects
+    noRot: true
+    layers:
+    - sprite: _Grit/Effects/dragon_rage_burst.rsi
+      state: reappear
+      shader: DragonRageAdditive
+      scale: 1.3, 1.3
+  - type: PointLight
+    radius: 3
+    energy: 4
+    color: "#4080FF"
+
+# Skills (given with the art, taken away by rmcombat).
+
+- type: entity
+  parent: BaseAction
+  id: ActionDragonRageDash
+  name: Lightning Dash
+  description: Dash 5 tiles towards the cursor as lightning, stunning and shocking everyone within 2 tiles of the path.
+  components:
+  - type: Action
+    useDelay: 30
+    itemIconStyle: NoItem
+    predicted: false
+    icon:
+      sprite: _Grit/Interface/Actions/dragon_rage.rsi
+      state: dash
+    priority: -20
+  - type: TargetAction
+    checkCanAccess: false
+    range: 0
+  - type: WorldTargetAction
+    event: !type:DragonRageDashActionEvent
+
+- type: entity
+  parent: BaseAction
+  id: ActionDragonRageOverload
+  name: Overload
+  description: Dissolve into chaotic discharges 4 tiles around for 4 seconds; everyone inside is shocked, tossed around and thrown out at the end.
+  components:
+  - type: Action
+    useDelay: 40
+    itemIconStyle: NoItem
+    predicted: false
+    icon:
+      sprite: _Grit/Interface/Actions/dragon_rage.rsi
+      state: overload
+    priority: -21
+  - type: InstantAction
+    event: !type:DragonRageOverloadActionEvent
+
+- type: entity
+  parent: BaseAction
+  id: ActionDragonRageLightningSpeed
+  name: Lightning Speed
+  description: For 10 seconds time nearly stops within 20 tiles; everything else, projectiles and thrown things included, moves and acts 25 times slower.
+  components:
+  - type: Action
+    useDelay: 20
+    itemIconStyle: NoItem
+    predicted: false
+    icon:
+      sprite: _Grit/Interface/Actions/dragon_rage.rsi
+      state: speed
+    priority: -22
+  - type: InstantAction
+    event: !type:DragonRageLightningSpeedActionEvent
+
+# «Шоковая волна»: a burst at his feet, turned toward the cone.
+- type: entity
+  parent: DragonRageEffectBase
+  id: DragonRageShockWaveBurst
+  components:
+  - type: TimedDespawn
+    lifetime: 0.35
+  - type: Sprite
+    drawdepth: Effects
+    layers:
+    - sprite: _Grit/Effects/dragon_rage_wave.rsi
+      state: wave
+      shader: DragonRageAdditive
+      scale: 1.6, 1.6
+  - type: PointLight
+    radius: 4
+    energy: 3
+    color: "#4f9cff"
+
+# Shared HP / lifetime of an «Электро щит» (the visible tiles are the segments).
+- type: entity
+  parent: DragonRageEffectBase
+  id: DragonRageElectricWall
+  components:
+  - type: TimedDespawn
+    lifetime: 10.1
+  - type: DragonRageElectricWall
+  - type: PointLight
+    radius: 3
+    energy: 2
+    color: "#4fa8ff"
+
+# One tile of the electric wall (4 tiles wide, gaps where a real wall already stands).
+- type: entity
+  parent: DragonRageEffectBase
+  id: DragonRageElectricWallSegment
+  components:
+  - type: Transform
+    anchored: true
+  - type: Physics
+    bodyType: Static
+    canCollide: true
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeAabb
+          bounds: "-0.5,-0.22,0.5,0.22"
+        density: 1000
+        mask:
+        - FullTileMask
+        layer:
+        - WallLayer
+  - type: Sprite
+    drawdepth: Walls
+    layers:
+    - sprite: _Grit/Effects/dragon_rage_wall.rsi
+      state: wall
+      shader: DragonRageAdditive
+      scale: 1.05, 1.4
+  - type: PointLight
+    radius: 1.8
+    energy: 2.2
+    color: "#4f9cff"
+  - type: Damageable
+    damageContainer: Inorganic
+  - type: Clickable
+  - type: DragonRageElectricWallSegment
+
+# Light only: the charged shield icon is drawn by CombatHeadIconOverlay (same size/place as the F-block shield).
+- type: entity
+  parent: DragonRageEffectBase
+  id: DragonRageReactionGlyph
+  components:
+  - type: Transform
+  - type: PointLight
+    radius: 1.6
+    energy: 2
+    color: "#9fe4ff"
+  - type: DragonRageReactionGlyph
+
+# Stage 4 skills (given with the art, taken away by rmcombat).
+
+- type: entity
+  parent: BaseAction
+  id: ActionDragonRageShift
+  name: Shift
+  description: Teleport to the clicked point within 8 tiles, if you can see it and it isn't a wall or space.
+  components:
+  - type: Action
+    useDelay: 10
+    itemIconStyle: NoItem
+    predicted: false
+    icon:
+      sprite: _Grit/Interface/Actions/dragon_rage.rsi
+      state: shift
+    priority: -23
+  - type: TargetAction
+    checkCanAccess: false
+    range: 0
+  - type: WorldTargetAction
+    event: !type:DragonRageShiftActionEvent
+
+- type: entity
+  parent: BaseAction
+  id: ActionDragonRageShockWave
+  name: Shock Wave
+  description: A 10-tile cone of lightning toward the cursor. It does not go through walls. Everyone it hits takes 10 shock to every part and is slowed by 50% for 5 seconds.
+  components:
+  - type: Action
+    useDelay: 40
+    itemIconStyle: NoItem
+    predicted: false
+    icon:
+      sprite: _Grit/Interface/Actions/dragon_rage.rsi
+      state: wave
+    priority: -24
+  - type: TargetAction
+    checkCanAccess: false
+    range: 0
+  - type: WorldTargetAction
+    event: !type:DragonRageShockWaveActionEvent
+
+- type: entity
+  parent: BaseAction
+  id: ActionDragonRageElectricShield
+  name: Electric Shield
+  description: A 4-tile-wide electric wall facing the cursor, 150 HP, 10 seconds. Anyone but you who touches or melee-hits it is thrown 5 tiles, knocked down and shocked. It blocks bullets, which still damage it. It is not placed on tiles that already have a wall.
+  components:
+  - type: Action
+    useDelay: 20
+    itemIconStyle: NoItem
+    predicted: false
+    icon:
+      sprite: _Grit/Interface/Actions/dragon_rage.rsi
+      state: shield
+    priority: -25
+  - type: TargetAction
+    checkCanAccess: false
+    range: 0
+  - type: WorldTargetAction
+    event: !type:DragonRageElectricShieldActionEvent
+
+- type: entity
+  parent: BaseAction
+  id: ActionDragonRageInstantReaction
+  name: Instant Reaction
+  description: For 5 seconds a charged shield hangs over you. The first melee hit against you is answered by a vanishing circle and a 50-shock head strike that launches them 8 tiles. Shots are answered by a 20-shock lightning bolt that disarms and knocks the shooter down, without spending the counter.
+  components:
+  - type: Action
+    useDelay: 50
+    itemIconStyle: NoItem
+    predicted: false
+    icon:
+      sprite: _Grit/Interface/Actions/dragon_rage.rsi
+      state: reaction
+    priority: -26
+  - type: InstantAction
+    event: !type:DragonRageInstantReactionActionEvent
+
+# Stage 5 effects: energy streams, lingering strike particles, electric chains, barrage fists.
+
+- type: entity
+  parent: DragonRageEffectBase
+  id: DragonRageEnergyStream
+  components:
+  - type: TimedDespawn
+    lifetime: 0.22
+  - type: Sprite
+    drawdepth: Effects
+    noRot: false
+    layers:
+    - sprite: _Grit/Effects/dragon_rage_stream.rsi
+      state: stream
+      shader: DragonRageAdditive
+      scale: 0.7, 0.7
+  - type: PointLight
+    radius: 1.2
+    energy: 1.6
+    color: "#7fe8ff"
+
+- type: entity
+  parent: DragonRageEffectBase
+  id: DragonRageHitParticle
+  components:
+  - type: TimedDespawn
+    lifetime: 0.9
+  - type: Sprite
+    drawdepth: Effects
+    noRot: true
+    layers:
+    - sprite: _Grit/Effects/dragon_rage_particles.rsi
+      state: spark
+      shader: DragonRageAdditive
+  - type: PointLight
+    radius: 1.1
+    energy: 1.4
+    color: "#9fe4ff"
+
+- type: entity
+  parent: DragonRageEffectBase
+  id: DragonRageElectricChains
+  components:
+  - type: TimedDespawn
+    lifetime: 5.15
+  - type: Sprite
+    drawdepth: Effects
+    noRot: true
+    offset: 0, 0.05
+    layers:
+    - sprite: _Grit/Effects/dragon_rage_chains.rsi
+      state: chains
+      shader: DragonRageAdditive
+  - type: PointLight
+    radius: 1.6
+    energy: 2
+    color: "#4f9cff"
+
+- type: entity
+  parent: DragonRageEffectBase
+  id: DragonRageChainBody
+  components:
+  - type: TimedDespawn
+    lifetime: 5.15
+  - type: Sprite
+    drawdepth: Effects
+    noRot: true
+    layers:
+    - sprite: _Grit/Effects/dragon_rage_chains.rsi
+      state: body
+      shader: DragonRageAdditive
+      scale: 0.95, 1.15
+
+- type: entity
+  parent: DragonRageEffectBase
+  id: DragonRageBarrageFist
+  components:
+  - type: TimedDespawn
+    lifetime: 0.16
+  - type: Sprite
+    drawdepth: Effects
+    noRot: false
+    layers:
+    - sprite: _Grit/Effects/dragon_rage_barrage.rsi
+      state: fist
+      shader: DragonRageAdditive
+      scale: 1.15, 1.15
+  - type: PointLight
+    radius: 0.9
+    energy: 1.2
+    color: "#c8f4ff"
+
+# Stage 12: grasp finisher — accumulating discharges on the victim, then a weak bake/pop.
+
+- type: entity
+  parent: DragonRageEffectBase
+  id: DragonRageFinisherGlow
+  components:
+  - type: TimedDespawn
+    lifetime: 1.4
+  - type: Sprite
+    drawdepth: Effects
+    noRot: true
+    layers:
+    - sprite: _Grit/Effects/dragon_rage_finisher.rsi
+      state: glow
+      shader: DragonRageAdditive
+  - type: PointLight
+    radius: 1.8
+    energy: 1.6
+    color: "#7ec8ff"
+
+- type: entity
+  parent: DragonRageEffectBase
+  id: DragonRageFinisherArc
+  components:
+  - type: TimedDespawn
+    lifetime: 0.22
+  - type: Sprite
+    drawdepth: Effects
+    layers:
+    - sprite: _Grit/Effects/dragon_rage_finisher.rsi
+      state: arc1
+      shader: DragonRageAdditive
+  - type: RandomSprite
+    available:
+    - 0:
+        arc1: ""
+        arc2: ""
+        arc3: ""
+  - type: PointLight
+    radius: 1.2
+    energy: 1.8
+    color: "#8ec8ff"
+
+- type: entity
+  parent: DragonRageEffectBase
+  id: DragonRageFinisherSpark
+  components:
+  - type: TimedDespawn
+    lifetime: 0.2
+  - type: Sprite
+    drawdepth: Effects
+    noRot: true
+    layers:
+    - sprite: _Grit/Effects/dragon_rage_finisher.rsi
+      state: spark
+      shader: DragonRageAdditive
+  - type: PointLight
+    radius: 0.8
+    energy: 1.2
+    color: "#b8f0ff"
+
+- type: entity
+  parent: DragonRageEffectBase
+  id: DragonRageFinisherBake
+  components:
+  - type: TimedDespawn
+    lifetime: 0.45
+  - type: Sprite
+    drawdepth: Effects
+    noRot: true
+    layers:
+    - sprite: _Grit/Effects/dragon_rage_finisher.rsi
+      state: bake
+      shader: DragonRageAdditive
+  - type: PointLight
+    radius: 2.4
+    energy: 2.2
+    color: "#d0f4ff"
+  - type: EmitSoundOnSpawn
+    sound:
+      path: /Audio/Effects/Lightning/lightningbolt.ogg
+      params:
+        volume: -6
+
+- type: entity
+  parent: DragonRageEffectBase
+  id: DragonRageFinisherAsh
+  components:
+  - type: TimedDespawn
+    lifetime: 0.55
+  - type: Sprite
+    drawdepth: Effects
+    noRot: true
+    layers:
+    - sprite: _Grit/Effects/dragon_rage_finisher.rsi
+      state: ash
+
+- type: entity
+  parent: DragonRageEffectBase
+  id: DragonRageFinisherSmoke
+  components:
+  - type: TimedDespawn
+    lifetime: 3.2
+  - type: Sprite
+    drawdepth: Effects
+    noRot: true
+    layers:
+    - sprite: _Grit/Effects/dragon_rage_finisher.rsi
+      state: smoke
+
+- type: entity
+  parent: DragonRageEffectBase
+  id: DragonRageFinisherScorch
+  components:
+  - type: TimedDespawn
+    lifetime: 3.6
+  - type: Sprite
+    drawdepth: Effects
+    noRot: true
+    layers:
+    - sprite: _Grit/Effects/dragon_rage_finisher.rsi
+      state: scorch
+
+# Stage 7: a fist that travels from him to the victim during the barrage.
+- type: entity
+  parent: DragonRageEffectBase
+  id: DragonRageFlyingFist
+  components:
+  - type: TimedDespawn
+    lifetime: 0.28
+  - type: DragonRageFlyingFist
+  - type: Sprite
+    drawdepth: Effects
+    noRot: false
+    layers:
+    - sprite: _Grit/Effects/dragon_rage_barrage.rsi
+      state: fist
+      shader: DragonRageAdditive
+      scale: 1.25, 1.25
+  - type: PointLight
+    radius: 1.2
+    energy: 1.6
+    color: "#c8f4ff"
+
+- type: entity
+  parent: DragonRageFlyingFist
+  id: DragonRageFlyingFistFinal
+  components:
+  - type: TimedDespawn
+    lifetime: 0.4
+  - type: Sprite
+    drawdepth: Effects
+    noRot: false
+    layers:
+    - sprite: _Grit/Effects/dragon_rage_barrage.rsi
+      state: fist
+      shader: DragonRageAdditive
+      scale: 1.7, 1.7
+  - type: PointLight
+    radius: 2.0
+    energy: 2.6
+    color: "#f2fbff"
+

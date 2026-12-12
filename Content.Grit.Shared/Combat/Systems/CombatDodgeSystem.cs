@@ -35,12 +35,53 @@ public sealed partial class CombatDodgeSystem : EntitySystem
 
         SubscribeLocalEvent<CombatDodgeComponent, CombatMeleeDefenseEvent>(OnDefense, before: [typeof(CombatBlockSystem)]);
         SubscribeAllEvent<CombatDodgeRequestEvent>(OnDodgeRequest);
+        SubscribeAllEvent<CombatDodgeReleaseEvent>(OnDodgeRelease);
+    }
+
+    private void OnDodgeRelease(CombatDodgeReleaseEvent msg, EntitySessionEventArgs args)
+    {
+        if (args.SenderSession.AttachedEntity is { Valid: true } uid)
+            ReleaseDodge(uid);
+    }
+
+    /// <summary>The «Уворот» key went up: the hold ends.</summary>
+    public void ReleaseDodge(EntityUid uid, CombatDodgeComponent? dodge = null)
+    {
+        if (!Resolve(uid, ref dodge, false) || !dodge.Held)
+            return;
+
+        dodge.Held = false;
+        Dirty(uid, dodge);
+    }
+
+    /// <summary>A dodge was started and its key is still held (in combat mode, alive, on its feet).</summary>
+    public bool IsDodgeHeld(EntityUid uid, CombatDodgeComponent? dodge = null)
+    {
+        return Resolve(uid, ref dodge, false)
+               && dodge.Held
+               && _combatMode.IsInCombatMode(uid)
+               && _mobState.IsAlive(uid)
+               && !_standing.IsDown(uid)
+               && !HasComp<StunnedComponent>(uid);
     }
 
     private void OnDodgeRequest(CombatDodgeRequestEvent msg, EntitySessionEventArgs args)
     {
-        if (args.SenderSession.AttachedEntity is { Valid: true } uid)
-            TryDodge(uid);
+        if (args.SenderSession.AttachedEntity is { Valid: true } uid && !TryDodge(uid))
+            Hold(uid);
+    }
+
+    /// <summary>
+    /// The key is down even though no dodge started (cooldown, stamina): the hold still counts from now on, for arts
+    /// that use it («Драконий раж» blinks away from shots). Melee only ever cares about the dodge window.
+    /// </summary>
+    public void Hold(EntityUid uid, CombatDodgeComponent? dodge = null)
+    {
+        if (!Resolve(uid, ref dodge, false) || dodge.Held || !_combatMode.IsInCombatMode(uid) || !_mobState.IsAlive(uid))
+            return;
+
+        dodge.Held = true;
+        Dirty(uid, dodge);
     }
 
     public bool IsDodging(EntityUid uid, CombatDodgeComponent? dodge = null)
@@ -97,6 +138,7 @@ public sealed partial class CombatDodgeSystem : EntitySystem
         dodge.DodgeStart = now;
         dodge.ActiveUntil = now + dodge.Duration;
         dodge.NextDodge = dodge.ActiveUntil + dodge.Cooldown;
+        dodge.Held = true;
         Dirty(uid, dodge);
 
         _stamina.TakeStaminaDamage(uid, dodge.StaminaCost, visual: false, immediate: true);

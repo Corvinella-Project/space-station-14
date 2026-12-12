@@ -7,6 +7,7 @@ using Content.Shared._Shitmed.Weapons.Melee.Events;
 using Content.Shared._Shitmed.Weapons.Ranged.Events;
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Part;
+using Content.Shared.Damage.Components; // Corvinella
 using Content.Goobstation.Maths.FixedPoint;
 using Content.Shared.Bed.Sleep;
 using Content.Shared.Movement.Components;
@@ -281,10 +282,34 @@ public partial class TraumaSystem
     }
 
 
+    // Corvinella-start
+    /// <summary>
+    /// Recounts the leg speed from the bones (e.g. after <see cref="IgnoreSlowOnDamageComponent"/> was added or removed).
+    /// Does nothing unless every leg has a bone, like the bone events themselves.
+    /// </summary>
+    public void RefreshLegsState(EntityUid body, BodyComponent? bodyComp = null)
+    {
+        if (!Resolve(body, ref bodyComp, false) || bodyComp.RequiredLegs <= 0 || bodyComp.LegEntities.Count == 0)
+            return;
+
+        foreach (var leg in bodyComp.LegEntities)
+        {
+            if (!TryComp<WoundableComponent>(leg, out var woundable)
+                || !HasComp<BoneComponent>(woundable.Bone.ContainedEntities.FirstOrNull()))
+                return;
+        }
+
+        ProcessLegsState(body, bodyComp);
+    }
+    // Corvinella-end
+
     private void ProcessLegsState(EntityUid body, BodyComponent? bodyComp = null)
     {
         if (!Resolve(body, ref bodyComp) || bodyComp.RequiredLegs <= 0)
             return;
+
+        // Corvinella - damage doesn't slow this body: fractured bones count as whole (a missing foot still does).
+        var ignoreDamage = HasComp<IgnoreSlowOnDamageComponent>(body);
 
         var rawWalkSpeed = 0f; // just used to compare to actual speed values
         var walkSpeed = 0f;
@@ -317,7 +342,7 @@ public partial class TraumaSystem
                 if (TryComp<WoundableComponent>(footEnt.Value.Id, out var footWoundable)
                     && TryComp<BoneComponent>(footWoundable.Bone.ContainedEntities.FirstOrNull(), out var footBone))
                 {
-                    penalty = footBone.BoneSeverity switch
+                    penalty = ignoreDamage ? 1f : footBone.BoneSeverity switch // Corvinella - ignoreDamage
                     {
                         BoneSeverity.Damaged => 0.77f,
                         BoneSeverity.Cracked => 0.66f,
@@ -337,7 +362,7 @@ public partial class TraumaSystem
             partSprintSpeed *= penalty;
             partAcceleration *= penalty;
 
-            switch (boneComp.BoneSeverity)
+            switch (ignoreDamage ? BoneSeverity.Normal : boneComp.BoneSeverity) // Corvinella - ignoreDamage
             {
                 case BoneSeverity.Cracked:
                     walkSpeed += partWalkSpeed / 2f;

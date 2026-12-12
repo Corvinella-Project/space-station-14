@@ -4,6 +4,7 @@ using System.Numerics;
 using Content.Grit.Shared.Combat;
 using Content.Grit.Shared.Combat.Components;
 using Content.Grit.Shared.Combat.Systems;
+using Content.Grit.Shared.MartialArts.DragonRage;
 using Robust.Client.GameObjects;
 using Robust.Client.Graphics;
 using Robust.Shared.Enums;
@@ -37,9 +38,15 @@ public sealed partial class CombatHeadIconOverlay : Overlay
     private static readonly ResPath IconsRsi = new("/Textures/_Grit/Interface/Misc/combat_icons.rsi");
     public static readonly SpriteSpecifier FistIcon = new SpriteSpecifier.Rsi(IconsRsi, "fist");
     public static readonly SpriteSpecifier ShieldIcon = new SpriteSpecifier.Rsi(IconsRsi, "shield");
+    private static readonly ResPath ChargedShieldRsi = new("/Textures/_Grit/Interface/Misc/dragon_rage_reaction_shield.rsi");
+    public static readonly SpriteSpecifier ChargedShieldIcon = new SpriteSpecifier.Rsi(ChargedShieldRsi, "shield");
+    private static readonly Color ChargedShieldColorA = Color.FromHex("#4fa8ff");
+    private static readonly Color ChargedShieldColorB = Color.FromHex("#e8fbff");
     public static readonly SpriteSpecifier KickIcon = new SpriteSpecifier.Rsi(IconsRsi, "kick");
     public static readonly SpriteSpecifier DodgeIcon = new SpriteSpecifier.Rsi(IconsRsi, "dodge");
     public static readonly Color DodgeColor = Color.FromHex("#ffd21f");
+    /// <summary>The held dodge of «Драконий раж».</summary>
+    public static readonly Color HeldDodgeColor = Color.FromHex("#3fb4ff");
 
     // Wind-up bar under the icon, tiles.
     private const float BarWidth = 0.5f;
@@ -103,10 +110,37 @@ public sealed partial class CombatHeadIconOverlay : Overlay
             _icons.Add((pos, ShieldIcon, shieldColor.WithAlpha(flash ? block.ParryIconAlpha : block.ShieldIconAlpha), flash ? 1.15f : 1f, -1f, BarColor));
         }
 
+        // «Мгновенная реакция»: the same shield shape, size and placement as the F-block icon,
+        // recolored as a charged heater with a crackling animated RSI.
+        var reactions = _entMan.EntityQueryEnumerator<DragonRageReactionComponent, TransformComponent>();
+        while (reactions.MoveNext(out _, out var reaction, out var xform))
+        {
+            if (reaction.Consumed || now >= reaction.End || xform.MapID != args.MapId)
+                continue;
+
+            var pos = _transform.GetWorldPosition(xform);
+            if (!bounds.Contains(pos))
+                continue;
+
+            var pulse = 1f + 0.08f * MathF.Sin((float) now.TotalSeconds * 14f);
+            var crackle = 0.82f + 0.18f * MathF.Abs(MathF.Sin((float) now.TotalSeconds * 37f));
+            var color = Color.InterpolateBetween(ChargedShieldColorA, ChargedShieldColorB, crackle).WithAlpha(0.95f);
+            _icons.Add((pos, ChargedShieldIcon, color, pulse, -1f));
+        }
+
         // «Уворот»: a yellow winged foot while the dodge is up and a moment after.
         var dodgers = _entMan.EntityQueryEnumerator<CombatDodgeComponent, TransformComponent>();
-        while (dodgers.MoveNext(out _, out var dodge, out var xform))
+        while (dodgers.MoveNext(out var dodgerUid, out var dodge, out var xform))
         {
+            // «Драконий раж»: a blue winged foot for as long as the key is held (shots are blinked away from).
+            if (dodge.Held && xform.MapID == args.MapId && _entMan.HasComponent<DragonRageComponent>(dodgerUid))
+            {
+                var heldPos = _transform.GetWorldPosition(xform);
+                if (bounds.Contains(heldPos))
+                    _icons.Add((heldPos, DodgeIcon, HeldDodgeColor.WithAlpha(Math.Max(dodge.IconAlpha, 0.9f)), 1.1f, -1f));
+                continue;
+            }
+
             if (dodge.DodgeStart == TimeSpan.Zero
                 || now < dodge.DodgeStart
                 || now >= dodge.ActiveUntil + dodge.IconLinger

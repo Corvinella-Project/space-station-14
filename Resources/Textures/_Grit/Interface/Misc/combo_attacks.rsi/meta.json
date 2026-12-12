@@ -1,0 +1,17 @@
+{
+    "version": 1,
+    "license": "CC-BY-SA-3.0",
+    "copyright": "Made for Corvinella (combo steps «Пинок» and «Тяжёлая атака»), from the combat_icons boot and fist in the style of the Goobstation intents",
+    "size": {
+        "x": 16,
+        "y": 16
+    },
+    "states": [
+        {
+            "name": "kick"
+        },
+        {
+            "name": "heavy"
+        }
+    ]
+}

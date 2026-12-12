@@ -36,6 +36,10 @@ namespace Content.Client.Hands
         private static readonly ResPath ComboAttackRsi =
             new ResPath("/Textures/_Goobstation/Interface/Misc/intents.rsi"); // Goobstation
 
+        // Corvinella - the «Пинок» and «Тяжёлая атака» combo steps.
+        private static readonly ResPath GritComboAttackRsi =
+            new ResPath("/Textures/_Grit/Interface/Misc/combo_attacks.rsi");
+
         private HandsSystem? _hands;
         private readonly IRenderTexture _renderBackbuffer;
 

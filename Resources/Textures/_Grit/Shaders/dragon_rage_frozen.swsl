@@ -1,0 +1,27 @@
+// «Молниеносная скорость», for the one caught in it: the world stands still (the frozen frame, slightly greyed),
+// then plays back fast (replay = 1: fast-forward look with rolling bands and a little colour fringing).
+light_mode unshaded;
+
+uniform sampler2D FRAME;
+uniform highp vec2 viewSize;
+uniform highp float replay;
+uniform highp float grey;
+uniform highp float t;
+
+void fragment() {
+    highp vec2 uv = FRAGCOORD.xy / viewSize;
+    highp vec3 col;
+    if (replay > 0.5) {
+        highp float shift = 1.5 / viewSize.x;
+        col = vec3(texture2D(FRAME, uv + vec2(shift, 0.0)).r, texture2D(FRAME, uv).g, texture2D(FRAME, uv - vec2(shift, 0.0)).b);
+        highp float roll = fract(uv.y * 1.5 - t * 1.7);
+        col *= 0.88 + 0.12 * smoothstep(0.0, 0.08, roll);
+        col *= 0.94 + 0.06 * sin(FRAGCOORD.y * 1.6);
+    } else {
+        col = texture2D(FRAME, uv).rgb;
+    }
+
+    highp float g = dot(col, vec3(0.299, 0.587, 0.114));
+    col = mix(col, vec3(g) * vec3(1.03, 0.99, 0.93), grey);
+    COLOR = vec4(col, 1.0);
+}

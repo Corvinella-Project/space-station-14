@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Content.Grit.Shared.Combat.Components;
+using Content.Goobstation.Common.MartialArts;
 using Content.Goobstation.Maths.FixedPoint;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared.Damage;
@@ -251,7 +252,16 @@ public sealed partial class CombatWindupSystem
         _interaction.DoContactInteraction(user, target);
 
         // What leaks through a guard hits the arms; a kick from the floor goes to the legs, otherwise to the body.
-        var part = blocked ? GetBlockLeakPart(target.Value) ?? KickPart(ground) : KickPart(ground);
+        TargetBodyPart? part;
+        if (blocked)
+            part = GetBlockLeakPart(target.Value) ?? KickPart(ground);
+        else
+        {
+            // Arts can send the kick elsewhere («Головоруб»: into the head).
+            var partEv = new CombatGetKickPartEvent(user, target.Value, ground, KickPart(ground));
+            RaiseLocalEvent(user, ref partEv);
+            part = partEv.Part;
+        }
 
         if (_block.IsBlocking(target.Value))
             _shield.BeginGuardedHit(target.Value);
@@ -286,6 +296,10 @@ public sealed partial class CombatWindupSystem
                 ApplyKickEffects(user, target.Value, kick, multiplier, counter);
         }
 
+        // A clean kick is a combo step, like a punch (a guarded one isn't).
+        if (!blocked)
+            RaiseLocalEvent(user, new ComboAttackPerformedEvent(user, target.Value, user, ComboAttackType.Kick));
+
         _adminLog.Add(LogType.MeleeHit, LogImpact.Medium,
             $"{ToPrettyString(user):actor} {(bash ? "shield-bashed" : "kicked")} {ToPrettyString(target.Value):subject} and dealt {result.GetTotal():damage} damage");
     }
@@ -305,6 +319,7 @@ public sealed partial class CombatWindupSystem
             // Countering kick: 3 tiles back and a short stun.
             ApplyCombatKnockback(user, target, kick.CounterKnockback * _exo.GetKnockbackMultiplier(user), 1f, exact: true);
             CombatStun(target, kick.CounterStun);
+            RaiseCounterLanded(user, target);
             return;
         }
 
@@ -318,6 +333,7 @@ public sealed partial class CombatWindupSystem
             // Countering bash: twice as far back, onto the floor, and whatever it held goes flying.
             ApplyCombatKnockback(user, target, kick.CounterKnockback * kick.BashKnockbackMultiplier * _exo.GetKnockbackMultiplier(user), 1f, exact: true);
             CombatKnockdown(target, kick.BashCounterKnockdown, drop: true);
+            RaiseCounterLanded(user, target);
             _combatPopup.Popup(Loc.GetString("combat-shield-bash-counter-popup", ("target", Identity.Entity(target, EntityManager))),
                 target, PopupType.MediumCaution);
             return;

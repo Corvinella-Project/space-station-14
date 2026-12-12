@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using Content.Shared.Damage.Components;
 using Content.Goobstation.Maths.FixedPoint;
 using Content.Shared._Grit.Pain;
 using Content.Shared._Shitmed.DoAfter;
@@ -910,6 +911,10 @@ public sealed class SpecialTraumaSystem : EntitySystem
 
     private void OnRefreshSpeed(Entity<SpecialTraumaBodyComponent> ent, ref RefreshMovementSpeedModifiersEvent args)
     {
+        // Corvinella - damage doesn't slow this body («Драконий раж»).
+        if (HasComp<IgnoreSlowOnDamageComponent>(ent))
+            return;
+
         var modifier = GetSpeedMultiplier(ent.Comp);
         if (modifier < 1f)
             args.ModifySpeed(modifier, modifier);

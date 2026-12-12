@@ -112,6 +112,7 @@ public sealed partial class CombatWindupSystem
             return false;
 
         CombatKnockdown(target, CounterShoveKnockdown);
+        RaiseCounterLanded(user, target);
         _combatPopup.Popup(Loc.GetString("combat-counter-shove-popup", ("target", Identity.Entity(target, EntityManager))),
             target, PopupType.MediumCaution);
         return true;
@@ -252,9 +253,18 @@ public sealed partial class CombatWindupSystem
             _shield.BeginGuardedHit(args.Target);
     }
 
+    private void RaiseCounterLanded(EntityUid user, EntityUid target)
+    {
+        var ev = new CombatCounterLandedEvent(user, target);
+        RaiseLocalEvent(user, ref ev);
+    }
+
     private void OnMeleeLanded(ref CombatMeleeLandedEvent args)
     {
         _shield.EndGuardedHit();
+
+        if (args.Dealt && !args.Blocked && args.User != args.Target && _counterUser == args.User && _counterBonus > 0f)
+            RaiseCounterLanded(args.User, args.Target);
 
         if (args.Dealt && !args.Blocked)
             TryCounterDisarm(args.User, args.Target);

@@ -348,6 +348,33 @@ public sealed partial class MobThresholdSystem : EntitySystem
         VerifyThresholds(target, threshold);
     }
 
+    // Corvinella-start
+    /// <summary>
+    /// Removes the threshold of the given state (e.g. no Critical at all: the mob goes from Alive straight to Dead).
+    /// </summary>
+    public void RemoveMobStateThreshold(EntityUid target, MobState mobState, MobThresholdsComponent? threshold = null)
+    {
+        if (!Resolve(target, ref threshold))
+            return;
+
+        var thresholds = new Dictionary<FixedPoint2, MobState>(threshold.Thresholds);
+        var removed = false;
+        foreach (var (damageThreshold, state) in thresholds)
+        {
+            if (state != mobState)
+                continue;
+            threshold.Thresholds.Remove(damageThreshold);
+            removed = true;
+        }
+
+        if (!removed)
+            return;
+
+        Dirty(target, threshold);
+        VerifyThresholds(target, threshold);
+    }
+    // Corvinella-end
+
     /// <summary>
     /// Shitmed Change: Checks to see if we should change states based on thresholds.
     /// Call this if you change the amount of damagable without triggering a damageChangedEvent or if you change

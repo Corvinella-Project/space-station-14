@@ -453,6 +453,17 @@ public abstract partial class SharedMartialArtsSystem : EntitySystem
 
     #region Helper Methods
 
+    // Corvinella-start - granting an art from code (admin command, boss arts), the same way the manuals do.
+    /// <summary>
+    /// Grants the martial art described by <paramref name="grant"/> (it does not have to be on an entity).
+    /// Server only; false if the user already knows an art or can't learn one.
+    /// </summary>
+    public bool TryGrantMartialArtFrom(EntityUid user, GrantMartialArtKnowledgeComponent grant)
+    {
+        return TryGrantMartialArt(user, grant);
+    }
+    // Corvinella-end
+
     /// <summary>
     /// Tries to grant a martial art to a user. Use this method.
     /// </summary>

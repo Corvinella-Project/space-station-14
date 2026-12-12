@@ -54,6 +54,9 @@ public sealed partial class CombatStructureSystem : EntitySystem
         if (!Resolve(uid, ref comp, false))
             return 0f;
 
+        if (comp.FixedMax is { } fixedMax)
+            return fixedMax;
+
         var relative = 0f;
         if (TryComp<PhysicsComponent>(uid, out var physics) && physics.Mass > 0f && comp.BaselineMass > 0f)
             relative = physics.Mass / comp.BaselineMass - 1f;

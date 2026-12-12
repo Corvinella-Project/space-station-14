@@ -307,6 +307,33 @@ public sealed partial class WoundSystem
     /// <summary>
     /// Updates the woundable integrity based on the current damage
     /// </summary>
+    // Corvinella-start
+    /// <summary>
+    /// Changes the integrity cap of a woundable. The severity thresholds scale with it and the current damage stays.
+    /// </summary>
+    public void SetIntegrityCap(EntityUid uid, FixedPoint2 cap, WoundableComponent? component = null)
+    {
+        if (!Resolve(uid, ref component, false) || cap <= 0 || cap == component.IntegrityCap)
+            return;
+
+        var oldCap = component.IntegrityCap;
+        if (oldCap > 0)
+        {
+            var ratio = cap.Float() / oldCap.Float();
+            foreach (var severity in component.Thresholds.Keys.ToList())
+                component.Thresholds[severity] = component.Thresholds[severity] * ratio;
+        }
+
+        component.SortedThresholds = null;
+        var damage = FixedPoint2.Max(FixedPoint2.Zero, oldCap - component.WoundableIntegrity);
+        component.IntegrityCap = cap;
+        component.WoundableIntegrity = FixedPoint2.Clamp(cap - damage, 0, cap);
+        UpdateWoundableIntegrity(uid, component);
+        CheckWoundableSeverityThresholds(uid, component);
+        Dirty(uid, component);
+    }
+    // Corvinella-end
+
     public void UpdateWoundableIntegrity(EntityUid uid, WoundableComponent? component = null, DamageableComponent? damageable = null)
     {
         if (!Resolve(uid, ref component, false)

@@ -1,0 +1,26 @@
+# «Драконий раж» (Corvinella) shaders.
+
+- type: shader
+  id: DragonRageAdditive
+  kind: source
+  path: "/Textures/_Grit/Shaders/dragon_rage_additive.swsl"
+
+- type: shader
+  id: DragonRageSilhouette
+  kind: source
+  path: "/Textures/_Grit/Shaders/dragon_rage_silhouette.swsl"
+
+- type: shader
+  id: DragonRageTimeStop
+  kind: source
+  path: "/Textures/_Grit/Shaders/dragon_rage_timestop.swsl"
+
+- type: shader
+  id: DragonRageScreenCopy
+  kind: source
+  path: "/Textures/_Grit/Shaders/dragon_rage_screen_copy.swsl"
+
+- type: shader
+  id: DragonRageFrozen
+  kind: source
+  path: "/Textures/_Grit/Shaders/dragon_rage_frozen.swsl"
