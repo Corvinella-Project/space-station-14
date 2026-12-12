@@ -2,6 +2,7 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using Content.Shared._Grit.Movement; // Corvinella
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Events;
 using Content.Shared.Body.Organ;
@@ -621,22 +622,30 @@ public partial class SharedBodySystem
             return;
         }
 
-        var walkSpeed = 0f;
-        var sprintSpeed = 0f;
-        var acceleration = 0f;
+        // Corvinella-start - every leg multiplies the speed (a paralyzed or missing leg halves it for two legs), no adding up
+        var baseWalk = 0f;
+        var baseSprint = 0f;
+        var baseAcceleration = 0f;
+        var present = 0;
+        var factor = 1f;
         foreach (var legEntity in body.LegEntities)
         {
-            if (!TryComp<MovementBodyPartComponent>(legEntity, out var legModifier)
-                || HasComp<LimbParalyzedComponent>(legEntity)) // Shitmed Change
+            if (!TryComp<MovementBodyPartComponent>(legEntity, out var legModifier))
                 continue;
 
-            walkSpeed += legModifier.WalkSpeed;
-            sprintSpeed += legModifier.SprintSpeed;
-            acceleration += legModifier.Acceleration;
+            present++;
+            baseWalk += legModifier.WalkSpeed;
+            baseSprint += legModifier.SprintSpeed;
+            baseAcceleration += legModifier.Acceleration;
+            if (HasComp<LimbParalyzedComponent>(legEntity)) // Shitmed Change
+                factor *= LegSpeedRules.LegFactor(0f, body.RequiredLegs);
         }
-        walkSpeed /= body.RequiredLegs;
-        sprintSpeed /= body.RequiredLegs;
-        acceleration /= body.RequiredLegs;
+
+        factor *= LegSpeedRules.MissingLegsFactor(body.RequiredLegs - present, body.RequiredLegs);
+        var walkSpeed = (present > 0 ? baseWalk / present : LegSpeedRules.DefaultWalk) * factor;
+        var sprintSpeed = (present > 0 ? baseSprint / present : LegSpeedRules.DefaultSprint) * factor;
+        var acceleration = (present > 0 ? baseAcceleration / present : LegSpeedRules.DefaultAcceleration) * factor;
+        // Corvinella-end
         Movement.ChangeBaseSpeed(bodyId, walkSpeed, sprintSpeed, acceleration, movement);
     }
 

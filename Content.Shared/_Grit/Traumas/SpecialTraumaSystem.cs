@@ -106,11 +106,10 @@ public sealed class SpecialTraumaSystem : EntitySystem
     public const float HandDoAfterPenalty = 0.5f;
 
     /// <summary>
-    /// Movement speed lost per dislocated leg / foot (5% each), additive: all four make -20%, the most it can get.
+    /// Movement speed lost per dislocated leg / foot (5% each), each one multiplies the current speed: all four make x0.95^4.
     /// </summary>
     public const float LegSlowdown = 0.05f;
     public const float FootSlowdown = 0.05f;
-    public const float MinSpeed = 0.8f;
 
     /// <summary>
     /// Bleeding (BleedAmount) of a cut throat: the maximum of the bloodstream (topped up every second).
@@ -653,12 +652,12 @@ public sealed class SpecialTraumaSystem : EntitySystem
     }
 
     /// <summary>
-    /// Movement speed multiplier of the dislocated (additive, at least <see cref="MinSpeed"/>) and the shattered
-    /// (<see cref="JointSpeedMultiplier"/> each, multiplied) legs and feet.
+    /// Movement speed multiplier of the dislocated (<c>1 - slowdown</c> each) and the shattered
+    /// (<see cref="JointSpeedMultiplier"/> each) legs and feet; every one multiplies the speed, none adds up.
     /// </summary>
     public static float GetSpeedMultiplier(SpecialTraumaBodyComponent comp)
     {
-        var dislocated = Math.Max(MinSpeed, 1f - LegSlowdown * comp.DislocatedLegs - FootSlowdown * comp.DislocatedFeet);
+        var dislocated = MathF.Pow(1f - LegSlowdown, comp.DislocatedLegs) * MathF.Pow(1f - FootSlowdown, comp.DislocatedFeet); // Corvinella - multiplied
         var speed = dislocated * MathF.Pow(JointSpeedMultiplier, comp.ShatteredLegs + comp.ShatteredFeet);
         speed *= MathF.Pow(CrumbledLegSpeedMultiplier, comp.CrumbledLegs + comp.CrumbledFeet);
         if (comp.CrumbledGroin)

@@ -229,7 +229,7 @@ public sealed class PainTest
             SetRaw(entMan, human, (TargetBodyPart.LeftFoot, 55), (TargetBodyPart.RightFoot, 55));
             entMan.GetComponent<PainComponent>(human).SlowUntil = TimeSpan.Zero;
             entMan.System<Content.Shared.Movement.Systems.MovementSpeedModifierSystem>().RefreshMovementSpeedModifiers(human);
-            Assert.That(move.CurrentWalkSpeed, Is.EqualTo(walk * 0.8f).Within(0.01f));
+            Assert.That(move.CurrentWalkSpeed, Is.EqualTo(walk * 0.9f * 0.9f).Within(0.01f)); // Corvinella - multiplied
         });
 
         await pair.CleanReturnAsync();

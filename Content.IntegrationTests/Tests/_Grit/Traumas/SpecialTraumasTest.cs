@@ -257,10 +257,10 @@ public sealed class SpecialTraumasTest
             Assert.That(sys.TryAddTrauma(GetPart(entMan, human, TargetBodyPart.LeftLeg), SpecialTrauma.Dislocation));
             Assert.That(move.WalkSpeedModifier, Is.EqualTo(walk * 0.95f).Within(0.01f));
             Assert.That(sys.TryAddTrauma(GetPart(entMan, human, TargetBodyPart.RightFoot), SpecialTrauma.Dislocation));
-            Assert.That(move.WalkSpeedModifier, Is.EqualTo(walk * 0.9f).Within(0.01f));
+            Assert.That(move.WalkSpeedModifier, Is.EqualTo(walk * 0.95f * 0.95f).Within(0.01f));
             Assert.That(sys.TryAddTrauma(GetPart(entMan, human, TargetBodyPart.RightLeg), SpecialTrauma.Dislocation));
             Assert.That(sys.TryAddTrauma(GetPart(entMan, human, TargetBodyPart.LeftFoot), SpecialTrauma.Dislocation));
-            Assert.That(move.WalkSpeedModifier, Is.EqualTo(walk * 0.8f).Within(0.01f), "all four: -20%");
+            Assert.That(move.WalkSpeedModifier, Is.EqualTo(walk * MathF.Pow(0.95f, 4)).Within(0.01f), "all four: x0.95 each, multiplied");
 
             // Arm: its hand is blocked by a virtual item of the arm, held items fall out.
             var item = entMan.Spawn("Crowbar", map.MapCoords);

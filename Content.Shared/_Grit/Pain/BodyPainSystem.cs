@@ -599,7 +599,7 @@ public sealed partial class BodyPainSystem : EntitySystem
             feet++;
         if (ent.Comp.Levels.GetValueOrDefault(TargetBodyPart.RightFoot) >= 3)
             feet++;
-        modifier -= FootSlowPerFoot * feet;
+        modifier *= MathF.Pow(1f - FootSlowPerFoot, feet); // Corvinella - every foot multiplies the speed
 
         if (ent.Comp.SlowUntil > _timing.CurTime)
             modifier *= ent.Comp.SlowModifier;
