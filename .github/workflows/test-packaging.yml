@@ -29,8 +29,6 @@ jobs:
     steps:
       - name: Checkout Master
         uses: actions/checkout@v4.2.2
-        with:
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
 
       - name: Setup Submodule
         run: |
