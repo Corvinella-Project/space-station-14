@@ -16,7 +16,7 @@ RELEASE_DIR = "release"
 # CONFIGURATION PARAMETERS
 # Forks should change these to publish to their own infrastructure.
 #
-ROBUST_CDN_URL = f"http://cdn.station14.ru/"
+ROBUST_CDN_URL = f"https://cdn.nova14.duckdns.org/"
 
 def get_publish_token() -> str:
     try:
