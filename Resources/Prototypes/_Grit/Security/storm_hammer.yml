@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Storm hammer («штормовой молот»): a two-handed security war hammer.
+# One-handed: 15 Blunt. Wielded: 25 Blunt in total (+10) and 50 Structural (+50), Structural exists only while wielded.
+# Combat weapon class: Sword.
+# Active mode (charge 100 % and the discharge switched on in the context menu; glowing veins and jumping electric crackle):
+# the next landed hit adds 200 Structural, 30 Shock to EACH of the torso, arms, hands, legs and feet, 10 Shock to each of
+# the head and the groin (a victim that is not a humanoid takes 100 Shock once instead), knocks every victim down and
+# throws it 3 tiles away.
+# A full charge is enough for ONE such hit: the hit empties the bar, and it refills linearly in 10 minutes (also while switched off).
+
+- type: entity
+  id: GritWeaponStormHammer
+  name: storm hammer
+  description: A weapon capable of crushing a mech in a single blow.
+  parent: [ BaseItem, BaseSecurityCommandContraband ]
+  components:
+  - type: Sprite
+    sprite: _Grit/Objects/Weapons/Melee/storm_hammer.rsi
+    layers:
+    - state: icon
+    - state: icon-veins
+      map: [ "veins" ]
+      shader: unshaded
+      visible: false
+    - state: icon-crackle
+      map: [ "crackle" ]
+      shader: unshaded
+      visible: false
+  - type: Appearance
+  # Quiet irregular crackle only while the hammer is in active mode (the system toggles it).
+  - type: SpamEmitSound
+    enabled: false
+    minInterval: 1.2
+    maxInterval: 2.8
+    sound:
+      collection: sparks
+      params:
+        volume: -8
+        maxDistance: 6
+        variation: 0.15
+  - type: MeleeWeapon
+    wideAnimationRotation: -135
+    damage:
+      types:
+        Blunt: 15
+      woundSeverityMultipliers:
+        Blunt: 1.5
+    soundHit:
+      collection: MetalThud
+  - type: Wieldable
+  - type: IncreaseDamageOnWield
+    damage:
+      types:
+        Blunt: 10
+        Structural: 50
+  - type: CombatWeaponClass
+    class: Sword
+  - type: StormHammer
+    rechargeTime: 600
+    charges: 1
+    chargedBonusDamage:
+      types:
+        Structural: 200
+    shockDamage:
+      types:
+        Shock: 30
+    headShockDamage:
+      types:
+        Shock: 10
+    nonHumanoidShockDamage:
+      types:
+        Shock: 100
+    throwDistance: 3
+    knockdownTime: 3
+  - type: Item
+    sprite: _Grit/Objects/Weapons/Melee/storm_hammer.rsi
+    size: Large

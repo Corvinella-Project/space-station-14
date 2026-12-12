@@ -93,11 +93,14 @@
   categories: [ HideSpawnMenu ]
   components:
   - type: SurgeryStep
-    duration: 3
+    duration: 16 # the real time is in RelocationStep
   - type: CrudeTreatmentStep
     trauma: Dislocation
     selfPain: 30
     otherPain: 15
+  # By hand: 16 s on yourself, 10 s with help, 40%, hurts on every attempt.
+  # Bone setter in the active hand: 9 s on yourself, 5 s with help, always works, no pain.
+  - type: RelocationStep
   - type: Sprite
     sprite: _Shitmed/Objects/Specific/Medical/Surgery/bonesetter.rsi
     state: bonesetter
@@ -109,11 +112,14 @@
   categories: [ HideSpawnMenu ]
   components:
   - type: SurgeryStep
-    duration: 3
+    duration: 16 # the real time is in RelocationStep
   - type: CrudeTreatmentStep
     trauma: Dislocation
     selfPain: 30
     otherPain: 15
+  # By hand: 16 s on yourself, 10 s with help, 40%, hurts on every attempt.
+  # Bone setter in the active hand: 9 s on yourself, 5 s with help, always works, no pain.
+  - type: RelocationStep
   - type: Sprite
     sprite: _Shitmed/Objects/Specific/Medical/Surgery/bonesetter.rsi
     state: bonesetter
@@ -237,3 +243,223 @@
   - type: Sprite
     sprite: _Shitmed/Objects/Specific/Medical/Surgery/cautery.rsi
     state: cautery
+
+# Broken ribs (bone-counting manual): the same steps and timers as the bone repair (SurgeryMendBones).
+# The normal bone repair is blocked on a part with broken ribs, so they have to be treated first.
+
+- type: entity
+  parent: BasePartSurgery
+  id: GritSurgeryMendRibs
+  name: Set the broken ribs
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Surgery
+    requirement: SurgeryOpenIncision
+    steps:
+    - SurgeryStepSawBones
+    - SurgeryStepClampInternalBleeders
+    - GritSurgeryStepMendRibs
+  - type: SurgeryPartCondition
+    parts: [ Chest ]
+  - type: SurgeryBleedsPresentCondition
+    inverted: true
+  - type: SpecialTraumaCondition
+    trauma: BrokenRibs
+
+- type: entity
+  parent: SurgeryStepBase
+  id: GritSurgeryStepMendRibs
+  name: Mend the ribs
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: SurgeryStep
+    tool:
+    - type: BoneGel
+    duration: 7
+  - type: Sprite
+    sprite: _Shitmed/Objects/Specific/Medical/Surgery/bone-gel.rsi
+    state: bone-gel
+  - type: SurgeryStepPainInflicter
+    amount: 12
+    painType: TraumaticPain
+    sleepModifier: 0
+  - type: TraumaTreatmentStep
+    trauma: BrokenRibs
+
+# Shattered joint (bone-counting manual): the same steps and timers as the bone repair, like the broken ribs.
+
+- type: entity
+  parent: BasePartSurgery
+  id: GritSurgeryMendJoint
+  name: Set the shattered joint
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Surgery
+    requirement: SurgeryOpenIncision
+    steps:
+    - SurgeryStepSawBones
+    - SurgeryStepClampInternalBleeders
+    - GritSurgeryStepMendJoint
+  - type: SurgeryPartCondition
+    parts: [ Arm, Hand, Leg, Foot ]
+  - type: SurgeryBleedsPresentCondition
+    inverted: true
+  - type: SpecialTraumaCondition
+    trauma: ShatteredJoint
+
+- type: entity
+  parent: SurgeryStepBase
+  id: GritSurgeryStepMendJoint
+  name: Mend the joint
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: SurgeryStep
+    tool:
+    - type: BoneGel
+    duration: 7
+  - type: Sprite
+    sprite: _Shitmed/Objects/Specific/Medical/Surgery/bone-gel.rsi
+    state: bone-gel
+  - type: SurgeryStepPainInflicter
+    amount: 12
+    painType: TraumaticPain
+    sleepModifier: 0
+  - type: TraumaTreatmentStep
+    trauma: ShatteredJoint
+
+# Crumbled bones (bone-counting manual): after the incision - glue the fragments with bone gel, clamp the internal
+# bleeding with a hemostat, sew the bones with medical thread, glue them again, set them with the bone setter. Then the
+# incision can be closed. The normal bone repair is blocked until then.
+
+- type: entity
+  parent: BasePartSurgery
+  id: GritSurgeryMendCrumbled
+  name: Restore the crumbled bones
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Surgery
+    requirement: SurgeryOpenIncision
+    steps:
+    - GritSurgeryStepGlueCrumbled
+    - GritSurgeryStepClampCrumbled
+    - GritSurgeryStepSewCrumbled
+    - GritSurgeryStepRegluedCrumbled
+    - GritSurgeryStepSetCrumbled
+  - type: SpecialTraumaCondition
+    trauma: CrumbledBones
+
+- type: entity
+  parent: SurgeryStepBase
+  id: GritSurgeryStepGlueCrumbled
+  name: Glue the bone fragments
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: SurgeryStep
+    tool:
+    - type: BoneGel
+    add:
+    - type: CrumbledBonesGlued
+    duration: 5
+  - type: Sprite
+    sprite: _Shitmed/Objects/Specific/Medical/Surgery/bone-gel.rsi
+    state: bone-gel
+
+- type: entity
+  parent: SurgeryStepBase
+  id: GritSurgeryStepClampCrumbled
+  name: Clamp the internal bleeding
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: SurgeryStep
+    tool:
+    - type: Hemostat
+    add:
+    - type: CrumbledBonesClamped
+    duration: 3
+  - type: Sprite
+    sprite: _Shitmed/Objects/Specific/Medical/Surgery/hemostat.rsi
+    state: hemostat
+
+- type: entity
+  parent: SurgeryStepBase
+  id: GritSurgeryStepSewCrumbled
+  name: Sew the bones together
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: SurgeryStep
+    tool:
+    - type: Stitches
+    add:
+    - type: CrumbledBonesSewn
+    duration: 4
+  - type: Sprite
+    sprite: _Shitmed/Objects/Specific/Medical/Surgery/stitches.rsi
+    state: stitches
+
+- type: entity
+  parent: SurgeryStepBase
+  id: GritSurgeryStepRegluedCrumbled
+  name: Glue the bones again
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: SurgeryStep
+    tool:
+    - type: BoneGel
+    add:
+    - type: CrumbledBonesReglued
+    duration: 5
+  - type: Sprite
+    sprite: _Shitmed/Objects/Specific/Medical/Surgery/bone-gel.rsi
+    state: bone-gel
+
+- type: entity
+  parent: SurgeryStepBase
+  id: GritSurgeryStepSetCrumbled
+  name: Set the bones in place
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: SurgeryStep
+    tool:
+    - type: BoneSetter
+    duration: 5
+  - type: SurgeryStepPainInflicter
+    amount: 12
+    painType: TraumaticPain
+    sleepModifier: 0
+  - type: TraumaTreatmentStep
+    trauma: CrumbledBones
+    removeMarkers:
+    - type: CrumbledBonesGlued
+    - type: CrumbledBonesClamped
+    - type: CrumbledBonesSewn
+    - type: CrumbledBonesReglued
+  - type: Sprite
+    sprite: _Shitmed/Objects/Specific/Medical/Surgery/bonesetter.rsi
+    state: bonesetter
+
+- type: entityPatch
+  id: GritBoneRepairBlock
+  entities:
+    SurgeryMendBones:
+    - type: BoneRepairBlockedCondition
+
+# Chances of the special traumas that don't come from a combo (OrdinaryDamageTraumaSystem, the power attack neck cut).
+# Bone stages: damaged = first, cracked = second, broken = third. The ordinary chances are rolled once per hit that
+# deals at least minBruteDamage brute damage to the part, with the stage of its bone after the hit.
+- type: specialTraumaChances
+  id: SpecialTraumaChances
+  minBruteDamage: 4
+  brokenRibs: # chest
+    damaged: 0.05
+    cracked: 0.1
+    broken: 0.2
+  shatteredJoint: # arm, hand, leg, foot
+    damaged: 0.05
+    cracked: 0.1
+    broken: 0.2
+  crumbledBones: # any part, 15% at most
+    damaged: 0.0375
+    cracked: 0.075
+    broken: 0.15
+  neckCutChance: 0.4 # the second power attack in a row with a knife on the head
+  neckCutWindow: 8 # seconds between the two

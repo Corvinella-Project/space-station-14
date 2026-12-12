@@ -28,6 +28,30 @@ public enum SpecialTrauma : byte
     /// Internal bleeding: constant small bleeding, surgery only.
     /// </summary>
     InternalBleeding,
+
+    /// <summary>
+    /// Broken ribs (chest): from the «дробление рёбер» combo of the bone-counting manual on a broken chest bone, or from
+    /// ordinary damage (<see cref="OrdinaryDamageTraumaSystem"/>).
+    /// Faster breathing, every breath hurts, slower stamina regeneration, more stamina damage, constant pain.
+    /// Blocks the normal bone repair of the chest until treated.
+    /// </summary>
+    BrokenRibs,
+
+    /// <summary>
+    /// Shattered joint (arm / hand / leg / foot): from the «перелом сустава» combo of the bone-counting manual on a
+    /// broken bone, or from ordinary damage (<see cref="OrdinaryDamageTraumaSystem"/>). Arm / hand - the hand can't be used; leg / foot - slower movement; both legs - the body falls and
+    /// can't stand up. Blocks the normal bone repair of the part until treated.
+    /// </summary>
+    ShatteredJoint,
+
+    /// <summary>
+    /// Crumbled bones (any part): from the «искатель костей» combo of the bone-counting manual on a broken bone (15%), or
+    /// from ordinary damage (<see cref="OrdinaryDamageTraumaSystem"/>).
+    /// Arm / hand - the hand can't be used; leg / foot - slower movement, both legs - the body falls and can't stand
+    /// up; groin - the body falls and walks slower; head - sleep, more brain and eye damage; chest - slower movement,
+    /// more damage to the other organs. Constant pain. Blocks the normal bone repair of the part until treated.
+    /// </summary>
+    CrumbledBones,
 }
 
 /// <summary>
@@ -46,6 +70,15 @@ public sealed partial class SpecialTraumasComponent : Component
     [DataField, AutoNetworkedField, ViewVariables]
     public bool InternalBleeding;
 
+    [DataField, AutoNetworkedField, ViewVariables]
+    public bool BrokenRibs;
+
+    [DataField, AutoNetworkedField, ViewVariables]
+    public bool ShatteredJoint;
+
+    [DataField, AutoNetworkedField, ViewVariables]
+    public bool CrumbledBones;
+
     public bool Has(SpecialTrauma trauma)
     {
         return trauma switch
@@ -53,11 +86,14 @@ public sealed partial class SpecialTraumasComponent : Component
             SpecialTrauma.Dislocation => Dislocation,
             SpecialTrauma.NeckCut => NeckCut,
             SpecialTrauma.InternalBleeding => InternalBleeding,
+            SpecialTrauma.BrokenRibs => BrokenRibs,
+            SpecialTrauma.ShatteredJoint => ShatteredJoint,
+            SpecialTrauma.CrumbledBones => CrumbledBones,
             _ => false,
         };
     }
 
-    public bool Any => Dislocation || NeckCut || InternalBleeding;
+    public bool Any => Dislocation || NeckCut || InternalBleeding || BrokenRibs || ShatteredJoint || CrumbledBones;
 }
 
 /// <summary>
@@ -88,7 +124,71 @@ public sealed partial class SpecialTraumaBodyComponent : Component
 
     [DataField, AutoNetworkedField, ViewVariables]
     public int InternalBleedings;
+
+    [DataField, AutoNetworkedField, ViewVariables]
+    public bool BrokenRibs;
+
+    [DataField, AutoNetworkedField, ViewVariables]
+    public int ShatteredArms;
+
+    [DataField, AutoNetworkedField, ViewVariables]
+    public int ShatteredHands;
+
+    [DataField, AutoNetworkedField, ViewVariables]
+    public int ShatteredLegs;
+
+    [DataField, AutoNetworkedField, ViewVariables]
+    public int ShatteredFeet;
+
+    [DataField, AutoNetworkedField, ViewVariables]
+    public int CrumbledArms;
+
+    [DataField, AutoNetworkedField, ViewVariables]
+    public int CrumbledHands;
+
+    [DataField, AutoNetworkedField, ViewVariables]
+    public int CrumbledLegs;
+
+    [DataField, AutoNetworkedField, ViewVariables]
+    public int CrumbledFeet;
+
+    [DataField, AutoNetworkedField, ViewVariables]
+    public bool CrumbledGroin;
+
+    [DataField, AutoNetworkedField, ViewVariables]
+    public bool CrumbledHead;
+
+    [DataField, AutoNetworkedField, ViewVariables]
+    public bool CrumbledChest;
+
+    public int CrumbledCount => CrumbledArms + CrumbledHands + CrumbledLegs + CrumbledFeet
+        + (CrumbledGroin ? 1 : 0) + (CrumbledHead ? 1 : 0) + (CrumbledChest ? 1 : 0);
 }
+
+/// <summary>
+/// Corvinella - the body has broken ribs (<see cref="SpecialTrauma.BrokenRibs"/>), kept by
+/// <see cref="SpecialTraumaSystem"/> on the server. Breathing is <see cref="SpecialTraumaSystem.RibsBreathRate"/>
+/// times faster, every breath hurts unless the body lies or is buckled, stamina regenerates
+/// <see cref="SpecialTraumaSystem.RibsStaminaRegenMultiplier"/> times as fast and incoming stamina damage is
+/// <see cref="SpecialTraumaSystem.RibsStaminaDamageMultiplier"/> times bigger.
+/// </summary>
+[RegisterComponent, NetworkedComponent]
+public sealed partial class BrokenRibsComponent : Component
+{
+    /// <summary>
+    /// The stamina decay multiplier this component applied (server), undone on removal.
+    /// </summary>
+    [ViewVariables]
+    public float AppliedDecayMultiplier = 1f;
+}
+
+/// <summary>
+/// Corvinella - both legs of the body have a shattered joint (<see cref="SpecialTrauma.ShatteredJoint"/>) or crumbled
+/// bones in the leg or the foot (<see cref="SpecialTrauma.CrumbledBones"/>), in any mix: it lies
+/// and can't stand up (it can still crawl). Kept by <see cref="SpecialTraumaSystem"/> on the server.
+/// </summary>
+[RegisterComponent, NetworkedComponent]
+public sealed partial class ShatteredLegsComponent : Component;
 
 /// <summary>
 /// Corvinella - a knife held in the second hand of a suffocating grab. It stays in the hand (like a two-handed hold)
@@ -120,6 +220,13 @@ public sealed partial class SpecialTraumaConditionComponent : Component
 }
 
 /// <summary>
+/// Corvinella - surgery condition: the operated part has no special trauma that blocks the bone repair
+/// (<see cref="SpecialTraumaSystem.BlocksBoneRepair"/>). Added to the normal bone repair (<c>SurgeryMendBones</c>).
+/// </summary>
+[RegisterComponent, NetworkedComponent]
+public sealed partial class BoneRepairBlockedConditionComponent : Component;
+
+/// <summary>
 /// Corvinella - a crude surgery (reset a dislocation, cauterize a cut throat). It works on a standing patient and on
 /// yourself. Only these surgeries ignore the lying down and the self surgery rules.
 /// </summary>
@@ -149,6 +256,43 @@ public sealed partial class CrudeTreatmentStepComponent : Component
 
     [DataField]
     public FixedPoint2 HeatDamage;
+}
+
+/// <summary>
+/// Corvinella - the relocation of a dislocation (jaw or joint, a <see cref="CrudeTreatmentStepComponent"/> step).
+/// The time of the step depends on who does it and what with. With a bone setter (<c>BoneSetterComponent</c> on the
+/// item in the active hand) the relocation always succeeds and does not hurt. By hand it only works with the
+/// <see cref="HandChance"/> chance and hurts on every attempt, the failed ones too (the dislocation stays).
+/// </summary>
+[RegisterComponent, NetworkedComponent]
+public sealed partial class RelocationStepComponent : Component
+{
+    /// <summary>Seconds, by hand, on yourself.</summary>
+    [DataField]
+    public float HandSelfDuration = 16f;
+
+    /// <summary>Seconds, by hand, somebody helps you.</summary>
+    [DataField]
+    public float HandOtherDuration = 10f;
+
+    /// <summary>Seconds, with the bone setter, on yourself.</summary>
+    [DataField]
+    public float SetterSelfDuration = 9f;
+
+    /// <summary>Seconds, with the bone setter, somebody helps you.</summary>
+    [DataField]
+    public float SetterOtherDuration = 5f;
+
+    /// <summary>Chance to relocate by hand.</summary>
+    [DataField]
+    public float HandChance = 0.4f;
+
+    public float GetDuration(bool setter, bool self)
+    {
+        return setter
+            ? self ? SetterSelfDuration : SetterOtherDuration
+            : self ? HandSelfDuration : HandOtherDuration;
+    }
 }
 
 /// <summary>
@@ -188,6 +332,30 @@ public sealed partial class InternalBleedClampedComponent : Component;
 /// </summary>
 [RegisterComponent, NetworkedComponent]
 public sealed partial class InternalBleedSuturedComponent : Component;
+
+/// <summary>
+/// Corvinella - crumbled bones treatment: the bone fragments are glued with bone gel.
+/// </summary>
+[RegisterComponent, NetworkedComponent]
+public sealed partial class CrumbledBonesGluedComponent : Component;
+
+/// <summary>
+/// Corvinella - crumbled bones treatment: the internal bleeding between the fragments is clamped with a hemostat.
+/// </summary>
+[RegisterComponent, NetworkedComponent]
+public sealed partial class CrumbledBonesClampedComponent : Component;
+
+/// <summary>
+/// Corvinella - crumbled bones treatment: the fragments are sewn together with medical thread.
+/// </summary>
+[RegisterComponent, NetworkedComponent]
+public sealed partial class CrumbledBonesSewnComponent : Component;
+
+/// <summary>
+/// Corvinella - crumbled bones treatment: the sewn fragments are glued once more.
+/// </summary>
+[RegisterComponent, NetworkedComponent]
+public sealed partial class CrumbledBonesRegluedComponent : Component;
 
 #endregion
 

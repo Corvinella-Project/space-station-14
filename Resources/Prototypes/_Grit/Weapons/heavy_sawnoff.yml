@@ -1,0 +1,158 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Dominator («доминатор»): a huge break-action sawn-off chambered in 6 gauge.
+# Fires only while wielded. Two shells, fire rate 0.4. Takes 6 gauge shells only (own caliber tag, no 12 or 8 gauge).
+# 6 gauge buckshot: 30 pellets x (1.85 Piercing + 1.85 Slash + 1.85 Blunt + 5 Structural), every pellet flies in its own
+# independent random direction inside a 34 degree cone (a different pattern on every shot, not an even fan);
+# all pellets on target = 55.5 Piercing + 55.5 Slash + 55.5 Blunt + 150 Structural.
+# Only loose shells exist for this caliber (no box).
+# Reload: its own break action (BreakAction + a 2 shell BallisticAmmoProvider). The barrels are broken open and closed with an alternative verb
+# (alt-click or the context menu). Z wields the gun while it is closed and closes it while it is open; shells go in only while it is open, it can't fire while open. Nothing is said to the player.
+# Every shot pushes the shooter about one tile back (GunPushback: a gentle throw, not an instant impulse).
+
+- type: Tag
+  id: GritShellShotgun6Gauge
+
+# Corvinella: the Dominator breaks open like a double barrel: an alternative verb («Переломить ствол» / «Закрыть ствол»), by alt-click or in the
+# context menu. While the gun is closed Z wields it as usual, while it is open Z closes the barrels. Shells (2, in firing order) go in only while it is broken open; closed, loading silently does nothing. It can't fire while
+# open. Breaking it open never drops a live shell, fired casings are thrown out; the verb «Достать патроны» takes the shells out while it is
+# open. The `bolt-open` RSI state shows while it is open. It spawns loaded and closed.
+- type: entity
+  id: GritWeaponShotgunDominator
+  name: Dominator
+  description: Every shot rings out like thunder, and the recoil makes your hands shake. Anyone caught in the blast is turned into a bloody mush.
+  # Not parented to BaseWeaponShotgun: its pump cycling and ammo box handling are not wanted here.
+  parent: [ BaseItem, BaseButtStroke, BaseGunWieldable, BaseSecurityContraband ]
+  components:
+  - type: Sprite
+    sprite: _Grit/Objects/Weapons/Guns/Shotguns/heavy_sawnoff.rsi
+    layers:
+    - state: base
+      map: [ "enum.GunVisualLayers.Base" ]
+  - type: Clothing
+    sprite: _Grit/Objects/Weapons/Guns/Shotguns/heavy_sawnoff.rsi
+    quickEquip: false
+    slots:
+    - Back
+    - suitStorage
+  - type: Item
+    sprite: _Grit/Objects/Weapons/Guns/Shotguns/heavy_sawnoff.rsi
+    size: Large
+    shape:
+    - 0,0,3,1
+  - type: AmmoCounter
+  - type: GunRequiresWield
+  - type: Gun
+    fireOnDropChance: 0.3
+    fireRate: 0.4
+    selectedMode: SemiAuto
+    availableModes:
+    - SemiAuto
+    soundGunshot:
+      path: /Audio/Weapons/Guns/Gunshots/shotgun.ogg
+    soundEmpty:
+      path: /Audio/Weapons/Guns/Empty/empty.ogg
+    # Same base cone as BaseGunWieldable. Keep these explicit: a Gun that only sets fireRate can
+    # lose the inherited 21/32, drop to the component defaults 1/2, and go negative when the
+    # wield bonus (-20/-30) is applied. Negative min/max used to trip a Debug assert in GetRecoilAngle.
+    minAngle: 21
+    maxAngle: 32
+  - type: GunPushback
+    distance: 1.2
+    speed: 1.8
+  - type: BallisticAmmoProvider
+    whitelist:
+      tags:
+      - GritShellShotgun6Gauge
+    capacity: 2
+    proto: GritShellShotgun6Gauge
+    cycleable: false # alt-click and the menu break the gun open, Z doesn't rack a pump
+    soundInsert: /Audio/Weapons/Guns/MagIn/shotgun_insert.ogg
+  - type: BreakAction
+  - type: Appearance
+  - type: GenericVisualizer
+    visuals:
+      enum.BreakActionVisuals.Open:
+        enum.GunVisualLayers.Base:
+          True: { state: bolt-open }
+          False: { state: base }
+  - type: StaticPrice
+    price: 700
+  - type: EmitSoundOnPickup
+    sound:
+      collection: ShotgunsPickUp
+  - type: EmitSoundOnDrop
+    sound:
+      collection: ShotgunsDrop
+  - type: EmitSoundOnLand
+    sound:
+      collection: ShotgunsDrop
+  - type: RestrictGunshotsByUserTag
+    doesntContain:
+    - Oni
+    messages:
+    - oni-cannot-shoot-guns-1
+    - oni-cannot-shoot-guns-2
+    - oni-cannot-shoot-guns-3
+
+- type: entity
+  id: GritWeaponShotgunDominatorEmpty
+  parent: GritWeaponShotgunDominator
+  suffix: Empty
+  components:
+  - type: BallisticAmmoProvider
+    proto: null
+  - type: BreakAction
+    open: true # empty, so it is ready to be loaded
+
+# 6 gauge buckshot shell
+- type: entity
+  id: GritShellShotgun6Gauge
+  name: shell (6 gauge buckshot)
+  parent: [ BaseShellShotgun, BaseSecurityContraband ]
+  components:
+  - type: Tag
+    tags:
+    - Cartridge
+    - GritShellShotgun6Gauge
+    - IgnorGrab
+  - type: Sprite
+    sprite: _Grit/Objects/Weapons/Guns/Ammunition/shell_6ga.rsi
+    layers:
+    - state: base
+      map: [ "enum.AmmoVisualLayers.Base" ]
+  - type: CartridgeAmmo
+    proto: GritPelletShotgun6GaugeSpread
+  - type: SpentAmmoVisuals
+    state: base
+
+- type: entity
+  id: GritPelletShotgun6Gauge
+  name: pellet (6 gauge buckshot)
+  categories: [ HideSpawnMenu ]
+  parent: BaseBullet
+  components:
+  - type: Sprite
+    sprite: Objects/Weapons/Guns/Projectiles/projectiles2.rsi
+    state: buckshot
+  - type: Projectile
+    damage:
+      types:
+        Piercing: 1.85
+        Slash: 1.85
+        Blunt: 1.85
+        Structural: 5
+      woundSeverityMultipliers:
+        Piercing: 1.5
+
+- type: entity
+  id: GritPelletShotgun6GaugeSpread
+  categories: [ HideSpawnMenu ]
+  parent: GritPelletShotgun6Gauge
+  components:
+  - type: ProjectileSpread
+    proto: GritPelletShotgun6Gauge
+    count: 30
+    spread: 34
+  - type: RandomPelletSpread
+    samples: 1

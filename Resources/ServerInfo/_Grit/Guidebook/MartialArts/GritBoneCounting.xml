@@ -1,0 +1,38 @@
+<Document>
+
+  # Инструкция по пересчёту костей
+
+  <Box>
+    <GuideEntityEmbed Entity="GritBoneCountingManual" Caption=""/>
+  </Box>
+
+  Инструкция по пересчёту костей — это [textlink="боевое искусство" link="MartialArts"], которое изучается по одноимённой книге и учит, как доставлять противнику значимые неудобства и страдания путём разрушения его скелета.
+
+  ## Комбо-атаки
+
+  ### Дробление рёбер
+
+  <Box>
+    <GuideEntityEmbed Entity="GuidebookHarm" Caption=""/>
+    <GuideEntityEmbed Entity="GuidebookHarm" Caption=""/>
+    <GuideEntityEmbed Entity="GuidebookHarmLight" Caption=""/>
+  </Box>
+
+  ### Перелом сустава
+
+  <Box>
+    <GuideEntityEmbed Entity="GuidebookHarmLight" Caption=""/>
+    <GuideEntityEmbed Entity="GuidebookGrab" Caption=""/>
+    <GuideEntityEmbed Entity="GuidebookHarm" Caption=""/>
+  </Box>
+
+  ### Искатель костей
+
+  <Box>
+    <GuideEntityEmbed Entity="GuidebookHarm" Caption=""/>
+    <GuideEntityEmbed Entity="GuidebookHarmLight" Caption=""/>
+    <GuideEntityEmbed Entity="GuidebookHarm" Caption=""/>
+    <GuideEntityEmbed Entity="GuidebookHarmLight" Caption=""/>
+  </Box>
+
+</Document>

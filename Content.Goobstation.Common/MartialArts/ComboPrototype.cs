@@ -73,6 +73,16 @@ public sealed partial class ComboPrototype : IPrototype
     /// </summary>
     [DataField]
     public bool PerformOnSelf;
+
+    // Corvinella-start
+    /// <summary>
+    /// Every step must be exactly the attack that was performed: a light Harm only fills a Harm step and a
+    /// «Тяжёлая атака» (Heavy) only a Heavy step. Without it a step asking for Harm also takes a Heavy, which the
+    /// arts built on the plain punch (Dragon Rage, ...) rely on.
+    /// </summary>
+    [DataField]
+    public bool StrictAttackTypes;
+    // Corvinella-end
 }
 
 [Prototype]

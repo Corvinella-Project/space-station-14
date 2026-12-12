@@ -8,6 +8,7 @@ using Content.IntegrationTests.Tests.Destructible;
 using Content.IntegrationTests.Tests.DeviceNetwork;
 using Content.Server.GameTicking;
 using Content.Shared.CCVar;
+using Content.Shared._Grit.Traumas;
 using Content.Shared.Players;
 using Robust.Shared.ContentPack;
 using Robust.Shared.GameObjects;
@@ -69,6 +70,14 @@ public sealed partial class TestPair : RobustIntegrationTest.TestPair
         var cfg = instance.CfgMan;
         await instance.WaitPost(() =>
         {
+            // Corvinella - drop leftover chance hooks from the previous test on a fast-recycled pair.
+            // Ordinary bone-counting traumas stay off unless a test turns them on (they would otherwise
+            // fire at random on any brute hit and flake older tests).
+            if (instance.EntMan.EntitySysManager.TryGetEntitySystem(out OrdinaryDamageTraumaSystem? ordinary))
+                ordinary.SuppressRolls = true;
+            if (instance.EntMan.EntitySysManager.TryGetEntitySystem(out SpecialTraumaSystem? traumas))
+                traumas.ForcedRoll = null;
+
             if (cfg.IsCVarRegistered(CCVars.GameDummyTicker.Name))
                 cfg.SetCVar(CCVars.GameDummyTicker, next.DummyTicker);
 

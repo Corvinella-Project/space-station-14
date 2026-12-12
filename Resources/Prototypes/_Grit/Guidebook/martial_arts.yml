@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Corvinella - guidebook page for the bone-counting manual, and the heavy-attack intent icon used in its combos.
+
+- type: guideEntry
+  id: GritBoneCounting
+  name: guide-entry-grit-bone-counting
+  text: "/ServerInfo/_Grit/Guidebook/MartialArts/GritBoneCounting.xml"
+
+- type: entity
+  id: GuidebookHarmLight
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _Goobstation/Interface/Misc/intents.rsi
+    state: harmlight

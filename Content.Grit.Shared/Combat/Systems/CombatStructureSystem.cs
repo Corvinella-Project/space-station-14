@@ -24,6 +24,7 @@ public sealed partial class CombatStructureSystem : EntitySystem
     [Dependency] private SharedStunSystem _stun = default!;
     [Dependency] private CombatPopupSystem _combatPopup = default!;
     [Dependency] private CombatShieldSystem _shield = default!;
+    [Dependency] private Content.Shared._Grit.Exoskeleton.ExoskeletonSystem _exo = default!; // Corvinella - «шкуродёр»
     [Dependency] private DamageableSystem _damageable = default!;
 
     private static readonly TimeSpan AlertPeriod = TimeSpan.FromSeconds(0.2);
@@ -60,13 +61,13 @@ public sealed partial class CombatStructureSystem : EntitySystem
         return Math.Clamp(comp.BaseStructure * (1f + relative * comp.MassFactor), comp.MinStructure, comp.MaxStructure);
     }
 
-    /// <summary>Maximum «Стойкость»: the body's own plus the held shield's bonus.</summary>
+    /// <summary>Maximum «Стойкость»: the body's own plus the held shield's and the worn exoskeleton's bonus.</summary>
     public float GetMax(EntityUid uid, CombatStructureComponent? comp = null)
     {
         if (!Resolve(uid, ref comp, false))
             return 0f;
 
-        return GetBaseMax(uid, comp) + _shield.GetHeldStructureBonus(uid);
+        return GetBaseMax(uid, comp) + _shield.GetHeldStructureBonus(uid) + _exo.GetStructureBonus(uid);
     }
 
     private float GetDrained(CombatStructureComponent comp, float max, TimeSpan now)

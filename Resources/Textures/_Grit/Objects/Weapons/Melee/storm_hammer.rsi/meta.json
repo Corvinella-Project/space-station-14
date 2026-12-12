@@ -1,0 +1,248 @@
+{
+  "version": 1,
+  "license": "CC-BY-SA-3.0",
+  "copyright": "Icon handle and in-hands recoloured and edited from sledgehammer.rsi (vanilla SS14, CC0-1.0, Made by Github user Psychpsyo for Space Station 14) by GUardantivoid; icon head and energy veins by GUardantivoid; active-mode energy crackle by GUardantivoid",
+  "size": {
+    "x": 32,
+    "y": 32
+  },
+  "states": [
+    {
+      "name": "icon"
+    },
+    {
+      "name": "icon-veins"
+    },
+    {
+      "name": "inhand-left",
+      "directions": 4
+    },
+    {
+      "name": "inhand-left-veins",
+      "directions": 4
+    },
+    {
+      "name": "inhand-right",
+      "directions": 4
+    },
+    {
+      "name": "inhand-right-veins",
+      "directions": 4
+    },
+    {
+      "name": "wielded-inhand-left",
+      "directions": 4
+    },
+    {
+      "name": "wielded-inhand-left-veins",
+      "directions": 4
+    },
+    {
+      "name": "wielded-inhand-right",
+      "directions": 4
+    },
+    {
+      "name": "wielded-inhand-right-veins",
+      "directions": 4
+    },
+    {
+      "name": "icon-crackle",
+      "delays": [
+        [
+          0.07,
+          0.12,
+          0.08,
+          0.18,
+          0.09,
+          0.14,
+          0.06,
+          0.22
+        ]
+      ]
+    },
+    {
+      "name": "inhand-left-crackle",
+      "directions": 4,
+      "delays": [
+        [
+          0.07,
+          0.12,
+          0.08,
+          0.18,
+          0.09,
+          0.14,
+          0.06,
+          0.22
+        ],
+        [
+          0.07,
+          0.12,
+          0.08,
+          0.18,
+          0.09,
+          0.14,
+          0.06,
+          0.22
+        ],
+        [
+          0.07,
+          0.12,
+          0.08,
+          0.18,
+          0.09,
+          0.14,
+          0.06,
+          0.22
+        ],
+        [
+          0.07,
+          0.12,
+          0.08,
+          0.18,
+          0.09,
+          0.14,
+          0.06,
+          0.22
+        ]
+      ]
+    },
+    {
+      "name": "inhand-right-crackle",
+      "directions": 4,
+      "delays": [
+        [
+          0.07,
+          0.12,
+          0.08,
+          0.18,
+          0.09,
+          0.14,
+          0.06,
+          0.22
+        ],
+        [
+          0.07,
+          0.12,
+          0.08,
+          0.18,
+          0.09,
+          0.14,
+          0.06,
+          0.22
+        ],
+        [
+          0.07,
+          0.12,
+          0.08,
+          0.18,
+          0.09,
+          0.14,
+          0.06,
+          0.22
+        ],
+        [
+          0.07,
+          0.12,
+          0.08,
+          0.18,
+          0.09,
+          0.14,
+          0.06,
+          0.22
+        ]
+      ]
+    },
+    {
+      "name": "wielded-inhand-left-crackle",
+      "directions": 4,
+      "delays": [
+        [
+          0.07,
+          0.12,
+          0.08,
+          0.18,
+          0.09,
+          0.14,
+          0.06,
+          0.22
+        ],
+        [
+          0.07,
+          0.12,
+          0.08,
+          0.18,
+          0.09,
+          0.14,
+          0.06,
+          0.22
+        ],
+        [
+          0.07,
+          0.12,
+          0.08,
+          0.18,
+          0.09,
+          0.14,
+          0.06,
+          0.22
+        ],
+        [
+          0.07,
+          0.12,
+          0.08,
+          0.18,
+          0.09,
+          0.14,
+          0.06,
+          0.22
+        ]
+      ]
+    },
+    {
+      "name": "wielded-inhand-right-crackle",
+      "directions": 4,
+      "delays": [
+        [
+          0.07,
+          0.12,
+          0.08,
+          0.18,
+          0.09,
+          0.14,
+          0.06,
+          0.22
+        ],
+        [
+          0.07,
+          0.12,
+          0.08,
+          0.18,
+          0.09,
+          0.14,
+          0.06,
+          0.22
+        ],
+        [
+          0.07,
+          0.12,
+          0.08,
+          0.18,
+          0.09,
+          0.14,
+          0.06,
+          0.22
+        ],
+        [
+          0.07,
+          0.12,
+          0.08,
+          0.18,
+          0.09,
+          0.14,
+          0.06,
+          0.22
+        ]
+      ]
+    }
+  ]
+}

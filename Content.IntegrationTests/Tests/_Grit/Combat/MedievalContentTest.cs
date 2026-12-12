@@ -65,6 +65,7 @@ public sealed class MedievalContentTest
             foreach (var id in Prototypes)
             {
                 Assert.That(server.ProtoMan.HasIndex<EntityPrototype>(id), $"no prototype {id}");
+                Assert.That(server.ProtoMan.Index<EntityPrototype>(id).EditorSuffix, Is.EqualTo("Nomad"), $"{id} is not marked as Nomad's item");
                 var uid = server.EntMan.Spawn(id, MapCoordinates.Nullspace);
                 spawned[id] = server.EntMan.GetNetEntity(uid);
 

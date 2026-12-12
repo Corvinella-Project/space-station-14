@@ -229,7 +229,7 @@ public sealed partial class CombatWindupSystem
         }
 
         var lunge = _transform.ToMapCoordinates(Transform(target.Value).Coordinates);
-        var damage = GetKickDamage(user, target, kick, melee);
+        var damage = GetKickDamage(user, target, kick, melee) * _exo.GetMeleeMultiplier(user, user); // Corvinella - exoskeleton
 
         // Blocked or parried like a punch.
         if (CheckCombatDefense(target.Value, user, user, damage, out var multiplier, out _, out var blocked))
@@ -303,12 +303,12 @@ public sealed partial class CombatWindupSystem
         if (counter)
         {
             // Countering kick: 3 tiles back and a short stun.
-            ApplyCombatKnockback(user, target, kick.CounterKnockback, 1f, exact: true);
+            ApplyCombatKnockback(user, target, kick.CounterKnockback * _exo.GetKnockbackMultiplier(user), 1f, exact: true);
             CombatStun(target, kick.CounterStun);
             return;
         }
 
-        ApplyCombatKnockback(user, target, kick.Knockback, multiplier);
+        ApplyCombatKnockback(user, target, kick.Knockback * _exo.GetKnockbackMultiplier(user), multiplier);
     }
 
     private void ApplyBashEffects(EntityUid user, EntityUid target, CombatKickComponent kick, float multiplier, bool counter)
@@ -316,13 +316,13 @@ public sealed partial class CombatWindupSystem
         if (counter)
         {
             // Countering bash: twice as far back, onto the floor, and whatever it held goes flying.
-            ApplyCombatKnockback(user, target, kick.CounterKnockback * kick.BashKnockbackMultiplier, 1f, exact: true);
+            ApplyCombatKnockback(user, target, kick.CounterKnockback * kick.BashKnockbackMultiplier * _exo.GetKnockbackMultiplier(user), 1f, exact: true);
             CombatKnockdown(target, kick.BashCounterKnockdown, drop: true);
             _combatPopup.Popup(Loc.GetString("combat-shield-bash-counter-popup", ("target", Identity.Entity(target, EntityManager))),
                 target, PopupType.MediumCaution);
             return;
         }
 
-        ApplyCombatKnockback(user, target, kick.Knockback * kick.BashKnockbackMultiplier, multiplier);
+        ApplyCombatKnockback(user, target, kick.Knockback * kick.BashKnockbackMultiplier * _exo.GetKnockbackMultiplier(user), multiplier);
     }
 }

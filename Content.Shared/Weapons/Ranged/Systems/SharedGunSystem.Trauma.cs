@@ -3,6 +3,7 @@ using Content.Goobstation.Common.Projectiles;
 using Content.Goobstation.Common.Weapons.Ranged;
 using Content.Goobstation.Common.Weapons.NoWieldNeeded; // CorvaxGoob-Skills
 using Content.Shared._CorvaxGoob.Skills; // CorvaxGoob-Skills
+using Content.Shared._Grit.Weapons; // Corvinella
 using Content.Shared._Lavaland.Weapons.Ranged.Events;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared._Trauma.Projectiles;
@@ -222,8 +223,13 @@ public abstract partial class SharedGunSystem
                 var spreadEvent = new GunGetAmmoSpreadEvent(ammoSpreadComp.Spread);
                 RaiseLocalEvent(gun, ref spreadEvent);
 
-                var angles = LinearSpread(mapAngle - spreadEvent.Spread / 2,
-                    mapAngle + spreadEvent.Spread / 2, ammoSpreadComp.Count);
+                // Corvinella-start: random pellets inside the cone instead of an even fan
+                var angles = TryComp<RandomPelletSpreadComponent>(ammoEnt, out var randomSpread)
+                    ? RandomPelletSpreadComponent.Roll(mapAngle, spreadEvent.Spread, ammoSpreadComp.Count, randomSpread.Samples,
+                        Timing.CurTick.Value, GetNetEntity(gun).Id, user.HasValue ? GetNetEntity(user.Value).Id : 0)
+                    : LinearSpread(mapAngle - spreadEvent.Spread / 2,
+                        mapAngle + spreadEvent.Spread / 2, ammoSpreadComp.Count);
+                // Corvinella-end
 
                 ShootOrThrow(ammoEnt, angles[0].ToVec(), gunVelocity, gun, user,
                     targetCoordinates: toMapBeforeRecoil); // Goobstation
@@ -415,7 +421,12 @@ public abstract partial class SharedGunSystem
 
         var spread = component.CurrentAngle.Theta * random;
         var angle = new Angle(direction.Theta + component.CurrentAngle.Theta * random);
-        DebugTools.Assert(Math.Abs(spread) <= maxTheta * Math.Max(1f, Math.Abs(angleEv.Modifier))); // goob edit
+        // Corvinella-start: wielded guns use negative min/max ("reverse recoil"), so maxTheta can be
+        // negative. The old bound |spread| <= maxTheta then always fails in a Debug build and crashes
+        // the server as soon as you shoot. Compare against the magnitude of the allowed range instead.
+        var maxAbsTheta = Math.Max(Math.Abs(minTheta), Math.Abs(maxTheta));
+        DebugTools.Assert(Math.Abs(spread) <= maxAbsTheta * Math.Max(1f, Math.Abs(angleEv.Modifier))); // goob edit
+        // Corvinella-end
         return angle;
     }
 

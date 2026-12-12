@@ -872,7 +872,8 @@ public partial class TraumaSystem
         if (traumaEnt == EntityUid.Invalid)
             return traumaEnt;
 
-        var damage = severity * OrganTraumaSystem.OrganDamageMultiplier;
+        var damage = severity * OrganTraumaSystem.OrganDamageMultiplier
+            * _specialTraumas.GetOrganDamageMultiplier(organ); // crumbled bones
         if (!TryChangeOrganDamageModifier(organ, damage, traumaEnt, "WoundableDamage"))
             TryCreateOrganDamageModifier(organ, damage, traumaEnt, "WoundableDamage");
 

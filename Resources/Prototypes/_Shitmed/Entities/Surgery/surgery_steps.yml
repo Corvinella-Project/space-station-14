@@ -329,6 +329,10 @@
     - type: InternalBleedExposed
     - type: InternalBleedClamped
     - type: InternalBleedSutured
+    - type: CrumbledBonesGlued # Corvinella - crumbled bones
+    - type: CrumbledBonesClamped # Corvinella
+    - type: CrumbledBonesSewn # Corvinella
+    - type: CrumbledBonesReglued # Corvinella
     duration: 2
   - type: Sprite
     sprite: _Shitmed/Objects/Specific/Medical/Surgery/cautery.rsi

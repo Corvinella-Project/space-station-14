@@ -5,6 +5,8 @@ using System.Linq;
 using Content.Goobstation.Common.Grab;
 using Content.Goobstation.Maths.FixedPoint;
 using Content.Goobstation.Shared._Grit.NeckCut;
+using Content.Shared._Grit.Combat;
+using Content.Grit.Shared.Combat.Systems;
 using Content.Goobstation.Shared.GrabIntent;
 using Content.Server._Grit.Traumas;
 using Content.Shared._Grit.Pain;
@@ -334,9 +336,10 @@ public sealed class SpecialTraumasTest
             Assert.That(error, Is.EqualTo(StepInvalidReason.SurgeryInvalid));
             Assert.That(surgery.TryDoSurgeryStep(patient, head, medic, "SurgeryResetJaw", "SurgeryStepResetJaw", out error), $"{error}");
             // The medic resets his own arm (done one after the other: one do-after at a time is enough).
+            sys.ForcedRoll = 0f; // Corvinella - by hand it works only in 40%, this is the lucky one
         });
 
-        await server.WaitRunTicks(150); // 5 s
+        await server.WaitRunTicks(315); // 10 s by hand with help
         await server.WaitAssertion(() =>
         {
             var sys = entMan.System<SpecialTraumaSystem>();
@@ -348,10 +351,11 @@ public sealed class SpecialTraumasTest
             Assert.That(surgery.TryDoSurgeryStep(medic, arm, medic, "SurgeryResetDislocation", "SurgeryStepResetDislocation", out var error), $"{error}");
         });
 
-        await server.WaitRunTicks(150); // 5 s
+        await server.WaitRunTicks(495); // 16 s by hand on yourself
         await server.WaitAssertion(() =>
         {
             var sys = entMan.System<SpecialTraumaSystem>();
+            sys.ForcedRoll = null;
             Assert.That(sys.HasTrauma(arm, SpecialTrauma.Dislocation), Is.False, "the arm is reset");
             var pain = entMan.GetComponent<PainComponent>(medic);
             Assert.That(pain.TimedPain.Sum(p => p.Amount.Float()), Is.EqualTo(30f), "30 pain when you do it yourself");
@@ -484,9 +488,11 @@ public sealed class SpecialTraumasTest
             Assert.That(hands.TryDrop(attacker, knife, checkActionBlocker: false), Is.False, "the knife does not drop");
             Assert.That(hands.IsHolding(attacker, knife));
 
-            // A stab at the head of the victim cuts the throat and ends the grab.
+            // One light stab at the head no longer cuts the throat: it takes two «Тяжёлая атака» in a row, the second at the head.
             entMan.GetComponent<TargetingComponent>(attacker).Target = TargetBodyPart.Head;
             var head = GetPart(entMan, victim, TargetBodyPart.Head);
+            var windup = entMan.System<CombatWindupSystem>();
+            var series = entMan.System<SpecialTraumaSystem>();
             void Stab()
             {
                 var hit = new MeleeHitEvent(new List<EntityUid> { victim }, attacker, knife, new DamageSpecifier(), null,
@@ -494,26 +500,64 @@ public sealed class SpecialTraumasTest
                 entMan.EventBus.RaiseEvent(EventSource.Local, hit);
             }
 
-            // A helmet with 30% Slash protection covers the neck: no cut, the grab and the knife stay.
-            var inventory = entMan.System<Content.Shared.Inventory.InventorySystem>();
-            Assert.That(inventory.SpawnItemInSlot(victim, "head", "ClothingHeadHelmetBasic", true));
-            Assert.That(entMan.System<NeckCutGrabSystem>().IsNeckProtected(victim));
-            Stab();
-            Assert.That(traumas.HasTrauma(head, SpecialTrauma.NeckCut), Is.False, "the helmet protects the neck");
-            Assert.That(puller.Pulling, Is.EqualTo(victim), "the grab continues");
-            Assert.That(entMan.HasComponent<LockedKnifeComponent>(knife), "the knife is still in the hold");
+            void Heavy(TargetBodyPart aim)
+            {
+                windup.ForcedPowerUser = attacker;
+                entMan.GetComponent<TargetingComponent>(attacker).Target = aim;
+                var ev = new CombatMeleeLandedEvent(attacker, victim, knife, false, 1f, true);
+                entMan.EventBus.RaiseEvent(EventSource.Local, ref ev);
+                windup.ForcedPowerUser = null;
+            }
 
-            // A helmet with only 10% Slash protection (the bombsuit helmet) does not.
-            Assert.That(inventory.TryGetSlotEntity(victim, "head", out var helmet));
-            entMan.DeleteEntity(helmet);
-            Assert.That(inventory.SpawnItemInSlot(victim, "head", "ClothingHeadHelmetBombSuit", true));
-            Assert.That(entMan.System<NeckCutGrabSystem>().IsNeckProtected(victim), Is.False);
-            Stab();
+            try
+            {
+                series.ForcedRoll = 0f;
+                Stab();
+                Assert.That(traumas.HasTrauma(head, SpecialTrauma.NeckCut), Is.False, "a light hit in the grab does not cut");
+                Assert.That(puller.Pulling, Is.EqualTo(victim), "the grab continues");
 
-            Assert.That(traumas.HasTrauma(head, SpecialTrauma.NeckCut));
-            Assert.That(puller.Pulling, Is.Null, "the grab ended");
-            Assert.That(entMan.HasComponent<LockedKnifeComponent>(knife), Is.False);
-            Assert.That(hands.TryDrop(attacker, knife, checkActionBlocker: false), "the knife is free again");
+                // A light hit between the heavy ones starts the series over.
+                Heavy(TargetBodyPart.Chest);
+                var lightEv = new CombatMeleeLandedEvent(attacker, victim, knife, false, 1f, true);
+                entMan.EventBus.RaiseEvent(EventSource.Local, ref lightEv);
+                Heavy(TargetBodyPart.Head);
+                Assert.That(traumas.HasTrauma(head, SpecialTrauma.NeckCut), Is.False, "a light hit between the two heavy ones breaks the series");
+
+                // A helmet with 30% Slash protection covers the neck: no cut, the grab and the knife stay.
+                var inventory = entMan.System<Content.Shared.Inventory.InventorySystem>();
+                Assert.That(inventory.SpawnItemInSlot(victim, "head", "ClothingHeadHelmetBasic", true));
+                Assert.That(entMan.System<NeckCutGrabSystem>().IsNeckProtected(victim));
+                Heavy(TargetBodyPart.Chest);
+                Heavy(TargetBodyPart.Head);
+                Assert.That(traumas.HasTrauma(head, SpecialTrauma.NeckCut), Is.False, "the helmet protects the neck");
+                Assert.That(puller.Pulling, Is.EqualTo(victim), "the grab continues");
+                Assert.That(entMan.HasComponent<LockedKnifeComponent>(knife), "the knife is still in the hold");
+
+                // A helmet with only 10% Slash protection (the bombsuit helmet) does not; a failed roll does not cut either.
+                Assert.That(inventory.TryGetSlotEntity(victim, "head", out var helmet));
+                entMan.DeleteEntity(helmet);
+                Assert.That(inventory.SpawnItemInSlot(victim, "head", "ClothingHeadHelmetBombSuit", true));
+                Assert.That(entMan.System<NeckCutGrabSystem>().IsNeckProtected(victim), Is.False);
+                series.ForcedRoll = 0.4f;
+                Heavy(TargetBodyPart.Chest);
+                Heavy(TargetBodyPart.Head);
+                Assert.That(traumas.HasTrauma(head, SpecialTrauma.NeckCut), Is.False, "a roll of 0.4 does not cut");
+                Assert.That(puller.Pulling, Is.EqualTo(victim), "the grab continues");
+
+                // Two heavy hits in a row, the second at the head, can cut (forced roll below 40%) and end the grab.
+                series.ForcedRoll = 0.39f;
+                Heavy(TargetBodyPart.Chest);
+                Heavy(TargetBodyPart.Head);
+                Assert.That(traumas.HasTrauma(head, SpecialTrauma.NeckCut));
+                Assert.That(puller.Pulling, Is.Null, "the grab ended");
+                Assert.That(entMan.HasComponent<LockedKnifeComponent>(knife), Is.False);
+                Assert.That(hands.TryDrop(attacker, knife, checkActionBlocker: false), "the knife is free again");
+            }
+            finally
+            {
+                series.ForcedRoll = null;
+                windup.ForcedPowerUser = null;
+            }
         });
 
         await pair.CleanReturnAsync();

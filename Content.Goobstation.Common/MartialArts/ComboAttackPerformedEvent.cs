@@ -31,4 +31,14 @@ public enum ComboAttackType : byte
     Disarm,
     Grab,
     Hug,
+    Heavy, // Corvinella - «Тяжёлая атака» (a harm that was a power attack); a combo step asking for Harm takes it too
 }
+
+// Corvinella-start
+/// <summary>
+/// Raised (broadcast too) right before an attack goes into the combo history: lets the combat code record it as
+/// something more specific (a power attack is <see cref="ComboAttackType.Heavy"/>).
+/// </summary>
+[ByRefEvent]
+public record struct ComboRecordAttackEvent(EntityUid Performer, EntityUid Target, ComboAttackType Type);
+// Corvinella-end

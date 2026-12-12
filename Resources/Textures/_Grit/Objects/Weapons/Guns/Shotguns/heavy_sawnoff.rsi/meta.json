@@ -1,0 +1,41 @@
+{
+    "version": 1,
+    "license": "CC-BY-NC-4.0",
+    "copyright": "Icon redrawn larger from sawn.rsi (tgstation fb2d71495bfe81446159ef528534193d09dd8d34, edited by Flareguy, resprite by RedTerror); one-handed and worn states recoloured from db_shotgun.rsi (same origin); wielded states redrawn as a stubby sawn-off; palette from annie.rsi (@plyushsune, RedTerror). Edited by GUardantivoid; wielded states revised in v4 (stock length, N-view gap, no chest brick). Edited by GUardantivoid; muzzle squared off in v5. Edited by GUardantivoid; S/E muzzle straightened in v6. Edited by GUardantivoid; S/E muzzle redrawn after sawn.rsi in v7. Edited by GUardantivoid; wielded states redrawn from db_shotgun.rsi with shortened barrels in v8. Edited by GUardantivoid; sprites (icon, open-breech icon, in-hand, wielded in-hand, worn) drawn and provided by GUardantivoid in v9",
+    "size": {
+        "x": 32,
+        "y": 32
+    },
+    "states": [
+        {
+            "name": "base"
+        },
+        {
+            "name": "bolt-open"
+        },
+        {
+            "name": "inhand-left",
+            "directions": 4
+        },
+        {
+            "name": "inhand-right",
+            "directions": 4
+        },
+        {
+            "name": "wielded-inhand-left",
+            "directions": 4
+        },
+        {
+            "name": "wielded-inhand-right",
+            "directions": 4
+        },
+        {
+            "name": "equipped-BACKPACK",
+            "directions": 4
+        },
+        {
+            "name": "equipped-SUITSTORAGE",
+            "directions": 4
+        }
+    ]
+}

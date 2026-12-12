@@ -15,7 +15,7 @@ namespace Content.Server._Grit.Traumas;
 
 /// <summary>
 /// Corvinella - server side of the special traumas: the constant bleeding of a cut throat / internal bleeding and the
-/// blocked hand of a dislocated arm. Refreshed right away when a trauma changes and once a second.
+/// blocked hand of a dislocated arm, a shattered arm / hand joint or crumbled arm / hand bones. Refreshed right away when a trauma changes and once a second.
 /// </summary>
 public sealed class SpecialTraumaEffectsSystem : EntitySystem
 {
@@ -130,11 +130,24 @@ public sealed class SpecialTraumaEffectsSystem : EntitySystem
     private void UpdateHands(Entity<SpecialTraumaEffectsComponent> ent, SpecialTraumaBodyComponent? traumas)
     {
         var wanted = new HashSet<EntityUid>();
-        if (traumas is { DislocatedArms: > 0 })
+        if (traumas is { DislocatedArms: > 0 } or { ShatteredArms: > 0 } or { CrumbledArms: > 0 })
         {
             foreach (var (partId, part) in _body.GetBodyChildrenOfType(ent, BodyPartType.Arm))
             {
-                if (_traumas.HasTrauma(partId, SpecialTrauma.Dislocation))
+                if (_traumas.HasTrauma(partId, SpecialTrauma.Dislocation)
+                    || _traumas.HasTrauma(partId, SpecialTrauma.ShatteredJoint) // Corvinella - shattered joint
+                    || _traumas.HasTrauma(partId, SpecialTrauma.CrumbledBones)) // Corvinella - crumbled bones
+                    wanted.Add(partId);
+            }
+        }
+
+        // Corvinella - a shattered wrist or crumbled hand bones block its hand too.
+        if (traumas is { ShatteredHands: > 0 } or { CrumbledHands: > 0 })
+        {
+            foreach (var (partId, _) in _body.GetBodyChildrenOfType(ent, BodyPartType.Hand))
+            {
+                if (_traumas.HasTrauma(partId, SpecialTrauma.ShatteredJoint)
+                    || _traumas.HasTrauma(partId, SpecialTrauma.CrumbledBones))
                     wanted.Add(partId);
             }
         }
@@ -157,7 +170,7 @@ public sealed class SpecialTraumaEffectsSystem : EntitySystem
     }
 
     /// <summary>
-    /// Puts a virtual item of the arm into the hand on its side: the hand slot shows as blocked and holds nothing.
+    /// Puts a virtual item of the arm (or the hand part) into the hand on its side: the hand slot shows as blocked and holds nothing.
     /// </summary>
     private void BlockHand(Entity<HandsComponent> body, EntityUid arm)
     {
@@ -175,7 +188,10 @@ public sealed class SpecialTraumaEffectsSystem : EntitySystem
 
             if (_hands.TryGetHeldItem(body.AsNullable(), handId, out var held))
             {
-                if (TryComp<VirtualItemComponent>(held, out var virt) && virt.BlockingEntity == arm)
+                // Corvinella - the arm and the hand of one side can both block it: one virtual item is enough.
+                if (TryComp<VirtualItemComponent>(held, out var virt)
+                    && (virt.BlockingEntity == arm
+                        || TryComp<BodyPartComponent>(virt.BlockingEntity, out var blocker) && blocker.Body == body.Owner))
                     continue;
 
                 if (!_hands.TryDrop(body.AsNullable(), handId, checkActionBlocker: false))

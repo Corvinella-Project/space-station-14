@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# 6 gauge buckshot for the Dominator. 100 material units = 1 sheet, so Steel: 400 is 4 sheets per shell.
+- type: latheRecipe
+  parent: BaseAmmoRecipe
+  id: GritShellShotgun6Gauge
+  result: GritShellShotgun6Gauge
+  materials:
+    Steel: 400
