@@ -3,7 +3,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using Content.Goobstation.Maths.FixedPoint;
 using Content.Goobstation.Shared.Sprinting;
 using Content.IntegrationTests.Pair;
 using Content.Server._Grit.Pain;
@@ -13,6 +12,7 @@ using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
 using Content.Server.Gravity;
+using Content.Shared.FixedPoint;
 using Content.Shared.Gravity;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Jittering;

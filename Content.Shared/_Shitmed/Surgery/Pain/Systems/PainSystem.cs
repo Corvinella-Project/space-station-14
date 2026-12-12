@@ -22,7 +22,6 @@ using Robust.Shared.Network;
 using Robust.Shared.Timing;
 using Robust.Shared.Random;
 using Content.Shared.FixedPoint;
-using Content.Goobstation.Maths.FixedPoint;
 using Content.Shared._Grit.Pain; // Corvinella
 
 namespace Content.Shared._Shitmed.Medical.Surgery.Pain.Systems;
