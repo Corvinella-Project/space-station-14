@@ -4,7 +4,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using Content.Goobstation.Maths.FixedPoint;
 using Content.IntegrationTests.Pair;
 using Content.Server.Atmos.Components;
 using Content.Server.Gravity;

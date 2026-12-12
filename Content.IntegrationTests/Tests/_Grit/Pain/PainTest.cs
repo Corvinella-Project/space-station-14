@@ -2,7 +2,6 @@
 
 using System.Collections.Generic;
 using System.Linq;
-using Content.Goobstation.Maths.FixedPoint;
 using Content.Server.Hands.Systems;
 using Content.Shared._Grit.Pain;
 using Content.Shared._Shitmed.Medical.Surgery.Wounds.Components;
@@ -13,6 +12,7 @@ using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
+using Content.Shared.FixedPoint;
 using Content.Shared.Movement.Components;
 using Robust.Shared.Prototypes;
 using Robust.Shared.GameObjects;

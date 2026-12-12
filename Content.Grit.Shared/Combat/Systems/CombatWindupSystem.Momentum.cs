@@ -2,9 +2,9 @@
 
 using System.Numerics;
 using Content.Grit.Shared.Combat.Components;
-using Content.Goobstation.Maths.FixedPoint;
 using Content.Shared.Buckle.Components;
 using Content.Shared.Damage;
+using Content.Shared.FixedPoint;
 using Robust.Shared.Map;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
