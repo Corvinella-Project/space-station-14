@@ -180,6 +180,29 @@ public sealed partial class BodyPainSystem : EntitySystem
     }
 
     /// <summary>
+    /// Corvinella bone traumas - sets the constant general pain of the special traumas (server only).
+    /// </summary>
+    public void SetTraumaPain(EntityUid body, FixedPoint2 pain)
+    {
+        if (_net.IsClient || !UsesLimbPain(body))
+            return;
+
+        if (!TryComp<PainComponent>(body, out var comp))
+        {
+            if (pain <= 0 || !_consciousness.TryGetNerveSystem(body, out _))
+                return;
+
+            comp = EnsureComp<PainComponent>(body);
+        }
+
+        if (comp.TraumaPain == pain)
+            return;
+
+        comp.TraumaPain = pain;
+        Recalculate((body, comp));
+    }
+
+    /// <summary>
     /// Corvinella special traumas - adds a general pain bump of <paramref name="amount"/> that fades linearly over
     /// <paramref name="duration"/> (server only).
     /// </summary>
@@ -281,7 +304,7 @@ public sealed partial class BodyPainSystem : EntitySystem
         var general = ignored
             ? FixedPoint2.Zero
             : FixedPoint2.Clamp(sum * comp.LimbToGeneral + FixedPoint2.Max(0, other - comp.Suppression) * comp.LimbToGeneral
-                                + FixedPoint2.Max(0, (comp.OrganPain + timed) * gain - comp.Suppression), 0, comp.GeneralPainCap);
+                                + FixedPoint2.Max(0, (comp.OrganPain + comp.TraumaPain + timed) * gain - comp.Suppression), 0, comp.GeneralPainCap);
 
         var changed = comp.Ignored != ignored || comp.GeneralPain != general;
         var events = new List<LimbPainChangedEvent>();

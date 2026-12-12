@@ -72,6 +72,9 @@ public record struct CombatShoveCheckEvent(EntityUid User, EntityUid Target, Ent
     public bool Blocked;
     public bool CounterShove;
     public float StaminaMultiplier = 1f;
+
+    /// <summary>Scales how far and how fast the target is pushed (an exoskeleton shoves harder).</summary>
+    public float ForceMultiplier = 1f;
 }
 
 /// <summary>

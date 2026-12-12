@@ -10,12 +10,16 @@ using Content.Shared._Shitmed.Medical.Surgery.Steps;
 using Content.Shared._Shitmed.Medical.Surgery.Tools;
 using Content.Shared._Shitmed.Medical.Surgery.Traumas;
 using Content.Shared._Shitmed.Medical.Surgery.Traumas.Components;
+using Content.Shared._Shitmed.Medical.Surgery.Wounds.Components;
 using Content.Shared.Body.Organ;
 using Content.Shared.Body.Part;
 using Content.Shared.Body.Systems;
 using Content.Shared.Damage;
+using Content.Shared.Damage.Components;
+using Content.Shared.Damage.Events;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
+using Content.Shared.IdentityManagement;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Nutrition;
 using Content.Shared.Popups;
@@ -31,6 +35,11 @@ using Robust.Shared.Random;
 using Robust.Shared.Utility;
 
 using Content.Shared.Rejuvenate;
+using Content.Shared._Grit.SoftCrit;
+using Content.Shared.Mobs.Systems;
+using Content.Shared.Standing;
+using Content.Shared.StatusEffectNew;
+using Content.Shared.Stunnable;
 
 namespace Content.Shared._Grit.Traumas;
 
@@ -64,6 +73,11 @@ public sealed class SpecialTraumaSystem : EntitySystem
     [Dependency] private readonly SharedPopupSystem _popup = default!;
     [Dependency] private readonly SharedSurgerySystem _surgery = default!;
     [Dependency] private readonly SharedAudioSystem _audio = default!;
+    [Dependency] private readonly SharedStunSystem _stun = default!;
+    [Dependency] private readonly StandingStateSystem _standing = default!;
+    [Dependency] private readonly MobStateSystem _mobState = default!;
+    [Dependency] private readonly StatusEffectsSystem _statusEffects = default!;
+    [Dependency] private readonly Content.Shared._Grit.Exoskeleton.ExoskeletonSystem _exo = default!; // Corvinella - «шкуродёр»
 
     public const float JawChance = 0.3f;
     public const float LimbDislocationChance = 0.3f;
@@ -110,6 +124,87 @@ public sealed class SpecialTraumaSystem : EntitySystem
     private static readonly ProtoId<DamageTypePrototype> Heat = "Heat";
 
     /// <summary>
+    /// Broken ribs: breathing is this many times faster (+20%).
+    /// </summary>
+    public const float RibsBreathRate = 1.2f;
+
+    /// <summary>
+    /// Broken ribs: general pain of every breath (fades over <see cref="RibsBreathPainDuration"/>), not while the body
+    /// lies or is buckled.
+    /// </summary>
+    public static readonly FixedPoint2 RibsBreathPain = 1;
+    public static readonly TimeSpan RibsBreathPainDuration = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// Broken ribs: stamina regenerates 70% slower.
+    /// </summary>
+    public const float RibsStaminaRegenMultiplier = 0.3f;
+
+    /// <summary>
+    /// Broken ribs: incoming stamina damage +20%.
+    /// </summary>
+    public const float RibsStaminaDamageMultiplier = 1.2f;
+
+    /// <summary>
+    /// Broken ribs: constant general pain while the trauma is there.
+    /// </summary>
+    public static readonly FixedPoint2 RibsPain = 30;
+
+    /// <summary>
+    /// Shattered joint: constant general pain of every shattered part.
+    /// </summary>
+    public static readonly FixedPoint2 JointPain = 30;
+
+    /// <summary>
+    /// Shattered joint: movement speed multiplier of every shattered leg / foot (-40%), multiplied together.
+    /// Both legs shattered - the body falls and can't stand up (<see cref="ShatteredLegsComponent"/>).
+    /// </summary>
+    public const float JointSpeedMultiplier = 0.6f;
+
+    /// <summary>
+    /// How long the fall from two shattered legs lasts before the body is left crawling.
+    /// </summary>
+    public static readonly TimeSpan JointFallTime = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// Crumbled bones: movement speed multiplier of every crumbled leg / foot (-50%), multiplied with the rest.
+    /// Both legs (a leg or its foot, crumbled or shattered) - the body falls and can't stand up.
+    /// </summary>
+    public const float CrumbledLegSpeedMultiplier = 0.5f;
+
+    /// <summary>
+    /// Crumbled groin: the body falls (it can stand up again) and walks 40% slower.
+    /// </summary>
+    public const float CrumbledGroinSpeedMultiplier = 0.6f;
+
+    /// <summary>
+    /// Crumbled chest: 30% slower.
+    /// </summary>
+    public const float CrumbledChestSpeedMultiplier = 0.7f;
+
+    /// <summary>
+    /// How long the fall from a crumbled groin keeps the body down before it can stand up.
+    /// </summary>
+    public static readonly TimeSpan CrumbledGroinFallTime = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// Crumbled head: the body falls asleep for this long.
+    /// </summary>
+    public static readonly TimeSpan CrumbledHeadSleepTime = TimeSpan.FromSeconds(30);
+
+    public static readonly EntProtoId ForcedSleepEffect = "StatusEffectForcedSleeping";
+
+    /// <summary>
+    /// Crumbled head: incoming damage of the brain and the eyes; crumbled chest: of every other organ (+50%).
+    /// </summary>
+    public const float CrumbledOrganDamageMultiplier = 1.5f;
+
+    /// <summary>
+    /// Crumbled bones: constant general pain of every crumbled part.
+    /// </summary>
+    public static readonly FixedPoint2 CrumbledPain = 40;
+
+    /// <summary>
     /// Plays when a joint (or the jaw) comes out: the bone break sounds of Shitmed (the "BoneGone" collection).
     /// </summary>
     public static readonly SoundSpecifier DislocationSound = new SoundCollectionSpecifier("BoneGone");
@@ -138,7 +233,17 @@ public sealed class SpecialTraumaSystem : EntitySystem
         SubscribeLocalEvent<SpecialTraumaBodyComponent, ComponentShutdown>(OnBodyShutdown);
         SubscribeLocalEvent<SpecialTraumaBodyComponent, RejuvenateEvent>(OnRejuvenate, after: [typeof(SharedBodySystem)]);
 
+        SubscribeLocalEvent<BrokenRibsComponent, ComponentStartup>(OnRibsStartup);
+        SubscribeLocalEvent<BrokenRibsComponent, ComponentShutdown>(OnRibsShutdown);
+        SubscribeLocalEvent<BrokenRibsComponent, BeforeStaminaDamageEvent>(OnRibsStaminaDamage);
+
+        SubscribeLocalEvent<ShatteredLegsComponent, ComponentStartup>(OnShatteredLegsStartup);
+        SubscribeLocalEvent<ShatteredLegsComponent, ComponentShutdown>(OnShatteredLegsShutdown);
+        SubscribeLocalEvent<ShatteredLegsComponent, StandUpAttemptEvent>(OnShatteredLegsStandUp);
+        SubscribeLocalEvent<ShatteredLegsComponent, StandAttemptEvent>(OnShatteredLegsStand);
+
         SubscribeLocalEvent<SpecialTraumaConditionComponent, SurgeryValidEvent>(OnConditionValid);
+        SubscribeLocalEvent<BoneRepairBlockedConditionComponent, SurgeryValidEvent>(OnBoneRepairBlockedValid);
         SubscribeLocalEvent<CrudeTreatmentStepComponent, SurgeryCanPerformStepEvent>(OnCrudeCanPerform);
         SubscribeLocalEvent<CrudeTreatmentStepComponent, SurgeryStepEvent>(OnCrudeStep);
         SubscribeLocalEvent<CrudeTreatmentStepComponent, SurgeryStepCompleteCheckEvent>(OnCrudeCheck);
@@ -178,11 +283,11 @@ public sealed class SpecialTraumaSystem : EntitySystem
 
         switch (part.Comp.PartType)
         {
-            case BodyPartType.Head when Crossed(BoneSeverity.Cracked) && Roll(JawChance): // Corvinella - the second stage
+            case BodyPartType.Head when Crossed(BoneSeverity.Cracked) && !_exo.IsBraced(part.Comp.Body, part.Comp.PartType) && Roll(JawChance): // Corvinella - the second stage
                 TryAddTrauma(part.AsNullable(), SpecialTrauma.Dislocation, playSound: true);
                 break;
             case BodyPartType.Arm or BodyPartType.Hand or BodyPartType.Leg or BodyPartType.Foot
-                when Crossed(BoneSeverity.Cracked) && Roll(LimbDislocationChance):
+                when Crossed(BoneSeverity.Cracked) && !_exo.IsBraced(part.Comp.Body, part.Comp.PartType) && Roll(LimbDislocationChance): // Corvinella - an exoskeleton holds the joints
                 TryAddTrauma(part.AsNullable(), SpecialTrauma.Dislocation, playSound: true);
                 break;
         }
@@ -235,6 +340,11 @@ public sealed class SpecialTraumaSystem : EntitySystem
             SpecialTrauma.Dislocation => type is BodyPartType.Head or BodyPartType.Arm or BodyPartType.Hand
                 or BodyPartType.Leg or BodyPartType.Foot,
             SpecialTrauma.NeckCut => type == BodyPartType.Head,
+            SpecialTrauma.BrokenRibs => type == BodyPartType.Chest,
+            SpecialTrauma.ShatteredJoint => type is BodyPartType.Arm or BodyPartType.Hand or BodyPartType.Leg
+                or BodyPartType.Foot,
+            SpecialTrauma.CrumbledBones => type is BodyPartType.Head or BodyPartType.Chest or BodyPartType.Groin
+                or BodyPartType.Arm or BodyPartType.Hand or BodyPartType.Leg or BodyPartType.Foot,
             _ => true,
         };
     }
@@ -264,6 +374,9 @@ public sealed class SpecialTraumaSystem : EntitySystem
 
         if (playSound && trauma == SpecialTrauma.Dislocation && _net.IsServer)
             _audio.PlayPvs(DislocationSound, body);
+
+        if (trauma == SpecialTrauma.CrumbledBones && _net.IsServer)
+            CrumbledOnset(body, part.Comp.PartType);
 
         return true;
     }
@@ -308,6 +421,15 @@ public sealed class SpecialTraumaSystem : EntitySystem
             case SpecialTrauma.InternalBleeding:
                 comp.InternalBleeding = value;
                 break;
+            case SpecialTrauma.BrokenRibs:
+                comp.BrokenRibs = value;
+                break;
+            case SpecialTrauma.ShatteredJoint:
+                comp.ShatteredJoint = value;
+                break;
+            case SpecialTrauma.CrumbledBones:
+                comp.CrumbledBones = value;
+                break;
         }
     }
 
@@ -318,7 +440,12 @@ public sealed class SpecialTraumaSystem : EntitySystem
     {
         var jaw = false;
         var neck = false;
+        var ribs = false;
         int arms = 0, hands = 0, legs = 0, feet = 0, bleeds = 0;
+        int sArms = 0, sHands = 0, sLegs = 0, sFeet = 0;
+        int cArms = 0, cHands = 0, cLegs = 0, cFeet = 0;
+        bool cGroin = false, cHead = false, cChest = false;
+        bool leftLegDown = false, rightLegDown = false;
 
         foreach (var (partId, part) in _body.GetBodyChildren(body))
         {
@@ -330,6 +457,66 @@ public sealed class SpecialTraumaSystem : EntitySystem
 
             if (traumas.NeckCut)
                 neck = true;
+
+            if (traumas.BrokenRibs && part.PartType == BodyPartType.Chest)
+                ribs = true;
+
+            // A leg is out if its joint is shattered or the bones of the leg or its foot are crumbled.
+            if (traumas.ShatteredJoint && part.PartType == BodyPartType.Leg
+                || traumas.CrumbledBones && part.PartType is BodyPartType.Leg or BodyPartType.Foot)
+            {
+                if (part.Symmetry == BodyPartSymmetry.Left)
+                    leftLegDown = true;
+                else if (part.Symmetry == BodyPartSymmetry.Right)
+                    rightLegDown = true;
+            }
+
+            if (traumas.CrumbledBones)
+            {
+                switch (part.PartType)
+                {
+                    case BodyPartType.Arm:
+                        cArms++;
+                        break;
+                    case BodyPartType.Hand:
+                        cHands++;
+                        break;
+                    case BodyPartType.Leg:
+                        cLegs++;
+                        break;
+                    case BodyPartType.Foot:
+                        cFeet++;
+                        break;
+                    case BodyPartType.Groin:
+                        cGroin = true;
+                        break;
+                    case BodyPartType.Head:
+                        cHead = true;
+                        break;
+                    case BodyPartType.Chest:
+                        cChest = true;
+                        break;
+                }
+            }
+
+            if (traumas.ShatteredJoint)
+            {
+                switch (part.PartType)
+                {
+                    case BodyPartType.Arm:
+                        sArms++;
+                        break;
+                    case BodyPartType.Hand:
+                        sHands++;
+                        break;
+                    case BodyPartType.Leg:
+                        sLegs++;
+                        break;
+                    case BodyPartType.Foot:
+                        sFeet++;
+                        break;
+                }
+            }
 
             if (!traumas.Dislocation)
                 continue;
@@ -354,7 +541,11 @@ public sealed class SpecialTraumaSystem : EntitySystem
             }
         }
 
-        if (!jaw && !neck && arms + hands + legs + feet + bleeds == 0)
+        var crumbled = cArms + cHands + cLegs + cFeet + (cGroin ? 1 : 0) + (cHead ? 1 : 0) + (cChest ? 1 : 0);
+        var shattered = sArms + sHands + sLegs + sFeet;
+        UpdateBoneTraumaEffects(body, ribs, sLegs >= 2 || leftLegDown && rightLegDown, crumbled, shattered);
+
+        if (!jaw && !neck && !ribs && arms + hands + legs + feet + bleeds + sArms + sHands + sLegs + sFeet + crumbled == 0)
         {
             if (HasComp<SpecialTraumaBodyComponent>(body))
                 RemComp<SpecialTraumaBodyComponent>(body);
@@ -362,9 +553,14 @@ public sealed class SpecialTraumaSystem : EntitySystem
         }
 
         var comp = EnsureComp<SpecialTraumaBodyComponent>(body);
-        var speedChanged = comp.DislocatedLegs != legs || comp.DislocatedFeet != feet;
+        var speedChanged = comp.DislocatedLegs != legs || comp.DislocatedFeet != feet
+            || comp.ShatteredLegs != sLegs || comp.ShatteredFeet != sFeet
+            || comp.CrumbledLegs != cLegs || comp.CrumbledFeet != cFeet
+            || comp.CrumbledGroin != cGroin || comp.CrumbledChest != cChest;
         if (comp.DislocatedJaw == jaw && comp.NeckCut == neck && comp.DislocatedArms == arms
-            && comp.DislocatedHands == hands && !speedChanged && comp.InternalBleedings == bleeds)
+            && comp.DislocatedHands == hands && !speedChanged && comp.InternalBleedings == bleeds
+            && comp.BrokenRibs == ribs && comp.ShatteredArms == sArms && comp.ShatteredHands == sHands
+            && comp.CrumbledArms == cArms && comp.CrumbledHands == cHands && comp.CrumbledHead == cHead)
             return;
 
         comp.DislocatedJaw = jaw;
@@ -374,6 +570,18 @@ public sealed class SpecialTraumaSystem : EntitySystem
         comp.DislocatedLegs = legs;
         comp.DislocatedFeet = feet;
         comp.InternalBleedings = bleeds;
+        comp.BrokenRibs = ribs;
+        comp.ShatteredArms = sArms;
+        comp.ShatteredHands = sHands;
+        comp.ShatteredLegs = sLegs;
+        comp.ShatteredFeet = sFeet;
+        comp.CrumbledArms = cArms;
+        comp.CrumbledHands = cHands;
+        comp.CrumbledLegs = cLegs;
+        comp.CrumbledFeet = cFeet;
+        comp.CrumbledGroin = cGroin;
+        comp.CrumbledHead = cHead;
+        comp.CrumbledChest = cChest;
         Dirty(body, comp);
 
         if (speedChanged)
@@ -409,6 +617,10 @@ public sealed class SpecialTraumaSystem : EntitySystem
             RemComp<InternalBleedExposedComponent>(part);
             RemComp<InternalBleedClampedComponent>(part);
             RemComp<InternalBleedSuturedComponent>(part);
+            RemComp<CrumbledBonesGluedComponent>(part);
+            RemComp<CrumbledBonesClampedComponent>(part);
+            RemComp<CrumbledBonesSewnComponent>(part);
+            RemComp<CrumbledBonesRegluedComponent>(part);
         }
 
         UpdateBody(body);
@@ -440,11 +652,19 @@ public sealed class SpecialTraumaSystem : EntitySystem
     }
 
     /// <summary>
-    /// Movement speed multiplier of the dislocated legs and feet.
+    /// Movement speed multiplier of the dislocated (additive, at least <see cref="MinSpeed"/>) and the shattered
+    /// (<see cref="JointSpeedMultiplier"/> each, multiplied) legs and feet.
     /// </summary>
     public static float GetSpeedMultiplier(SpecialTraumaBodyComponent comp)
     {
-        return Math.Max(MinSpeed, 1f - LegSlowdown * comp.DislocatedLegs - FootSlowdown * comp.DislocatedFeet);
+        var dislocated = Math.Max(MinSpeed, 1f - LegSlowdown * comp.DislocatedLegs - FootSlowdown * comp.DislocatedFeet);
+        var speed = dislocated * MathF.Pow(JointSpeedMultiplier, comp.ShatteredLegs + comp.ShatteredFeet);
+        speed *= MathF.Pow(CrumbledLegSpeedMultiplier, comp.CrumbledLegs + comp.CrumbledFeet);
+        if (comp.CrumbledGroin)
+            speed *= CrumbledGroinSpeedMultiplier;
+        if (comp.CrumbledChest)
+            speed *= CrumbledChestSpeedMultiplier;
+        return speed;
     }
 
     /// <summary>
@@ -463,6 +683,12 @@ public sealed class SpecialTraumaSystem : EntitySystem
             list.Add(new WoundableTraumaData(name, "NeckCut", 0));
         if (comp.InternalBleeding)
             list.Add(new WoundableTraumaData(name, "InternalBleeding", 0));
+        if (comp.BrokenRibs)
+            list.Add(new WoundableTraumaData(name, "BrokenRibs", 0));
+        if (comp.ShatteredJoint)
+            list.Add(new WoundableTraumaData(name, "ShatteredJoint", 0));
+        if (comp.CrumbledBones)
+            list.Add(new WoundableTraumaData(name, "CrumbledBones", 0));
     }
 
     private void SendTraumaMessage(EntityUid body, BodyPartComponent part, SpecialTrauma trauma)
@@ -472,11 +698,195 @@ public sealed class SpecialTraumaSystem : EntitySystem
             SpecialTrauma.Dislocation when part.PartType == BodyPartType.Head => "trauma-jaw-dislocated",
             SpecialTrauma.Dislocation => $"trauma-dislocated-{part.PartType.ToString().ToLowerInvariant()}",
             SpecialTrauma.NeckCut => "trauma-neck-cut",
+            SpecialTrauma.BrokenRibs => "trauma-broken-ribs",
+            SpecialTrauma.ShatteredJoint => $"trauma-shattered-{part.PartType.ToString().ToLowerInvariant()}",
+            SpecialTrauma.CrumbledBones => $"trauma-crumbled-{part.PartType.ToString().ToLowerInvariant()}",
             _ => null, // internal bleeding is not felt right away
         };
 
         if (key != null)
             _pain.SendMessage(body, Loc.GetString(key));
+    }
+
+    /// <summary>
+    /// True if the trauma has to be treated before the bones of its part can be mended.
+    /// </summary>
+    public static bool BlocksBoneRepair(SpecialTrauma trauma)
+    {
+        return trauma is SpecialTrauma.BrokenRibs or SpecialTrauma.ShatteredJoint or SpecialTrauma.CrumbledBones;
+    }
+
+    /// <summary>
+    /// True if the part has a special trauma that blocks its bone repair.
+    /// </summary>
+    public bool HasBoneRepairBlock(EntityUid part)
+    {
+        if (!TryComp<SpecialTraumasComponent>(part, out var comp))
+            return false;
+
+        foreach (var trauma in Enum.GetValues<SpecialTrauma>())
+        {
+            if (BlocksBoneRepair(trauma) && comp.Has(trauma))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The damage stage of the bone of the part, null if it has none.
+    /// </summary>
+    public BoneSeverity? GetBoneSeverity(EntityUid part)
+    {
+        if (!TryComp<WoundableComponent>(part, out var woundable))
+            return null;
+
+        foreach (var bone in woundable.Bone.ContainedEntities)
+        {
+            if (TryComp<BoneComponent>(bone, out var boneComp))
+                return boneComp.BoneSeverity;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// How many parts of the body have a bone at its last damage stage (Broken).
+    /// </summary>
+    public int CountBrokenBones(EntityUid body)
+    {
+        var count = 0;
+        foreach (var (partId, _) in _body.GetBodyChildren(body))
+        {
+            if (GetBoneSeverity(partId) == BoneSeverity.Broken)
+                count++;
+        }
+
+        return count;
+    }
+
+    /// <summary>
+    /// Incoming damage multiplier of an organ from the crumbled bones of its body: the head for the brain and the
+    /// eyes, the chest for every other organ.
+    /// </summary>
+    public float GetOrganDamageMultiplier(EntityUid organ)
+    {
+        if (!TryComp<OrganComponent>(organ, out var organComp)
+            || organComp.Body is not { } body
+            || !TryComp<SpecialTraumaBodyComponent>(body, out var comp))
+            return 1f;
+
+        var headOrgan = organComp.SlotId is "brain" or "eyes";
+        return headOrgan && comp.CrumbledHead || !headOrgan && comp.CrumbledChest
+            ? CrumbledOrganDamageMultiplier
+            : 1f;
+    }
+
+    /// <summary>
+    /// Server: what happens right when the bones of a part crumble - the groin drops the body, the head puts it to sleep.
+    /// </summary>
+    private void CrumbledOnset(EntityUid body, BodyPartType type)
+    {
+        switch (type)
+        {
+            case BodyPartType.Groin:
+                if (!_stun.TryKnockdown(body, CrumbledGroinFallTime, refresh: true, autoStand: true, drop: false, force: true))
+                    _standing.Down(body, dropHeldItems: false);
+                break;
+            case BodyPartType.Head:
+                _statusEffects.TryAddStatusEffectDuration(body, ForcedSleepEffect, CrumbledHeadSleepTime);
+                break;
+        }
+    }
+
+    #endregion
+
+    #region Bone traumas
+
+    /// <summary>
+    /// Server: the body components and the constant pain of the bone traumas (broken ribs, shattered joints, crumbled bones).
+    /// </summary>
+    private void UpdateBoneTraumaEffects(EntityUid body, bool ribs, bool legs, int crumbled, int shattered)
+    {
+        if (_net.IsClient || TerminatingOrDeleted(body))
+            return;
+
+        if (legs)
+            EnsureComp<ShatteredLegsComponent>(body);
+        else if (HasComp<ShatteredLegsComponent>(body))
+            RemComp<ShatteredLegsComponent>(body);
+
+        if (ribs)
+            EnsureComp<BrokenRibsComponent>(body);
+        else if (HasComp<BrokenRibsComponent>(body))
+            RemComp<BrokenRibsComponent>(body);
+
+        _pain.SetTraumaPain(body, (ribs ? RibsPain : FixedPoint2.Zero) + JointPain * shattered + CrumbledPain * crumbled);
+    }
+
+    private void OnRibsStartup(Entity<BrokenRibsComponent> ent, ref ComponentStartup args)
+    {
+        if (_net.IsClient || !TryComp<StaminaComponent>(ent, out var stamina))
+            return;
+
+        stamina.Decay *= RibsStaminaRegenMultiplier;
+        ent.Comp.AppliedDecayMultiplier = RibsStaminaRegenMultiplier;
+        Dirty(ent.Owner, stamina);
+    }
+
+    private void OnRibsShutdown(Entity<BrokenRibsComponent> ent, ref ComponentShutdown args)
+    {
+        if (_net.IsClient
+            || ent.Comp.AppliedDecayMultiplier == 1f
+            || TerminatingOrDeleted(ent)
+            || !TryComp<StaminaComponent>(ent, out var stamina))
+            return;
+
+        stamina.Decay /= ent.Comp.AppliedDecayMultiplier;
+        ent.Comp.AppliedDecayMultiplier = 1f;
+        Dirty(ent.Owner, stamina);
+    }
+
+    private void OnRibsStaminaDamage(Entity<BrokenRibsComponent> ent, ref BeforeStaminaDamageEvent args)
+    {
+        // Only damage (and the melee hit multipliers), never the regeneration.
+        if (args.Value > 0)
+            args.Value *= RibsStaminaDamageMultiplier;
+    }
+
+    private void OnShatteredLegsStartup(Entity<ShatteredLegsComponent> ent, ref ComponentStartup args)
+    {
+        if (_net.IsClient)
+            return;
+
+        if (!_stun.TryKnockdown(ent.Owner, JointFallTime, refresh: true, autoStand: false, drop: false, force: true))
+            _standing.Down(ent, dropHeldItems: false);
+        _stun.SetAutoStand(ent.Owner, false);
+    }
+
+    private void OnShatteredLegsShutdown(Entity<ShatteredLegsComponent> ent, ref ComponentShutdown args)
+    {
+        // The pain crawl and the soft crit keep their own crawl.
+        if (_net.IsClient
+            || TerminatingOrDeleted(ent)
+            || !_mobState.IsAlive(ent)
+            || HasComp<PainCrawlComponent>(ent)
+            || HasComp<SoftCritStateComponent>(ent))
+            return;
+
+        _stun.SetAutoStand(ent.Owner, true);
+    }
+
+    private void OnShatteredLegsStandUp(Entity<ShatteredLegsComponent> ent, ref StandUpAttemptEvent args)
+    {
+        args.Cancelled = true;
+        args.Autostand = false;
+        args.Message = (Loc.GetString("trauma-shattered-legs-cant-stand"), PopupType.SmallCaution);
+    }
+
+    private void OnShatteredLegsStand(EntityUid uid, ShatteredLegsComponent comp, StandAttemptEvent args)
+    {
+        args.Cancel();
     }
 
     #endregion
@@ -544,6 +954,12 @@ public sealed class SpecialTraumaSystem : EntitySystem
             args.Cancelled = true;
     }
 
+    private void OnBoneRepairBlockedValid(Entity<BoneRepairBlockedConditionComponent> ent, ref SurgeryValidEvent args)
+    {
+        if (!args.Cancelled && HasBoneRepairBlock(args.Part))
+            args.Cancelled = true;
+    }
+
     /// <summary>
     /// True if the item can cauterize: a cautery, or a melee weapon dealing at least <paramref name="heat"/> Heat.
     /// </summary>
@@ -582,10 +998,41 @@ public sealed class SpecialTraumaSystem : EntitySystem
         if (ent.Comp.RequiredHeat > 0 && !CanCauterize(args.Tool, args.User, ent.Comp.RequiredHeat))
             return;
 
+        var self = args.User == args.Body;
+
+        if (TryComp<RelocationStepComponent>(ent, out var relocation))
+        {
+            // A bone setter: always works, no pain. By hand: only sometimes, and it hurts every time.
+            if (!IsBoneSetter(args.Tool, args.User))
+            {
+                _pain.AddTimedPain(args.Body, self ? ent.Comp.SelfPain : ent.Comp.OtherPain, TreatmentPainDuration);
+
+                if (!Roll(relocation.HandChance))
+                {
+                    if (self)
+                    {
+                        _popup.PopupEntity(Loc.GetString("trauma-relocate-failed-self"), args.Body, args.Body, PopupType.MediumCaution);
+                    }
+                    else
+                    {
+                        _popup.PopupEntity(Loc.GetString("trauma-relocate-failed-user", ("target", Identity.Entity(args.Body, EntityManager))),
+                            args.Body, args.User, PopupType.MediumCaution);
+                        _popup.PopupEntity(Loc.GetString("trauma-relocate-failed-target", ("user", Identity.Entity(args.User, EntityManager))),
+                            args.Body, args.Body, PopupType.MediumCaution);
+                    }
+
+                    return;
+                }
+            }
+
+            TryRemoveTrauma(args.Part, ent.Comp.Trauma, playSound: true);
+            return;
+        }
+
         if (!TryRemoveTrauma(args.Part, ent.Comp.Trauma, playSound: true))
             return;
 
-        var pain = args.User == args.Body ? ent.Comp.SelfPain : ent.Comp.OtherPain;
+        var pain = self ? ent.Comp.SelfPain : ent.Comp.OtherPain;
         _pain.AddTimedPain(args.Body, pain, TreatmentPainDuration);
 
         if (ent.Comp.HeatDamage > 0 && TryComp<BodyPartComponent>(args.Part, out var part))
@@ -597,6 +1044,14 @@ public sealed class SpecialTraumaSystem : EntitySystem
                 targetPart: _body.GetTargetBodyPart(part),
                 canMiss: false);
         }
+    }
+
+    /// <summary>
+    /// True if the item is a bone setter held by <paramref name="user"/> (not the user himself, the empty hand).
+    /// </summary>
+    public bool IsBoneSetter(EntityUid tool, EntityUid user)
+    {
+        return tool != user && HasComp<BoneSetterComponent>(tool);
     }
 
     private void OnCrudeCheck(Entity<CrudeTreatmentStepComponent> ent, ref SurgeryStepCompleteCheckEvent args)

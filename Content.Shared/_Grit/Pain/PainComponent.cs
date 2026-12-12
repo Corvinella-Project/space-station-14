@@ -86,6 +86,13 @@ public sealed partial class PainComponent : Component
     public FixedPoint2 OrganPain;
 
     /// <summary>
+    /// Corvinella bone traumas - constant general pain of the special traumas (broken ribs), not halved, does not
+    /// decay, lowered by painkillers. Server only.
+    /// </summary>
+    [ViewVariables]
+    public FixedPoint2 TraumaPain;
+
+    /// <summary>
     /// Corvinella special traumas - short general pain bumps (resetting a dislocation, cauterizing, eating with a
     /// dislocated jaw). Every bump fades linearly to zero by its end. Not halved, lowered by painkillers. Server only.
     /// </summary>

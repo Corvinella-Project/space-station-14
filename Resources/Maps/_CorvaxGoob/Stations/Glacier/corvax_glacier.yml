@@ -5,7 +5,7 @@ meta:
   forkId: syndicate-goob
   forkVersion: f184fdc3d8579676de78f8577b1ca3a998e055d1
   time: 07/20/2026 19:20:30
-  entityCount: 58657
+  entityCount: 58656
 maps:
 - 1
 grids:
@@ -233781,13 +233781,6 @@ entities:
     - type: Transform
       rot: 3.141592653589793 rad
       pos: 10.5,-9.5
-      parent: 2
-- proto: GlassBoxLawbringerFilled
-  entities:
-  - uid: 23624
-    components:
-    - type: Transform
-      pos: -42.5,6.5
       parent: 2
 - proto: GlowstickYellow
   entities:

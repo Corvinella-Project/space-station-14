@@ -16,7 +16,6 @@ using Content.Shared.Movement.Pulling.Components;
 using Content.Shared.Movement.Pulling.Systems;
 using Content.Shared.Popups;
 using Content.Shared.Tag;
-using Content.Shared.Weapons.Melee.Events;
 using Robust.Shared.Containers;
 using Robust.Shared.Network;
 using Robust.Shared.Player;
@@ -28,8 +27,9 @@ namespace Content.Goobstation.Shared._Grit.NeckCut;
 /// <summary>
 /// Corvinella - cutting a throat. A grabber holding a knife (any item with the <c>Knife</c> tag) who reaches the
 /// suffocating grab stage holds the throat with the knife hand: the knife takes the place of the second grab hand and
-/// can't be dropped (like a two-handed hold) while the grab lasts. Attacking the head of the victim with that knife
-/// cuts the throat (<see cref="SpecialTrauma.NeckCut"/>) and ends the grab.
+/// can't be dropped (like a two-handed hold) while the grab lasts. The throat is not cut by a single hit: it takes two
+/// «Тяжёлая атака» in a row with that knife, the second one at the head, and then the chance of
+/// <c>PowerKnifeNeckCutSystem</c> (<see cref="SpecialTrauma.NeckCut"/>). A cut ends the grab.
 /// </summary>
 public sealed partial class NeckCutGrabSystem : EntitySystem
 {
@@ -58,7 +58,6 @@ public sealed partial class NeckCutGrabSystem : EntitySystem
         base.Initialize();
 
         SubscribeLocalEvent<LockedKnifeComponent, ContainerGettingRemovedAttemptEvent>(OnRemoveAttempt);
-        SubscribeLocalEvent<MeleeHitEvent>(OnMeleeHit);
     }
 
     /// <summary>
@@ -121,22 +120,16 @@ public sealed partial class NeckCutGrabSystem : EntitySystem
         RemCompDeferred<LockedKnifeComponent>(ent);
     }
 
-    private void OnMeleeHit(MeleeHitEvent args)
+    /// <summary>
+    /// True if <paramref name="knife"/> is the knife that <paramref name="user"/> holds at the throat of <paramref name="victim"/>
+    /// (the suffocating grab with the knife locked as the second grab hand).
+    /// </summary>
+    public bool IsKnifeHold(EntityUid user, EntityUid victim, EntityUid knife)
     {
-        if (_net.IsClient
-            || !args.IsHit
-            || !TryComp<LockedKnifeComponent>(args.Weapon, out var knife)
-            || knife.Holder != args.User
-            || !IsLockValid((args.Weapon, knife)))
-            return;
-
-        var victim = knife.Victim;
-        if (!args.HitEntities.Contains(victim)
-            || !TryComp<TargetingComponent>(args.User, out var targeting)
-            || targeting.Target != TargetBodyPart.Head)
-            return;
-
-        TryCutThroat(args.User, victim, args.Weapon);
+        return TryComp<LockedKnifeComponent>(knife, out var locked)
+               && locked.Holder == user
+               && locked.Victim == victim
+               && IsLockValid((knife, locked));
     }
 
     /// <summary>
@@ -154,10 +147,9 @@ public sealed partial class NeckCutGrabSystem : EntitySystem
     }
 
     /// <summary>
-    /// Cuts the throat of the victim (server). With <paramref name="endGrab"/> (the knife grab) it also ends the grab;
-    /// without it (two power attacks in a row) the grab of the victim, if any, stays as it is.
+    /// Cuts the throat of the victim and ends the grab (server).
     /// </summary>
-    public bool TryCutThroat(EntityUid user, EntityUid victim, EntityUid knife, bool endGrab = true)
+    public bool TryCutThroat(EntityUid user, EntityUid victim, EntityUid knife)
     {
         if (IsNeckProtected(victim))
         {
@@ -171,12 +163,9 @@ public sealed partial class NeckCutGrabSystem : EntitySystem
         if (head.Id == default || !_traumas.TryAddTrauma((head.Id, head.Component), SpecialTrauma.NeckCut))
             return false;
 
-        if (endGrab)
-        {
-            RemComp<LockedKnifeComponent>(knife);
-            if (TryComp<PullableComponent>(victim, out var pullable))
-                _pulling.TryStopPull(victim, pullable, user, ignoreGrab: true);
-        }
+        RemComp<LockedKnifeComponent>(knife);
+        if (TryComp<PullableComponent>(victim, out var pullable))
+            _pulling.TryStopPull(victim, pullable, user, ignoreGrab: true);
 
         _popup.PopupEntity(Loc.GetString("trauma-neck-cut-others",
                 ("user", Identity.Entity(user, EntityManager)),

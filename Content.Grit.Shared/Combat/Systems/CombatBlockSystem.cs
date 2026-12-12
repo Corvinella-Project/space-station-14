@@ -49,6 +49,7 @@ public sealed partial class CombatBlockSystem : EntitySystem
     [Dependency] private CombatStructureSystem _structure = default!;
     [Dependency] private CombatShieldSystem _shield = default!;
     [Dependency] private CombatWindupSystem _windup = default!;
+    [Dependency] private Content.Shared._Grit.Exoskeleton.ExoskeletonSystem _exo = default!; // Corvinella - «шкуродёр»
     [Dependency] private Content.Shared.Damage.Systems.DamageableSystem _damageable = default!;
 
     private float _classBypassPerStep = 0.2f;
@@ -215,10 +216,10 @@ public sealed partial class CombatBlockSystem : EntitySystem
         return !_melee.TryGetWeapon(uid, out var weapon, out _) || weapon == uid;
     }
 
-    /// <summary>Bare hands without a martial art against a weapon.</summary>
+    /// <summary>Bare hands without a martial art (or an exoskeleton frame) against a weapon.</summary>
     public bool IsOutmatched(EntityUid defender, EntityUid attacker, EntityUid weapon)
     {
-        return weapon != attacker && IsBareHanded(defender) && !HasMartialArt(defender);
+        return weapon != attacker && IsBareHanded(defender) && !HasMartialArt(defender) && !_exo.GuardsWithoutWeapon(defender);
     }
 
     public bool TryStartBlock(EntityUid uid, CombatBlockComponent? block = null)

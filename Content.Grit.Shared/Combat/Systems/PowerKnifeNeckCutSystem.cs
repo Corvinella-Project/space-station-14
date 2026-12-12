@@ -10,20 +10,23 @@ using Content.Shared.Body.Components;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Tag;
 using Robust.Shared.Network;
+using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
 
 namespace Content.Grit.Shared.Combat.Systems;
 
 /// <summary>
-/// Corvinella - a cut throat from two «Тяжёлая атака» in a row with a knife. When the second heavy hit of the series
-/// lands on the head of the same body, the throat is cut with <see cref="NeckCutChance"/>
-/// (40%). Whatever the roll says, the pair is used up.
+/// Corvinella - a cut throat from two «Тяжёлая атака» in a row with a knife, and only inside the knife grab: the grabber
+/// holds the target in the suffocating grab stage with a knife (<see cref="NeckCutGrabSystem.IsKnifeHold"/>). When the
+/// second heavy hit of the series lands on the head of the same body, the throat is cut with
+/// <see cref="SpecialTraumaChancesPrototype.NeckCutChance"/> (40%) and the grab ends. Whatever the roll says, the pair
+/// is used up. Outside of the knife grab nothing here ever cuts a throat.
 /// <list type="bullet">
-/// <item>a knife is an item with the <c>Knife</c> tag, like the one of the knife grab (<see cref="NeckCutGrabSystem"/>);</item>
+/// <item>a knife is an item with the <c>Knife</c> tag, locked in the hand by the suffocating grab;</item>
 /// <item>a hit counts if it was dealt: not parried, dodged or absorbed by a guard;</item>
 /// <item>the series starts over on: any other melee hit of the mob (a light attack, a wide swing, a heavy attack with
-/// another item or without a knife), a kick, a disarm, a grab, a different target or knife, a heavy attack that didn't
-/// land, and when <see cref="NeckCutWindow"/> runs out;</item>
+/// another item or without a knife, or outside of the knife grab), a disarm, a grab, a hug, a different target or knife,
+/// a heavy attack that didn't land, and when <see cref="SpecialTraumaChancesPrototype.NeckCutWindow"/> runs out;</item>
 /// <item>the first heavy hit can land anywhere, the second one has to be aimed at the head;</item>
 /// <item>a helmet with enough Slash protection still saves the neck (<see cref="NeckCutGrabSystem.IsNeckProtected"/>).</item>
 /// </list>
@@ -32,17 +35,12 @@ public sealed partial class PowerKnifeNeckCutSystem : EntitySystem
 {
     [Dependency] private INetManager _net = default!;
     [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private CombatWindupSystem _windup = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private NeckCutGrabSystem _neckCut = default!;
     [Dependency] private SpecialTraumaSystem _traumas = default!;
     [Dependency] private TagSystem _tag = default!;
-
-    /// <summary>The chance of a cut throat when the second «Тяжёлая атака» in a row with a knife lands on the head.</summary>
-    public const float NeckCutChance = 0.4f;
-
-    /// <summary>The second «Тяжёлая атака» has to land within this time after the first one, or the series starts over.</summary>
-    public static readonly TimeSpan NeckCutWindow = TimeSpan.FromSeconds(8);
 
     public override void Initialize()
     {
@@ -65,7 +63,9 @@ public sealed partial class PowerKnifeNeckCutSystem : EntitySystem
                      && user != args.Target
                      && HasComp<BodyComponent>(args.Target)
                      && !_mobState.IsDead(args.Target)
-                     && _tag.HasTag(args.Weapon, NeckCutGrabSystem.KnifeTag);
+                     && _tag.HasTag(args.Weapon, NeckCutGrabSystem.KnifeTag)
+                     // The only way to cut a throat: the suffocating grab with this knife at the throat of this target.
+                     && _neckCut.IsKnifeHold(user, args.Target, args.Weapon);
 
         if (!counts)
         {
@@ -74,6 +74,7 @@ public sealed partial class PowerKnifeNeckCutSystem : EntitySystem
             return;
         }
 
+        var chances = _proto.Index(OrdinaryDamageTraumaSystem.ChancesId);
         var now = _timing.CurTime;
 
         if (TryComp<PowerKnifeSeriesComponent>(user, out var series)
@@ -84,8 +85,11 @@ public sealed partial class PowerKnifeNeckCutSystem : EntitySystem
         {
             // The pair is used up, whatever happens next.
             RemComp<PowerKnifeSeriesComponent>(user);
-            if (_traumas.Roll(NeckCutChance))
-                _neckCut.TryCutThroat(user, args.Target, args.Weapon, endGrab: false);
+            if (_traumas.Roll(chances.NeckCutChance))
+            {
+                // A cut ends the grab.
+                _neckCut.TryCutThroat(user, args.Target, args.Weapon);
+            }
 
             return;
         }
@@ -94,7 +98,7 @@ public sealed partial class PowerKnifeNeckCutSystem : EntitySystem
         series = EnsureComp<PowerKnifeSeriesComponent>(user);
         series.Target = args.Target;
         series.Weapon = args.Weapon;
-        series.Expires = now + NeckCutWindow;
+        series.Expires = now + chances.NeckCutWindow;
     }
 
     /// <summary>

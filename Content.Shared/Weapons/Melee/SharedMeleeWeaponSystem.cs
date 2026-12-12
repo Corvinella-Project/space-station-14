@@ -1223,7 +1223,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem // Goob - p
         if (IsShoveBlocked(target, user)) // Goob
             return true;
 
-        PhysicalShove(user, target);
+        PhysicalShove(user, target, shoveEv.ForceMultiplier); // Corvinella - exoskeleton shove force
         Interaction.DoContactInteraction(user, target, null, true); // Goob
 
         // <Corvinella>
@@ -1355,9 +1355,9 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem // Goob - p
         DoLunge(user, weapon, angle, localPos, animation, spriteRotation, flipAnimation);
     }
 
-    private void PhysicalShove(EntityUid user, EntityUid target)
+    private void PhysicalShove(EntityUid user, EntityUid target, float forceMultiplier = 1f) // Corvinella - forceMultiplier
     {
-        var force = _shoveRange * _contests.MassContest(user, target, rangeFactor: _shoveMass);
+        var force = _shoveRange * _contests.MassContest(user, target, rangeFactor: _shoveMass) * forceMultiplier; // Corvinella
 
         var userPos = TransformSystem.ToMapCoordinates(user.ToCoordinates()).Position;
         var targetPos = TransformSystem.ToMapCoordinates(target.ToCoordinates()).Position;

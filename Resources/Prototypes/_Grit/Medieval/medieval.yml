@@ -8,6 +8,7 @@
   parent: BaseSword
   id: MedievalSabre
   name: medieval sabre
+  suffix: Nomad
   description: A ceremonial sabre from the Middle Ages, still sharp enough to settle an argument.
   components:
   - type: Sprite
@@ -26,6 +27,7 @@
   parent: BaseSword
   id: MedievalSword
   name: medieval sword
+  suffix: Nomad
   description: An ancient war blade.
   components:
   - type: Sprite
@@ -47,6 +49,7 @@
   parent: BaseItem
   id: MedievalWarHammer
   name: warhammer
+  suffix: Nomad
   description: A heavy medieval warhammer. Slow, but every blow counts.
   components:
   - type: Sprite
@@ -68,6 +71,7 @@
   parent: BaseSword
   id: DarkRapier
   name: dark rapier
+  suffix: Nomad
   description: A slender black rapier. Its point slips through the gaps in armour.
   components:
   - type: Sprite
@@ -88,6 +92,7 @@
   parent: BaseShield
   id: MetalBucklerMedieval
   name: metal buckler
+  suffix: Nomad
   description: A small round metal shield.
   components:
   - type: Sprite
@@ -140,6 +145,7 @@
   parent: BaseShield
   id: WoodenRoundShieldMedieval
   name: wooden round shield
+  suffix: Nomad
   description: A big round wooden shield.
   components:
   - type: Sprite
@@ -194,6 +200,7 @@
   parent: ClothingOuterArmorBase
   id: ClothingOuterArmorCursedPlate
   name: cursed plate armor
+  suffix: Nomad
   description: Strange plate armor that emits a red haze from the cracks.
   components:
   - type: Sprite
@@ -213,6 +220,7 @@
   parent: ClothingOuterArmorBase
   id: ClothingOuterArmorRustyBreastPlate
   name: rusty breastplate
+  suffix: Nomad
   description: Just an ordinary rusty medieval breastplate.
   components:
   - type: Sprite
@@ -232,6 +240,7 @@
   parent: ClothingUniformBase
   id: ClothingMedievalHauberk
   name: hauberk
+  suffix: Nomad
   description: An ordinary hauberk woven from rings.
   components:
   - type: Sprite
@@ -251,6 +260,7 @@
   parent: ClothingHeadHelmetBase
   id: ClothingHeadHelmetCursed
   name: cursed helmet
+  suffix: Nomad
   description: A helmet covered with a strange red haze.
   components:
   - type: Sprite
@@ -270,6 +280,7 @@
   parent: ClothingHeadHelmetBase
   id: ClothingHeadHelmetCursedOpenMouth
   name: cursed helmet with open mouth
+  suffix: Nomad
   description: A helmet covered with a strange red haze. Its visor is frozen in a silent scream.
   components:
   - type: Sprite
@@ -289,6 +300,7 @@
   parent: ClothingHeadHelmetBase
   id: ClothingHeadHelmetRustyHundsgugel
   name: rusty hundsgugel
+  suffix: Nomad
   description: Just a rusty hundsgugel.
   components:
   - type: Sprite
@@ -308,6 +320,7 @@
   parent: ClothingHeadHelmetBase
   id: ClothingHeadHelmetRustySallet
   name: rusty sallet
+  suffix: Nomad
   description: Just a rusty sallet.
   components:
   - type: Sprite
@@ -329,6 +342,7 @@
   parent: ClothingHandsBase
   id: ClothingHandsGlovesPlateRusty
   name: rusty gauntlets
+  suffix: Nomad
   description: Ancient rusty gauntlets.
   components:
   - type: Sprite
@@ -347,6 +361,7 @@
   parent: ClothingHandsBase
   id: ClothingHandsGlovesPlateCursed
   name: cursed plate gauntlets
+  suffix: Nomad
   description: Ancient plate gauntlets covered with a strange red haze.
   components:
   - type: Sprite
@@ -365,6 +380,7 @@
   parent: ClothingShoesMilitaryBase
   id: ClothingShoesBootsCursedPlate
   name: cursed plate boots
+  suffix: Nomad
   description: A pair of iron boots with a strange red haze.
   components:
   - type: Sprite
@@ -385,6 +401,7 @@
   parent: ClothingShoesMilitaryBase
   id: ClothingShoesBootsRustyPlate
   name: rusty plate boots
+  suffix: Nomad
   description: Just a pair of rusty medieval boots.
   components:
   - type: Sprite
@@ -407,6 +424,7 @@
   parent: ClothingNeckBase
   id: ClothingNeckCrusaderCloak
   name: crusader cloak
+  suffix: Nomad
   description: A bright white cloak that was often worn by crusaders.
   components:
   - type: Sprite
@@ -418,6 +436,7 @@
   parent: ClothingNeckBase
   id: ClothingNeckBanditCloakGreen
   name: green bandit cloak
+  suffix: Nomad
   description: A bright green cloak, the kind bandits like to wear.
   components:
   - type: Sprite

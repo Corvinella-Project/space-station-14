@@ -5,7 +5,7 @@ meta:
   forkId: ""
   forkVersion: ""
   time: 10/05/2026 09:06:54
-  entityCount: 8879
+  entityCount: 8878
 maps:
 - 1
 grids:
@@ -36368,13 +36368,6 @@ entities:
     - type: Transform
       pos: -13.5,1.5
       parent: 8606
-- proto: GlassBoxLawbringerFilled
-  entities:
-  - uid: 3748
-    components:
-    - type: Transform
-      pos: -14.5,13.5
-      parent: 2
 - proto: GoatCube
   entities:
   - uid: 3749

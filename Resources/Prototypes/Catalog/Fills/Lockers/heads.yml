@@ -391,7 +391,7 @@
     - id: ComputerCargoRequestSecurityFlatpack # Goobstation
     - id: WantedListCartridge
     - id: DrinkHosFlask
-    - id: ClothingBeltSheathHeadOfSecurityFilled # Goobstation - security revamp
+    - id: GritSecurityWeaponCase # Grit - DT-2 sheath and DT-12 now come from the weapon case
     - id: MaterialSiloFlatpack # Goob
     - id: SecApartmentTablet # CorvaxGoob-SecApartment
 

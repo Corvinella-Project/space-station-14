@@ -66,6 +66,7 @@ public sealed partial class CombatWindupSystem : CommonCombatSystem
     [Dependency] private StandingStateSystem _standing = default!;
     [Dependency] private CombatBlockSystem _block = default!;
     [Dependency] private CombatShieldSystem _shield = default!;
+    [Dependency] private Content.Shared._Grit.Exoskeleton.ExoskeletonSystem _exo = default!; // Corvinella - «шкуродёр»
 
     private const float HeavyWindupPitch = 0.9f;
 

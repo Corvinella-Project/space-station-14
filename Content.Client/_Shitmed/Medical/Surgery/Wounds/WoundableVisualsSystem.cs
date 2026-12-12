@@ -32,6 +32,11 @@ public sealed class WoundableVisualsSystem : VisualizerSystem<WoundableVisualsCo
     private const string BleedingSuffix = "Bleeding";
     private const string MinorSuffix = "Minor";
     #endregion
+
+    // Corvinella - the woundable's integrity can arrive in a game state before the state of its new / grown wound,
+    // so the overlay read at that moment shows the old wounds (often none: no blood marks on a hit limb).
+    // Refresh once more after the whole state of the tick is applied.
+    private readonly HashSet<EntityUid> _pendingRefresh = new();
     #region Initialization
     public override void Initialize()
     {
@@ -126,7 +131,33 @@ public sealed class WoundableVisualsSystem : VisualizerSystem<WoundableVisualsCo
 
     private void OnWoundableIntegrityChanged(Entity<WoundableVisualsComponent> ent, ref WoundableIntegrityChangedEvent args)
     {
-        var bodyPart = Comp<BodyPartComponent>(ent);
+        _pendingRefresh.Add(ent); // Corvinella
+        RefreshWoundable(ent);
+    }
+
+    // Corvinella - see _pendingRefresh.
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+
+        if (_pendingRefresh.Count == 0)
+            return;
+
+        var pending = _pendingRefresh.ToArray();
+        _pendingRefresh.Clear();
+        foreach (var uid in pending)
+        {
+            if (TerminatingOrDeleted(uid) || !TryComp<WoundableVisualsComponent>(uid, out var visuals))
+                continue;
+
+            RefreshWoundable((uid, visuals));
+        }
+    }
+
+    private void RefreshWoundable(Entity<WoundableVisualsComponent> ent)
+    {
+        if (!TryComp<BodyPartComponent>(ent, out var bodyPart)) // Corvinella - was Comp<>
+            return;
         if (!bodyPart.Body.HasValue)
         {
             if (TryComp(ent, out SpriteComponent? partSprite))

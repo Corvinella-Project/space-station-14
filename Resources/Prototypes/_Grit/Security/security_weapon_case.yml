@@ -1,0 +1,96 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Security weapon case: a SetSelector briefcase for the Head of Security.
+# To add a new choice, create a `selectableSet` below, add it to `possibleSets`
+# and raise `maxSelectedSets` if the player should pick fewer than all of them.
+
+- type: entity
+  id: GritSecurityWeaponCase
+  name: security weapon case
+  description: A hardened case in security colors. Inside are the Head of Security's personal weapons, ready to be drawn.
+  parent: [ BaseItem, BaseSetSelector, BaseSecurityCommandContraband ]
+  components:
+  - type: Sprite
+    sprite: _Grit/Objects/Security/security_weapon_case.rsi
+    state: icon
+  - type: Item
+    sprite: _Grit/Objects/Security/security_weapon_case.rsi
+    size: Large
+  - type: SetSelector
+    possibleSets:
+    - GritHosJusticeSet
+    - GritHosLawbringerSet
+    - GritHosSkinnerSet
+    - GritHosStormHammerSet
+    - GritHosDominatorSet
+    - GritHosBoneCountingSet
+    maxSelectedSets: 2
+    playSparksEffect: false
+    approveSound:
+      path: /Audio/Machines/machine_switch.ogg
+
+- type: selectableSet
+  id: GritHosJusticeSet
+  name: selectable-set-grit-hos-justice-name
+  description: selectable-set-grit-hos-justice-description
+  sprite:
+    sprite: _Goobstation/Objects/Weapons/Melee/justice.rsi
+    state: icon
+  content:
+  - ClothingBeltSheathHeadOfSecurityFilled
+
+- type: selectableSet
+  id: GritHosLawbringerSet
+  name: selectable-set-grit-hos-lawbringer-name
+  description: selectable-set-grit-hos-lawbringer-description
+  sprite:
+    sprite: _Goobstation/Objects/Weapons/Guns/Battery/lawbringer.rsi
+    state: icon
+  content:
+  - WeaponEnergyGunLawbringer
+
+- type: selectableSet
+  id: GritHosSkinnerSet
+  name: selectable-set-grit-hos-skinner-name
+  description: selectable-set-grit-hos-skinner-description
+  sprite:
+    sprite: _Grit/Clothing/Neck/shkurodyor.rsi
+    state: icon
+  content:
+  - GritExoskeletonSkinner
+
+- type: selectableSet
+  id: GritHosStormHammerSet
+  name: selectable-set-grit-hos-storm-hammer-name
+  description: selectable-set-grit-hos-storm-hammer-description
+  sprite:
+    sprite: _Grit/Objects/Weapons/Melee/storm_hammer.rsi
+    state: icon
+  content:
+  - GritWeaponStormHammer
+
+- type: selectableSet
+  id: GritHosDominatorSet
+  name: selectable-set-grit-hos-dominator-name
+  description: selectable-set-grit-hos-dominator-description
+  sprite:
+    sprite: _Grit/Objects/Weapons/Guns/Shotguns/heavy_sawnoff.rsi
+    state: base
+  content:
+  - GritWeaponShotgunDominator
+  - GritShellShotgun6Gauge
+  - GritShellShotgun6Gauge
+  - GritShellShotgun6Gauge
+  - GritShellShotgun6Gauge
+  - GritShellShotgun6Gauge
+  - GritShellShotgun6Gauge
+
+- type: selectableSet
+  id: GritHosBoneCountingSet
+  name: selectable-set-grit-hos-bone-counting-name
+  description: selectable-set-grit-hos-bone-counting-description
+  sprite:
+    sprite: _Grit/Objects/Misc/rib_manual.rsi
+    state: icon
+  content:
+  - GritBoneCountingManual

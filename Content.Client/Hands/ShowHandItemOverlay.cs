@@ -103,7 +103,11 @@ namespace Content.Client.Hands
                     for (var i = 0; i < comboEv.AttackTypes.Count; i++)
                     {
                         var rsiActual = _resourceCache.GetResource<RSIResource>(ComboAttackRsi).RSI;
-                        if (!rsiActual.TryGetState(comboEv.AttackTypes[i].ToString().ToLower(), out var state))
+                        // Corvinella - «Тяжёлая атака» shows the same icon as in the guidebook (harmlight)
+                        var stateName = comboEv.AttackTypes[i] == ComboAttackType.Heavy
+                            ? "harmlight"
+                            : comboEv.AttackTypes[i].ToString().ToLower();
+                        if (!rsiActual.TryGetState(stateName, out var state))
                             continue;
 
                         var texture = state.Frame0;

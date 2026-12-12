@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Corvinella - the HoS martial art: the bone-counting manual («инструкция по пересчёту костей»).
+# Heavy attack = «Тяжёлая атака» (the power attack key), recorded as Heavy in combos (not the wide swing).
+# The combos are strict (strictAttackTypes): a light harm fills only a Harm step, a heavy attack only a Heavy step.
+
+- type: entity
+  parent: [ BaseItem, BaseSecurityCommandContraband ]
+  id: GritBoneCountingManual
+  name: bone counting manual
+  description: Teaches how to cause the enemy significant inconvenience and suffering by destroying their skeleton.
+  components:
+  - type: Sprite
+    sprite: _Grit/Objects/Misc/rib_manual.rsi
+    state: icon
+  - type: Item
+    size: Small
+  - type: StaticPrice
+    price: 3000
+  - type: GrantGritBoneCounting
+  - type: CargoSellBlacklist
+
+- type: martialArt
+  id: GritBoneCounting
+  martialArtsForm: GritBoneCounting
+  roundstartCombos: GritBoneCountingMoves
+
+- type: comboList
+  id: GritBoneCountingMoves
+  combos:
+  - GritBoneSeeker
+  - GritRibCrusher
+  - GritJointBreaker
+
+# Harm, harm, heavy attack: +15 Blunt to the chest, 3 s (stacking) breath block; without chest armor 25 stamina
+# damage and -35% speed for 2 s; on a broken chest bone - broken ribs.
+- type: combo
+  id: GritRibCrusher
+  name: Rib Crusher
+  martialArtsForm: GritBoneCounting
+  strictAttackTypes: true
+  attacks:
+  - Harm
+  - Harm
+  - Heavy
+  event: !type:GritRibCrusherPerformedEvent
+  extraDamage: 15
+  staminaDamage: 25
+
+# Heavy attack, grab, harm: +10 Blunt to the targeted part. Arm / hand / leg / foot: +8 Blunt more, a hand drops what
+# it holds, a broken bone there gets a shattered joint. Chest, groin, head - only the damage.
+- type: combo
+  id: GritJointBreaker
+  name: Joint Breaker
+  martialArtsForm: GritBoneCounting
+  strictAttackTypes: true
+  attacks:
+  - Heavy
+  - Grab
+  - Harm
+  event: !type:GritJointBreakerPerformedEvent
+  extraDamage: 10
+
+# Harm, heavy attack, harm, heavy attack: +5 Blunt and 10 stamina damage to the targeted part, and +5 Blunt and +10 stamina
+# more for every broken bone of the victim's body (wherever the hit lands). If the bone of the targeted part itself is
+# broken: 15% for the bones of the part to crumble.
+- type: combo
+  id: GritBoneSeeker
+  name: Bone Seeker
+  martialArtsForm: GritBoneCounting
+  strictAttackTypes: true
+  attacks:
+  - Harm
+  - Heavy
+  - Harm
+  - Heavy
+  event: !type:GritBoneSeekerPerformedEvent
+  extraDamage: 5
+  staminaDamage: 10

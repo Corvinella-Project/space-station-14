@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using Content.Goobstation.Common.Grab;
 using Content.Goobstation.Common.MartialArts;
+using Content.Goobstation.Shared.GrabIntent;
 using Content.Grit.Shared.Combat.Components;
 using Content.Grit.Shared.Combat.Systems;
 using Content.Shared._Grit.Combat;
@@ -9,13 +11,16 @@ using Content.Shared._Shitmed.Targeting;
 using Content.Shared.Body.Part;
 using Content.Shared.Body.Systems;
 using Content.Shared.Damage;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Movement.Pulling.Components;
+using Content.Shared.Movement.Pulling.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
 
 namespace Content.IntegrationTests.Tests._Grit.Traumas;
 
 /// <summary>
-/// A cut throat from two «Тяжёлая атака» in a row with a knife (<see cref="PowerKnifeNeckCutSystem"/>).
+/// A cut throat from two «Тяжёлая атака» in a row with a knife, only inside the knife grab (<see cref="PowerKnifeNeckCutSystem"/>).
 /// The hits are raised as <see cref="CombatMeleeLandedEvent"/> with
 /// <see cref="CombatWindupSystem.ForcedPowerUser"/>, so the test does not depend on wind-up timing.
 /// </summary>
@@ -44,7 +49,7 @@ public sealed class PowerKnifeNeckCutTest
         public required EntityUid Head;
     }
 
-    private static async Task<Scene> Setup(Pair.TestPair pair)
+    private static async Task<Scene> Setup(Pair.TestPair pair, bool grab = true)
     {
         var map = await pair.CreateTestMap();
         var entMan = pair.Server.EntMan;
@@ -60,6 +65,19 @@ public sealed class PowerKnifeNeckCutTest
             scene.Knife = entMan.Spawn("CombatKnife", map.MapCoords);
             scene.Head = GetPart(entMan, scene.Victim, TargetBodyPart.Head);
             entMan.EnsureComponent<TargetingComponent>(scene.Attacker);
+            if (grab)
+            {
+                // The knife grab: the attacker holds the knife and the victim in the suffocating stage.
+                Assert.That(entMan.System<SharedHandsSystem>().TryPickupAnyHand(scene.Attacker, scene.Knife));
+                Assert.That(entMan.System<PullingSystem>().TryStartPull(scene.Attacker, scene.Victim, force: true));
+                var puller = entMan.GetComponent<PullerComponent>(scene.Attacker);
+                var intent = entMan.GetComponent<GrabIntentComponent>(scene.Attacker);
+                var pullable = entMan.GetComponent<PullableComponent>(scene.Victim);
+                var grabbable = entMan.GetComponent<GrabbableComponent>(scene.Victim);
+                Assert.That(entMan.System<GrabIntentSystem>().TrySetGrabStages((scene.Attacker, puller, intent), (scene.Victim, pullable, grabbable), GrabStage.Suffocate));
+                Assert.That(entMan.HasComponent<LockedKnifeComponent>(scene.Knife), "the knife holds the throat");
+            }
+
             entMan.System<SpecialTraumaSystem>().ForcedRoll = null;
             entMan.System<CombatWindupSystem>().ForcedPowerUser = null;
         });
@@ -88,7 +106,7 @@ public sealed class PowerKnifeNeckCutTest
     }
 
     [Test]
-    public async Task TwoHeaviesChestThenHeadCutTheThroat()
+    public async Task TwoHeaviesInTheGrabChestThenHeadCutTheThroat()
     {
         await using var pair = await PoolManager.GetServerClient();
         var scene = await Setup(pair);
@@ -107,6 +125,8 @@ public sealed class PowerKnifeNeckCutTest
                 Land(entMan, scene, TargetBodyPart.Head, power: true);
                 Assert.That(traumas.HasTrauma(scene.Head, SpecialTrauma.NeckCut), "a roll below 40% cuts");
                 Assert.That(entMan.HasComponent<PowerKnifeSeriesComponent>(scene.Attacker), Is.False, "the pair is used up");
+                Assert.That(entMan.HasComponent<LockedKnifeComponent>(scene.Knife), Is.False, "a cut ends the grab");
+                Assert.That(entMan.GetComponent<PullerComponent>(scene.Attacker).Pulling, Is.Null, "a cut ends the grab");
             }
             finally
             {
@@ -211,6 +231,35 @@ public sealed class PowerKnifeNeckCutTest
     /// Proves that the non-ref <see cref="ComboAttackPerformedEvent"/> handler actually runs: a disarm between the two
     /// heavies ends the series.
     /// </summary>
+    [Test]
+    public async Task OutsideOfTheGrabHeavyHitsNeverCut()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var scene = await Setup(pair, grab: false);
+        var entMan = pair.Server.EntMan;
+        var traumas = entMan.System<SpecialTraumaSystem>();
+
+        await pair.Server.WaitAssertion(() =>
+        {
+            try
+            {
+                traumas.ForcedRoll = 0f;
+                Land(entMan, scene, TargetBodyPart.Chest, power: true);
+                Assert.That(entMan.HasComponent<PowerKnifeSeriesComponent>(scene.Attacker), Is.False, "no series without the knife grab");
+                Land(entMan, scene, TargetBodyPart.Head, power: true);
+                Land(entMan, scene, TargetBodyPart.Head, power: true);
+                Assert.That(traumas.HasTrauma(scene.Head, SpecialTrauma.NeckCut), Is.False, "no knife cut without the grab");
+                Assert.That(entMan.HasComponent<PowerKnifeSeriesComponent>(scene.Attacker), Is.False);
+            }
+            finally
+            {
+                CleanupHooks(entMan);
+            }
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
     [Test]
     public async Task DisarmBetweenTheHeaviesResetsTheSeries()
     {

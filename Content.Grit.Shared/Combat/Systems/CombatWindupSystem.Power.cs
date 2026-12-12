@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using Content.Goobstation.Common.MartialArts;
 using Content.Grit.Shared.Combat.Components;
 using Content.Shared.Damage.Components;
 using Content.Shared.Weapons.Melee;
@@ -18,6 +19,14 @@ public sealed partial class CombatWindupSystem
     private void InitializePower()
     {
         SubscribeAllEvent<CombatPowerAttackRequestEvent>(OnPowerAttackRequest);
+        SubscribeLocalEvent<ComboRecordAttackEvent>(OnComboRecordAttack);
+    }
+
+    /// <summary>A harm landed by «Тяжёлая атака» goes into the combo history (and its UI) as Heavy.</summary>
+    private void OnComboRecordAttack(ref ComboRecordAttackEvent args)
+    {
+        if (args.Type == ComboAttackType.Harm && _powerUser == args.Performer)
+            args.Type = ComboAttackType.Heavy;
     }
 
     private void OnPowerAttackRequest(CombatPowerAttackRequestEvent msg, EntitySessionEventArgs args)
