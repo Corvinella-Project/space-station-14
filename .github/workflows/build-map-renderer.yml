@@ -3,11 +3,9 @@
 name: Build & Test Map Renderer
 
 on:
-  push:
-    branches: [ master, staging, stable ]
   merge_group:
   pull_request:
-    types: [ opened, reopened, synchronize, ready_for_review ]
+    types: [ opened, reopened, synchronize, ready_for_review, closed ]
     branches: [ master, staging, stable ]
 
 concurrency:
@@ -17,6 +15,7 @@ concurrency:
 jobs:
   build:
     if: github.event.pull_request.draft == false
+    if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.merged == true
     strategy:
       matrix:
         os: [ubuntu-latest]
@@ -26,6 +25,8 @@ jobs:
     steps:
       - name: Checkout Master
         uses: actions/checkout@v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
 
       - name: Setup Submodule
         run: |
