@@ -16,7 +16,7 @@ namespace Content.Grit.Client.Combat;
 /// <summary>
 /// Combat icons over the head: a fist (a boot for a kick) that reddens through the wind-up, and a shield that is
 /// blue while blocking and gold for a moment after a parry, a yellow winged foot for «Уворот». Unshaded, so they read in the dark too.
-/// Under a wind-up icon a thin red bar fills over the wind-up. There are no arcs or bands on the floor.
+/// Under a wind-up icon a thin red bar fills over the wind-up; a shove winds up blue (icon and bar). There are no arcs or bands on the floor.
 /// </summary>
 public sealed partial class CombatHeadIconOverlay : Overlay
 {
@@ -30,6 +30,8 @@ public sealed partial class CombatHeadIconOverlay : Overlay
     private static readonly Color ShieldParryColor = Color.FromHex("#ffc928");
     private static readonly Color FistStartColor = Color.White;
     private static readonly Color FistEndColor = Color.FromHex("#ff2a1a");
+    /// <summary>A shove winds up blue instead of the strike's red (icon and bar).</summary>
+    public static readonly Color ShoveEndColor = Color.FromHex("#3f8cff");
 
     private static readonly ProtoId<ShaderPrototype> UnshadedShader = "unshaded";
     private static readonly ResPath IconsRsi = new("/Textures/_Grit/Interface/Misc/combat_icons.rsi");
@@ -53,7 +55,7 @@ public sealed partial class CombatHeadIconOverlay : Overlay
     private readonly ShaderInstance _unshaded;
     private readonly SpriteSystem _sprite;
     /// <summary>Progress &lt; 0: no wind-up bar under the icon.</summary>
-    private readonly List<(Vector2 Pos, SpriteSpecifier Icon, Color Color, float Scale, float Progress)> _icons = new();
+    private readonly List<(Vector2 Pos, SpriteSpecifier Icon, Color Color, float Scale, float Progress, Color Bar)> _icons = new();
 
     public CombatHeadIconOverlay(IEntityManager entMan, IGameTiming timing, IPrototypeManager prototype)
     {
@@ -66,9 +68,9 @@ public sealed partial class CombatHeadIconOverlay : Overlay
     }
 
     /// <summary>Colour of the wind-up fist at <paramref name="progress"/> (0..1).</summary>
-    public static Color FistColor(float progress)
+    public static Color FistColor(float progress, bool shove = false)
     {
-        return Color.InterpolateBetween(FistStartColor, FistEndColor, Math.Clamp(progress, 0f, 1f));
+        return Color.InterpolateBetween(FistStartColor, shove ? ShoveEndColor : FistEndColor, Math.Clamp(progress, 0f, 1f));
     }
 
     /// <summary>Colour of the guard shield; null when no shield is shown.</summary>
@@ -98,7 +100,7 @@ public sealed partial class CombatHeadIconOverlay : Overlay
             if (!bounds.Contains(pos))
                 continue;
 
-            _icons.Add((pos, ShieldIcon, shieldColor.WithAlpha(flash ? block.ParryIconAlpha : block.ShieldIconAlpha), flash ? 1.15f : 1f, -1f));
+            _icons.Add((pos, ShieldIcon, shieldColor.WithAlpha(flash ? block.ParryIconAlpha : block.ShieldIconAlpha), flash ? 1.15f : 1f, -1f, BarColor));
         }
 
         // «Уворот»: a yellow winged foot while the dodge is up and a moment after.
@@ -120,7 +122,7 @@ public sealed partial class CombatHeadIconOverlay : Overlay
             var fade = now < dodge.ActiveUntil
                 ? 1f
                 : 1f - (float) ((now - dodge.ActiveUntil).TotalSeconds / Math.Max(0.01, dodge.IconLinger.TotalSeconds));
-            _icons.Add((pos, DodgeIcon, DodgeColor.WithAlpha(dodge.IconAlpha * Math.Clamp(fade, 0f, 1f)), 1.1f, -1f));
+            _icons.Add((pos, DodgeIcon, DodgeColor.WithAlpha(dodge.IconAlpha * Math.Clamp(fade, 0f, 1f)), 1.1f, -1f, BarColor));
         }
 
         var windups = _entMan.EntityQueryEnumerator<MeleeWindupComponent>();
@@ -147,7 +149,8 @@ public sealed partial class CombatHeadIconOverlay : Overlay
                 : _entMan.TryGetComponent<CombatKickComponent>(user, out var kick) && kick.PendingShieldBash ? ShieldIcon : KickIcon;
             // «Тяжёлая атака»: the same fist, but bigger.
             var scale = windup.PendingKind == MeleeWindupKind.Power ? 1.25f + 0.3f * progress : 1f + 0.2f * progress;
-            _icons.Add((pos, icon, FistColor(progress).WithAlpha(windup.IconAlpha), scale, progress));
+            var shove = windup.PendingKind == MeleeWindupKind.Shove;
+            _icons.Add((pos, icon, FistColor(progress, shove).WithAlpha(windup.IconAlpha), scale, progress, shove ? ShoveEndColor : BarColor));
         }
 
         DrawIcons(handle, args, now);
@@ -163,7 +166,7 @@ public sealed partial class CombatHeadIconOverlay : Overlay
         var eyeRot = args.Viewport.Eye?.Rotation ?? default;
         var rotation = Matrix3Helpers.CreateRotation(-eyeRot);
 
-        foreach (var (pos, icon, color, scale, progress) in _icons)
+        foreach (var (pos, icon, color, scale, progress, bar) in _icons)
         {
             var texture = _sprite.GetFrame(icon, now);
             var world = Matrix3Helpers.CreateTranslation(pos);
@@ -184,7 +187,7 @@ public sealed partial class CombatHeadIconOverlay : Overlay
                 handle.DrawRect(new Box2(left - BarBorder, bottom - BarBorder, left + BarWidth + BarBorder, top + BarBorder),
                     BarBackColor.WithAlpha(color.A * 0.8f));
                 handle.DrawRect(new Box2(left, bottom, left + BarWidth * Math.Clamp(progress, 0f, 1f), top),
-                    BarColor.WithAlpha(color.A));
+                    bar.WithAlpha(color.A));
             }
         }
 

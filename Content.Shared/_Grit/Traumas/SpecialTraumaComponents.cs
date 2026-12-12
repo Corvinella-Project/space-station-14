@@ -19,7 +19,8 @@ public enum SpecialTrauma : byte
     Dislocation,
 
     /// <summary>
-    /// Cut throat (head): constant maximum bleeding, no speech.
+    /// Cut throat (head): constant maximum bleeding, no speech. From a knife during a suffocating grab, or from two
+    /// «Тяжёлая атака» in a row with a knife (<c>PowerKnifeNeckCutSystem</c>).
     /// </summary>
     NeckCut,
 

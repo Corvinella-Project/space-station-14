@@ -5,6 +5,7 @@ using Content.Grit.Shared.Combat.Components;
 using Content.Goobstation.Maths.FixedPoint;
 using Content.Shared.Buckle.Components;
 using Content.Shared.Damage;
+using Content.Shared.Throwing;
 using Robust.Shared.Map;
 using Robust.Shared.Physics;
 using Robust.Shared.Physics.Components;
@@ -17,8 +18,6 @@ public sealed partial class CombatWindupSystem
     private static readonly CombatMomentumComponent DefaultMomentum = new();
 
     public const float DefaultKnockback = 0.2f;
-
-    private const float KnockbackClearance = 0.35f;
 
     private float RelativeMass(EntityUid user, CombatMomentumComponent momentum)
     {
@@ -132,13 +131,20 @@ public sealed partial class CombatWindupSystem
     }
 
     /// <summary>
-    /// Pushes the target away from the attacker, at once (server side). Stops short of walls, tables and other mobs.
+    /// Pushes the target away from the attacker with a short throw (server side), the way a melee-throw weapon does:
+    /// the body glides the whole distance over a few tenths of a second and stops on its own, walls and other
+    /// bodies stop it through normal physics.
     /// </summary>
     /// <remarks>
-    /// One move in one tick: a slide over several ticks reached the victim's own (predicted) client as a step per
-    /// server state, so a moving victim was pushed in jerks.
+    /// The throw is not predicted for anybody (<c>predicted: false</c>): the attacker's client must not predict someone
+    /// else's body, and the victim just receives the velocity from the server. No spin, no sound, no animation, no
+    /// thrower recoil and no pushback on the attacker; nothing is dropped and nothing is damaged by the throw itself.
+    /// <see cref="CombatMomentumComponent.KnockbackSpeed"/> / <see cref="CombatMomentumComponent.ExactKnockbackSpeed"/>
+    /// set how fast the push is (the distance is the same either way): the speed of the throw is worked out so that the
+    /// body, after landing and sliding to a stop under <see cref="CombatMomentumComponent.KnockbackFriction"/>, ends up
+    /// the asked distance away (the throw system's own default friction guess is far too low for a mob on a floor tile).
     /// </remarks>
-    /// <param name="exact">A fixed distance (a countering kick), only if the target can be pushed at all.</param>
+    /// <param name="exact">A fixed distance (a countering kick), only if the target can be pushed at all; thrown faster.</param>
     public void ApplyCombatKnockback(EntityUid user, EntityUid target, float baseDistance, float multiplier = 1f, bool exact = false)
     {
         if (_net.IsClient)
@@ -154,35 +160,32 @@ public sealed partial class CombatWindupSystem
         if (!TryComp(target, out TransformComponent? xform) || xform.Anchored || xform.MapID == MapId.Nullspace)
             return;
 
-        var pos = _transform.GetWorldPosition(xform);
-        var direction = pos - _transform.GetWorldPosition(user);
+        var direction = _transform.GetWorldPosition(xform) - _transform.GetWorldPosition(user);
         if (direction.LengthSquared() < 0.0001f)
             return;
 
-        direction = Vector2.Normalize(direction);
+        var momentum = CompOrNull<CombatMomentumComponent>(user) ?? DefaultMomentum;
+        var speed = exact ? momentum.ExactKnockbackSpeed : momentum.KnockbackSpeed;
+        if (speed <= 0f)
+            return;
 
-        // Stop at walls, tables, other mobs: whatever this body collides with.
-        var allowed = distance;
-        var mask = 0;
-        if (TryComp<FixturesComponent>(target, out var fixtures))
-        {
-            foreach (var fixture in fixtures.Fixtures.Values)
-            {
-                if (fixture.Hard)
-                    mask |= fixture.CollisionMask;
-            }
-        }
+        // A longer throw is already carrying the target (the storm hammer's, a melee-throw weapon's, an earlier push):
+        // a new throw would replace it and cut its flight short, the target would stop early. The bigger one wins.
+        if (TryComp<ThrownItemComponent>(target, out var inFlight) && inFlight.LandTime is { } landTime &&
+            landTime > _timing.CurTime + TimeSpan.FromSeconds(distance / speed))
+            return;
 
-        if (mask != 0)
-        {
-            var ray = new CollisionRay(pos, direction, mask);
-            foreach (var hit in _physics.IntersectRay(xform.MapID, ray, distance + KnockbackClearance, target, false))
-            {
-                allowed = MathF.Min(allowed, MathF.Max(0f, hit.Distance - KnockbackClearance));
-            }
-        }
-
-        if (allowed > 0.001f)
-            _transform.SetWorldPosition(target, pos + direction * allowed);
+        _throwing.TryThrow(target,
+            Vector2.Normalize(direction) * distance,
+            speed,
+            user,
+            pushbackRatio: 0f,
+            friction: momentum.KnockbackFriction,
+            compensateFriction: true,
+            recoil: false,
+            animated: false,
+            playSound: false,
+            doSpin: false,
+            predicted: false);
     }
 }

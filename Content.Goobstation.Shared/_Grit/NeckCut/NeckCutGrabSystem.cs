@@ -154,9 +154,10 @@ public sealed partial class NeckCutGrabSystem : EntitySystem
     }
 
     /// <summary>
-    /// Cuts the throat of the victim and ends the grab (server).
+    /// Cuts the throat of the victim (server). With <paramref name="endGrab"/> (the knife grab) it also ends the grab;
+    /// without it (two power attacks in a row) the grab of the victim, if any, stays as it is.
     /// </summary>
-    public bool TryCutThroat(EntityUid user, EntityUid victim, EntityUid knife)
+    public bool TryCutThroat(EntityUid user, EntityUid victim, EntityUid knife, bool endGrab = true)
     {
         if (IsNeckProtected(victim))
         {
@@ -170,9 +171,12 @@ public sealed partial class NeckCutGrabSystem : EntitySystem
         if (head.Id == default || !_traumas.TryAddTrauma((head.Id, head.Component), SpecialTrauma.NeckCut))
             return false;
 
-        RemComp<LockedKnifeComponent>(knife);
-        if (TryComp<PullableComponent>(victim, out var pullable))
-            _pulling.TryStopPull(victim, pullable, user, ignoreGrab: true);
+        if (endGrab)
+        {
+            RemComp<LockedKnifeComponent>(knife);
+            if (TryComp<PullableComponent>(victim, out var pullable))
+                _pulling.TryStopPull(victim, pullable, user, ignoreGrab: true);
+        }
 
         _popup.PopupEntity(Loc.GetString("trauma-neck-cut-others",
                 ("user", Identity.Entity(user, EntityManager)),

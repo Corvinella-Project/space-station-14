@@ -1,0 +1,445 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Medieval content pack (sprites by RayLig). Admin-spawn only: no recipes, no loadouts.
+
+# Weapons
+
+- type: entity
+  parent: BaseSword
+  id: MedievalSabre
+  name: medieval sabre
+  description: A ceremonial sabre from the Middle Ages, still sharp enough to settle an argument.
+  components:
+  - type: Sprite
+    sprite: _Grit/Medieval/Weapons/medieval_sabre.rsi
+  - type: MeleeWeapon
+    attackRate: 0.90
+    damage:
+      types:
+        Slash: 10
+        Piercing: 5
+    soundHit:
+      path: /Audio/Weapons/bladeslice.ogg
+  - type: DisarmMalus
+
+- type: entity
+  parent: BaseSword
+  id: MedievalSword
+  name: medieval sword
+  description: An ancient war blade.
+  components:
+  - type: Sprite
+    sprite: _Grit/Medieval/Weapons/medieval_sword.rsi
+  - type: MeleeWeapon
+    attackRate: 0.85
+    damage:
+      types:
+        Slash: 15
+    soundHit:
+      path: /Audio/Weapons/bladeslice.ogg
+  - type: Clothing
+    sprite: _Grit/Medieval/Weapons/medieval_sword.rsi
+    slots:
+    - Back
+  - type: DisarmMalus
+
+- type: entity
+  parent: BaseItem
+  id: MedievalWarHammer
+  name: warhammer
+  description: A heavy medieval warhammer. Slow, but every blow counts.
+  components:
+  - type: Sprite
+    sprite: _Grit/Medieval/Weapons/warhammer.rsi
+    state: icon
+  - type: MeleeWeapon
+    attackRate: 0.80
+    wideAnimationRotation: -135
+    damage:
+      types:
+        Blunt: 10
+    soundHit:
+      collection: MetalThud
+  - type: Item
+    size: Large
+  - type: DisarmMalus
+
+- type: entity
+  parent: BaseSword
+  id: DarkRapier
+  name: dark rapier
+  description: A slender black rapier. Its point slips through the gaps in armour.
+  components:
+  - type: Sprite
+    sprite: _Grit/Medieval/Weapons/dark_rapier.rsi
+  - type: MeleeWeapon
+    attackRate: 0.90
+    damage:
+      types:
+        Slash: 15
+        Piercing: 5
+    soundHit:
+      path: /Audio/Weapons/bladeslice.ogg
+  - type: DisarmMalus
+
+# Shields
+
+- type: entity
+  parent: BaseShield
+  id: MetalBucklerMedieval
+  name: metal buckler
+  description: A small round metal shield.
+  components:
+  - type: Sprite
+    sprite: _Grit/Medieval/Shields/metal_buckler.rsi
+    state: icon
+  - type: Item
+    sprite: _Grit/Medieval/Shields/metal_buckler.rsi
+    heldPrefix: buckler
+  - type: Blocking
+    passiveBlockModifier:
+      coefficients:
+        Blunt: 0.95
+        Slash: 0.95
+        Piercing: 0.95
+        Heat: 2
+    activeBlockModifier:
+      coefficients:
+        Blunt: 0.90
+        Slash: 0.90
+        Piercing: 0.90
+        Heat: 2
+      flatReductions:
+        Blunt: 1
+        Slash: 1
+        Piercing: 1
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 100
+      behaviors:
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]
+    - trigger:
+        !type:DamageTrigger
+        damage: 50
+      behaviors:
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalBreak
+      - !type:SpawnEntitiesBehavior
+        spawn:
+          SheetSteel:
+            min: 1
+            max: 1
+
+- type: entity
+  parent: BaseShield
+  id: WoodenRoundShieldMedieval
+  name: wooden round shield
+  description: A big round wooden shield.
+  components:
+  - type: Sprite
+    sprite: _Grit/Medieval/Shields/wooden_round_shield.rsi
+    state: icon
+  - type: Item
+    sprite: _Grit/Medieval/Shields/wooden_round_shield.rsi
+    heldPrefix: shield
+  - type: Blocking
+    passiveBlockModifier:
+      coefficients:
+        Blunt: 0.85
+        Slash: 0.85
+        Piercing: 0.85
+        Heat: 2
+    activeBlockModifier:
+      coefficients:
+        Blunt: 0.80
+        Slash: 0.80
+        Piercing: 0.80
+        Heat: 2
+      flatReductions:
+        Blunt: 1
+        Slash: 1
+        Piercing: 1
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 80
+      behaviors:
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]
+    - trigger:
+        !type:DamageTrigger
+        damage: 40
+      behaviors:
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]
+      - !type:PlaySoundBehavior
+        sound:
+          collection: WoodDestroy
+      - !type:SpawnEntitiesBehavior
+        spawn:
+          MaterialWoodPlank:
+            min: 5
+            max: 5
+
+# Armour
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: ClothingOuterArmorCursedPlate
+  name: cursed plate armor
+  description: Strange plate armor that emits a red haze from the cracks.
+  components:
+  - type: Sprite
+    sprite: _Grit/Medieval/Clothing/cursed_plate_armor.rsi
+  - type: Clothing
+    sprite: _Grit/Medieval/Clothing/cursed_plate_armor.rsi
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.80
+        Slash: 0.75
+        Piercing: 0.90
+  - type: ExplosionResistance
+    damageCoefficient: 0.90
+
+- type: entity
+  parent: ClothingOuterArmorBase
+  id: ClothingOuterArmorRustyBreastPlate
+  name: rusty breastplate
+  description: Just an ordinary rusty medieval breastplate.
+  components:
+  - type: Sprite
+    sprite: _Grit/Medieval/Clothing/rusty_breastplate.rsi
+  - type: Clothing
+    sprite: _Grit/Medieval/Clothing/rusty_breastplate.rsi
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.80
+        Slash: 0.75
+        Piercing: 0.90
+  - type: ExplosionResistance
+    damageCoefficient: 0.95
+
+- type: entity
+  parent: ClothingUniformBase
+  id: ClothingMedievalHauberk
+  name: hauberk
+  description: An ordinary hauberk woven from rings.
+  components:
+  - type: Sprite
+    sprite: _Grit/Medieval/Clothing/hauberk.rsi
+  - type: Clothing
+    sprite: _Grit/Medieval/Clothing/hauberk.rsi
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.95
+        Slash: 0.95
+        Piercing: 0.95
+
+# Helmets
+
+- type: entity
+  parent: ClothingHeadHelmetBase
+  id: ClothingHeadHelmetCursed
+  name: cursed helmet
+  description: A helmet covered with a strange red haze.
+  components:
+  - type: Sprite
+    sprite: _Grit/Medieval/Clothing/cursed_helmet.rsi
+  - type: Clothing
+    sprite: _Grit/Medieval/Clothing/cursed_helmet.rsi
+  - type: IdentityBlocker
+  - type: IngestionBlocker
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.85
+        Slash: 0.85
+        Piercing: 0.90
+
+- type: entity
+  parent: ClothingHeadHelmetBase
+  id: ClothingHeadHelmetCursedOpenMouth
+  name: cursed helmet with open mouth
+  description: A helmet covered with a strange red haze. Its visor is frozen in a silent scream.
+  components:
+  - type: Sprite
+    sprite: _Grit/Medieval/Clothing/cursed_helmet_open_mouth.rsi
+  - type: Clothing
+    sprite: _Grit/Medieval/Clothing/cursed_helmet_open_mouth.rsi
+  - type: IdentityBlocker
+  - type: IngestionBlocker
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.85
+        Slash: 0.85
+        Piercing: 0.95
+
+- type: entity
+  parent: ClothingHeadHelmetBase
+  id: ClothingHeadHelmetRustyHundsgugel
+  name: rusty hundsgugel
+  description: Just a rusty hundsgugel.
+  components:
+  - type: Sprite
+    sprite: _Grit/Medieval/Clothing/rusty_hundsgugel.rsi
+  - type: Clothing
+    sprite: _Grit/Medieval/Clothing/rusty_hundsgugel.rsi
+  - type: IdentityBlocker
+  - type: IngestionBlocker
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.85
+        Slash: 0.85
+        Piercing: 0.85
+
+- type: entity
+  parent: ClothingHeadHelmetBase
+  id: ClothingHeadHelmetRustySallet
+  name: rusty sallet
+  description: Just a rusty sallet.
+  components:
+  - type: Sprite
+    sprite: _Grit/Medieval/Clothing/rusty_sallet.rsi
+  - type: Clothing
+    sprite: _Grit/Medieval/Clothing/rusty_sallet.rsi
+  - type: IdentityBlocker
+  - type: IngestionBlocker
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.85
+        Slash: 0.85
+        Piercing: 0.90
+
+# Gloves and boots
+
+- type: entity
+  parent: ClothingHandsBase
+  id: ClothingHandsGlovesPlateRusty
+  name: rusty gauntlets
+  description: Ancient rusty gauntlets.
+  components:
+  - type: Sprite
+    sprite: _Grit/Medieval/Clothing/rusty_plate_gloves.rsi
+  - type: Clothing
+    sprite: _Grit/Medieval/Clothing/rusty_plate_gloves.rsi
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.95
+        Slash: 0.95
+        Piercing: 0.95
+  - type: FingerprintMask
+
+- type: entity
+  parent: ClothingHandsBase
+  id: ClothingHandsGlovesPlateCursed
+  name: cursed plate gauntlets
+  description: Ancient plate gauntlets covered with a strange red haze.
+  components:
+  - type: Sprite
+    sprite: _Grit/Medieval/Clothing/cursed_plate_gloves.rsi
+  - type: Clothing
+    sprite: _Grit/Medieval/Clothing/cursed_plate_gloves.rsi
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.95
+        Slash: 0.95
+        Piercing: 0.95
+  - type: FingerprintMask
+
+- type: entity
+  parent: ClothingShoesMilitaryBase
+  id: ClothingShoesBootsCursedPlate
+  name: cursed plate boots
+  description: A pair of iron boots with a strange red haze.
+  components:
+  - type: Sprite
+    sprite: _Grit/Medieval/Clothing/cursed_plate_shoes.rsi
+  - type: Clothing
+    sprite: _Grit/Medieval/Clothing/cursed_plate_shoes.rsi
+  - type: FootstepModifier
+    footstepSoundCollection:
+      collection: FootstepSpurs
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.95
+        Slash: 0.95
+        Piercing: 0.95
+
+- type: entity
+  parent: ClothingShoesMilitaryBase
+  id: ClothingShoesBootsRustyPlate
+  name: rusty plate boots
+  description: Just a pair of rusty medieval boots.
+  components:
+  - type: Sprite
+    sprite: _Grit/Medieval/Clothing/rusty_plate_boots.rsi
+  - type: Clothing
+    sprite: _Grit/Medieval/Clothing/rusty_plate_boots.rsi
+  - type: FootstepModifier
+    footstepSoundCollection:
+      collection: FootstepSpurs
+  - type: Armor
+    modifiers:
+      coefficients:
+        Blunt: 0.95
+        Slash: 0.95
+        Piercing: 0.95
+
+# Cloaks
+
+- type: entity
+  parent: ClothingNeckBase
+  id: ClothingNeckCrusaderCloak
+  name: crusader cloak
+  description: A bright white cloak that was often worn by crusaders.
+  components:
+  - type: Sprite
+    sprite: _Grit/Medieval/Clothing/crusader_cloak.rsi
+  - type: Clothing
+    sprite: _Grit/Medieval/Clothing/crusader_cloak.rsi
+
+- type: entity
+  parent: ClothingNeckBase
+  id: ClothingNeckBanditCloakGreen
+  name: green bandit cloak
+  description: A bright green cloak, the kind bandits like to wear.
+  components:
+  - type: Sprite
+    sprite: _Grit/Medieval/Clothing/bandit_cloak_green.rsi
+  - type: Clothing
+    sprite: _Grit/Medieval/Clothing/bandit_cloak_green.rsi
+
+# Combat module: the shields count as combat shields.
+- type: entityPatch
+  id: CombatMedievalShields
+  entities:
+    MetalBucklerMedieval:
+    - type: CombatShield
+      size: Buckler
+    WoodenRoundShieldMedieval:
+    - type: CombatShield
+      size: Round
+
+# Combat module: the warhammer is a two-handed weapon.
+- type: entityPatch
+  id: CombatMedievalWeapons
+  entities:
+    MedievalWarHammer:
+    - type: CombatWeaponClass
+      class: TwoHanded

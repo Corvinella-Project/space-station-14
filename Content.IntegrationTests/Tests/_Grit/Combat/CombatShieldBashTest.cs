@@ -208,7 +208,7 @@ public sealed class CombatShieldBashTest
         {
             var pushed = (Pos(ctx, victim) - start).X;
             TestContext.Out.WriteLine($"counter bash push {pushed:0.00}");
-            Assert.That(pushed, Is.EqualTo(6f).Within(0.5f), "counter bash did not push twice the counter kick (3 tiles)");
+            Assert.That(pushed, Is.EqualTo(6f).Within(1f), "counter bash did not push twice the counter kick (3 tiles)");
         });
         await ctx.Pair.CleanReturnAsync();
     }

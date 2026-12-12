@@ -143,6 +143,17 @@ public sealed partial class CombatWindupSystem
         }
     }
 
+    /// <summary>
+    /// Tests: when set, <see cref="IsResolvingPowerAttack"/> is true for that user. Cleared by the tests themselves.
+    /// </summary>
+    public EntityUid? ForcedPowerUser;
+
+    /// <summary>True while the swing of the user that is being resolved is a «Тяжёлая атака».</summary>
+    public bool IsResolvingPowerAttack(EntityUid user)
+    {
+        return _powerUser == user || ForcedPowerUser == user;
+    }
+
     private float PowerFactor(EntityUid user)
     {
         return _powerUser == user ? _powerMultiplier : 1f;

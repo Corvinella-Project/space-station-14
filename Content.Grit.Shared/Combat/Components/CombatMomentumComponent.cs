@@ -76,6 +76,25 @@ public sealed partial class CombatMomentumComponent : Component
     [DataField, AutoNetworkedField]
     public float KnockbackMaxTargetMass = 400f;
 
+    /// <summary>
+    /// How fast a normal knockback (punch, kick, shove, shield bash) throws the target, in tiles per second.
+    /// Only the speed: the distance is the knockback distance above, friction is compensated for.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public float KnockbackSpeed = 10f;
+
+    /// <summary>
+    /// How fast a pushed mob slows down once it has landed (1 / s), used to work out the throw speed so the push covers
+    /// the asked distance. A standing mob on an ordinary floor tile decays at about 30 (tile friction x 8 x the mob's own
+    /// 2.5); slick or rough floors change the real value a little, the distance then comes out a little longer or shorter.
+    /// </summary>
+    [DataField, AutoNetworkedField]
+    public float KnockbackFriction = 30f;
+
+    /// <summary>The same for the fixed-distance knockbacks of a countering kick / bash: a sharper, faster push.</summary>
+    [DataField, AutoNetworkedField]
+    public float ExactKnockbackSpeed = 14f;
+
     // --- wind-up time by mass ---
 
     /// <summary>Wind-up multiplier = 1 + (mass / baseline - 1) * this. Lighter bodies swing sooner.</summary>

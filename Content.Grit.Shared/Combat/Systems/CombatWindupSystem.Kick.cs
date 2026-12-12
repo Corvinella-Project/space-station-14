@@ -213,6 +213,8 @@ public sealed partial class CombatWindupSystem
     private void ResolveKickInner(EntityUid user, CombatKickComponent kick, MeleeWeaponComponent melee, EntityUid? target,
         EntityCoordinates coordinates, float assistDegrees, bool ground, bool counter, bool bash, float bashStructure)
     {
+        RemComp<PowerKnifeSeriesComponent>(user); // Corvinella - a kick between two power attacks ends the knife series
+
         if (target != null && !CanHitWindupTarget(user, user, melee, target.Value))
             target = null;
 
@@ -258,7 +260,16 @@ public sealed partial class CombatWindupSystem
         DamageSpecifier result;
         try
         {
-            dealt = _damageable.TryChangeDamage(target.Value, damage, out result, origin: user, targetPart: part, canMiss: false);
+            // Corvinella - only the server damages the target: the attacker's client may only be guessing that it is still in reach.
+            if (_net.IsServer)
+            {
+                dealt = _damageable.TryChangeDamage(target.Value, damage, out result, origin: user, targetPart: part, canMiss: false);
+            }
+            else
+            {
+                dealt = false;
+                result = damage;
+            }
         }
         finally
         {
