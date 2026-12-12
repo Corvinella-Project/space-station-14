@@ -111,7 +111,8 @@ namespace Content.Client.Hands
                         var stateName = comboEv.AttackTypes[i] == ComboAttackType.Heavy
                             ? "harmlight"
                             : comboEv.AttackTypes[i].ToString().ToLower();
-                        if (!rsiActual.TryGetState(stateName, out var state))
+                        if (!rsiActual.TryGetState(stateName, out var state)
+                            && !_resourceCache.GetResource<RSIResource>(GritComboAttackRsi).RSI.TryGetState(stateName, out state)) // Corvinella
                             continue;
 
                         var texture = state.Frame0;

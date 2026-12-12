@@ -31,6 +31,7 @@ public enum ComboAttackType : byte
     Disarm,
     Grab,
     Hug,
+    Kick, // Corvinella - the «Пинок» key
     Heavy, // Corvinella - «Тяжёлая атака» (a harm that was a power attack); a combo step asking for Harm takes it too
 }
 

@@ -125,7 +125,7 @@ public sealed partial class CombatHeadIconOverlay : Overlay
             var pulse = 1f + 0.08f * MathF.Sin((float) now.TotalSeconds * 14f);
             var crackle = 0.82f + 0.18f * MathF.Abs(MathF.Sin((float) now.TotalSeconds * 37f));
             var color = Color.InterpolateBetween(ChargedShieldColorA, ChargedShieldColorB, crackle).WithAlpha(0.95f);
-            _icons.Add((pos, ChargedShieldIcon, color, pulse, -1f));
+            _icons.Add((pos, ChargedShieldIcon, color, pulse, -1f, BarColor));
         }
 
         // «Уворот»: a yellow winged foot while the dodge is up and a moment after.
@@ -137,7 +137,7 @@ public sealed partial class CombatHeadIconOverlay : Overlay
             {
                 var heldPos = _transform.GetWorldPosition(xform);
                 if (bounds.Contains(heldPos))
-                    _icons.Add((heldPos, DodgeIcon, HeldDodgeColor.WithAlpha(Math.Max(dodge.IconAlpha, 0.9f)), 1.1f, -1f));
+                    _icons.Add((heldPos, DodgeIcon, HeldDodgeColor.WithAlpha(Math.Max(dodge.IconAlpha, 0.9f)), 1.1f, -1f, BarColor));
                 continue;
             }
 

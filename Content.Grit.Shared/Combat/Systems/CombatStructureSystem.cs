@@ -64,6 +64,20 @@ public sealed partial class CombatStructureSystem : EntitySystem
         return Math.Clamp(comp.BaseStructure * (1f + relative * comp.MassFactor), comp.MinStructure, comp.MaxStructure);
     }
 
+    /// <summary>Sets (or with null clears) a fixed body maximum that ignores the mass. Keeps the missing share.</summary>
+    public void SetFixedMax(EntityUid uid, float? max, CombatStructureComponent? comp = null)
+    {
+        if (!Resolve(uid, ref comp, false) || comp.FixedMax == max)
+            return;
+
+        var fraction = GetFraction(uid, comp);
+        comp.FixedMax = max;
+        var newMax = GetMax(uid, comp);
+        comp.Drained = MathF.Max(0f, (1f - fraction) * newMax);
+        comp.RegenStart = _timing.CurTime;
+        Dirty(uid, comp);
+    }
+
     /// <summary>Maximum «Стойкость»: the body's own plus the held shield's and the worn exoskeleton's bonus.</summary>
     public float GetMax(EntityUid uid, CombatStructureComponent? comp = null)
     {

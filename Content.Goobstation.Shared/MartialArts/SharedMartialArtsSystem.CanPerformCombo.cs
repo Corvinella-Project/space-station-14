@@ -80,7 +80,7 @@ public partial class SharedMartialArtsSystem
         }
 
         component.CurrentTarget = args.Target;
-        component.ResetTime = _timing.CurTime + TimeSpan.FromSeconds(5);
+        component.ResetTime = _timing.CurTime + component.ResetDelay; // Corvinella - ResetDelay
         // Corvinella - the combat code may record the attack as something more specific (a power attack).
         var recordEv = new ComboRecordAttackEvent(uid, args.Target, args.Type);
         RaiseLocalEvent(uid, ref recordEv, true);
