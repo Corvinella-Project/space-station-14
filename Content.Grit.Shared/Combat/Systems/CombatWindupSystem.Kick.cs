@@ -3,6 +3,7 @@
 using Content.Grit.Shared.Combat.Components;
 using Content.Goobstation.Common.MartialArts;
 using Content.Goobstation.Maths.FixedPoint;
+using Content.Shared._Grit.Combat;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared.Damage;
 using Content.Shared.Database;
@@ -214,8 +215,6 @@ public sealed partial class CombatWindupSystem
     private void ResolveKickInner(EntityUid user, CombatKickComponent kick, MeleeWeaponComponent melee, EntityUid? target,
         EntityCoordinates coordinates, float assistDegrees, bool ground, bool counter, bool bash, float bashStructure)
     {
-        RemComp<PowerKnifeSeriesComponent>(user); // Corvinella - a kick between two power attacks ends the knife series
-
         if (target != null && !CanHitWindupTarget(user, user, melee, target.Value))
             target = null;
 
@@ -260,7 +259,7 @@ public sealed partial class CombatWindupSystem
             // Arts can send the kick elsewhere («Головоруб»: into the head).
             var partEv = new CombatGetKickPartEvent(user, target.Value, ground, KickPart(ground));
             RaiseLocalEvent(user, ref partEv);
-            part = partEv.Part;
+            part = TargetPartValidation.Sanitize(partEv.Part, KickPart(ground));
         }
 
         if (_block.IsBlocking(target.Value))
@@ -270,16 +269,7 @@ public sealed partial class CombatWindupSystem
         DamageSpecifier result;
         try
         {
-            // Corvinella - only the server damages the target: the attacker's client may only be guessing that it is still in reach.
-            if (_net.IsServer)
-            {
-                dealt = _damageable.TryChangeDamage(target.Value, damage, out result, origin: user, targetPart: part, canMiss: false);
-            }
-            else
-            {
-                dealt = false;
-                result = damage;
-            }
+            dealt = _damageable.TryChangeDamage(target.Value, damage, out result, origin: user, targetPart: part, canMiss: false);
         }
         finally
         {
