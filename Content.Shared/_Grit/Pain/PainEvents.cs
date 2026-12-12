@@ -6,6 +6,14 @@ using Content.Shared._Shitmed.Targeting;
 namespace Content.Shared._Grit.Pain;
 
 /// <summary>
+/// Corvinella - raised on a body (server) when its general pain rose by at least
+/// <see cref="PainStateSystem.BlackoutSpikeMin"/> in one recalculation: a blow, a damage event, a pain addition.
+/// Not raised for the pain coming back from a painkiller wearing off or from the pain immunity ending.
+/// </summary>
+[ByRefEvent]
+public readonly record struct PainSpikeEvent(FixedPoint2 Amount);
+
+/// <summary>
 /// Corvinella - raised on a body (server and client) after its limb pain was recalculated, for every limb whose
 /// pain or threshold changed.
 /// </summary>

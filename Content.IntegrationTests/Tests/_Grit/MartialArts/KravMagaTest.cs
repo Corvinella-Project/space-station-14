@@ -314,6 +314,108 @@ public sealed class KravMagaTest
     }
 
     [Test]
+    public async Task PainSeriesRampsAndResets()
+    {
+        var (pair, map) = await Setup();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var timing = server.ResolveDependency<IGameTiming>();
+        var user = await KravFighter(pair, map);
+        EntityUid victim = default;
+        await server.WaitPost(() => victim = Mob(pair, map, new Vector2(1, 0)));
+
+        void Series()
+        {
+            foreach (var type in new[] { ComboAttackType.Grab, ComboAttackType.Harm, ComboAttackType.Grab, ComboAttackType.Harm })
+                entMan.EventBus.RaiseLocalEvent(user, new ComboAttackPerformedEvent(user, victim, user, type));
+        }
+
+        await server.WaitAssertion(() =>
+        {
+            entMan.EnsureComponent<TargetingComponent>(user).Target = TargetBodyPart.Chest;
+            var krav = entMan.GetComponent<KravMagaActiveComponent>(user);
+            Series();
+            Assert.That(krav.LastSeriesPain, Is.EqualTo(20f).Within(0.01f));
+            Series();
+            Assert.That(krav.LastSeriesPain, Is.EqualTo(25f).Within(0.01f));
+            Series();
+            Assert.That(krav.LastSeriesPain, Is.EqualTo(30f).Within(0.01f));
+        });
+
+        // 10 s later: still inside the window, and the timer is restarted by the new series.
+        await pair.RunTicksSync((int) (10 / timing.TickPeriod.TotalSeconds));
+        await server.WaitAssertion(() =>
+        {
+            var krav = entMan.GetComponent<KravMagaActiveComponent>(user);
+            Series();
+            Assert.That(krav.LastSeriesPain, Is.EqualTo(35f).Within(0.01f));
+            Assert.That(krav.SeriesExpires - timing.CurTime, Is.EqualTo(TimeSpan.FromSeconds(15)).Within(TimeSpan.FromSeconds(0.1)));
+        });
+
+        // 10 s again: 20 s since the first one, but only 10 s since the last one.
+        await pair.RunTicksSync((int) (10 / timing.TickPeriod.TotalSeconds));
+        await server.WaitAssertion(() =>
+        {
+            var krav = entMan.GetComponent<KravMagaActiveComponent>(user);
+            Series();
+            Assert.That(krav.LastSeriesPain, Is.EqualTo(40f).Within(0.01f), "no cap, every series inside 15 s adds 5");
+        });
+
+        await pair.RunTicksSync((int) (16 / timing.TickPeriod.TotalSeconds));
+        await server.WaitAssertion(() =>
+        {
+            var krav = entMan.GetComponent<KravMagaActiveComponent>(user);
+            Series();
+            Assert.That(krav.LastSeriesPain, Is.EqualTo(20f).Within(0.01f), "15 s without a series: back to the base pain");
+            Assert.That(new KravMagaPainSeriesPerformedEvent().PainGrowth, Is.EqualTo(5f));
+            Assert.That(new KravMagaPainSeriesPerformedEvent().PainGrowthWindow, Is.EqualTo(TimeSpan.FromSeconds(15)));
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task PainSeriesDamageWeakenedByAttackerPain()
+    {
+        var (pair, map) = await Setup();
+        var server = pair.Server;
+        var entMan = server.EntMan;
+        var user = await KravFighter(pair, map);
+        EntityUid healthy = default;
+        EntityUid hurt = default;
+        await server.WaitPost(() =>
+        {
+            healthy = Mob(pair, map, new Vector2(1, 0));
+            hurt = Mob(pair, map, new Vector2(2, 0));
+        });
+
+        FixedPoint2 SeriesBlunt(EntityUid victim)
+        {
+            var before = PartBlunt(pair, victim, BodyPartType.Chest);
+            foreach (var type in new[] { ComboAttackType.Grab, ComboAttackType.Harm, ComboAttackType.Grab, ComboAttackType.Harm })
+                entMan.EventBus.RaiseLocalEvent(user, new ComboAttackPerformedEvent(user, victim, user, type));
+            return PartBlunt(pair, victim, BodyPartType.Chest) - before;
+        }
+
+        await server.WaitAssertion(() =>
+        {
+            entMan.EnsureComponent<TargetingComponent>(user).Target = TargetBodyPart.Chest;
+            var normal = SeriesBlunt(healthy);
+            Assert.That(normal, Is.GreaterThan(FixedPoint2.Zero));
+
+            // The attacker in the pain state 2 (-30%).
+            entMan.System<BodyPainSystem>().SetOrganPain(user, 170);
+            var states = entMan.System<Content.Server._Grit.Pain.PainStatesSystem>();
+            states.Evaluate((user, entMan.GetComponent<PainComponent>(user)));
+            Assert.That(states.GetState(user), Is.EqualTo(2));
+            var weakened = SeriesBlunt(hurt);
+            Assert.That(weakened.Float(), Is.EqualTo(normal.Float() * 0.7f).Within(0.1f), "the combo damage is 30% lower");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
     public async Task CombosAndAbilities()
     {
         var (pair, map) = await Setup();

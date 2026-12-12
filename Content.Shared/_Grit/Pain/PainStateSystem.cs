@@ -2,9 +2,13 @@
 
 using System.Numerics;
 using Content.Goobstation.Maths.FixedPoint;
+using Content.Shared.Damage;
+using Content.Shared.Damage.Prototypes;
 using Content.Shared.Popups;
 using Content.Shared.Standing;
 using Content.Shared.Stunnable;
+using Content.Shared.Weapons.Melee.Events;
+using Robust.Shared.Prototypes;
 
 namespace Content.Shared._Grit.Pain;
 
@@ -30,6 +34,41 @@ public sealed class PainStateSystem : EntitySystem
     public static readonly float[] Dizziness = { 0f, 0.15f, 0.3f, 0.45f };
 
     /// <summary>
+    /// Multiplier of the outgoing melee damage (unarmed, melee weapons and martial arts combos) of every state:
+    /// -10% in the state 1, -30% in the state 2, -50% in the state 3.
+    /// </summary>
+    public static readonly float[] MeleeDamageMultiplier = { 1f, 0.9f, 0.7f, 0.5f };
+
+    /// <summary>
+    /// A single increase of the general pain of at least this much (with the general pain at 80 or more) adds to the
+    /// chance of the blackout of the current level, see <see cref="BlackoutBonus"/>.
+    /// </summary>
+    public static readonly FixedPoint2 BlackoutSpikeMin = 20;
+
+    /// <summary>
+    /// Bonus to the blackout chance of a single pain increase: 5% from 20 and 5% more for every full 10 above 20
+    /// (20-29: +5%, 30-39: +10%, 40-49: +15% ...), no cap here (the total chance is capped at 100%).
+    /// </summary>
+    public static float BlackoutBonus(FixedPoint2 spike)
+    {
+        if (spike < BlackoutSpikeMin)
+            return 0f;
+
+        var steps = (int) MathF.Floor((spike - BlackoutSpikeMin).Float() / 10f);
+        return 0.05f * (1 + steps);
+    }
+
+    /// <summary>
+    /// «Лёгкий шок»: a single increase of the general pain by this much knocks the body down and stuns it.
+    /// </summary>
+    public static readonly FixedPoint2 LightShockThreshold = 50;
+
+    /// <summary>
+    /// How long the light shock keeps the body down and stunned.
+    /// </summary>
+    public static readonly TimeSpan LightShockTime = TimeSpan.FromSeconds(7);
+
+    /// <summary>
     /// Period of the movement sway in the disorientation.
     /// </summary>
     public const float SwayPeriod = 2.5f;
@@ -40,6 +79,41 @@ public sealed class PainStateSystem : EntitySystem
 
         SubscribeLocalEvent<PainCrawlComponent, StandUpAttemptEvent>(OnStandUpAttempt);
         SubscribeLocalEvent<PainCrawlComponent, StandAttemptEvent>(OnStandAttempt);
+        SubscribeLocalEvent<MeleeHitEvent>(OnMeleeHit);
+    }
+
+    /// <summary>
+    /// Multiplier of the melee damage the body deals while in pain, 1 without a pain state.
+    /// </summary>
+    public float GetMeleeDamageMultiplier(EntityUid user)
+    {
+        var state = GetState(user);
+        return state < MeleeDamageMultiplier.Length ? MeleeDamageMultiplier[state] : MeleeDamageMultiplier[^1];
+    }
+
+    /// <summary>
+    /// The damage of a martial arts combo (or any other direct attack) of <paramref name="user"/>, weakened by his pain.
+    /// </summary>
+    public DamageSpecifier ApplyMeleePenalty(EntityUid user, DamageSpecifier damage)
+    {
+        var multiplier = GetMeleeDamageMultiplier(user);
+        return multiplier < 1f ? damage * multiplier : damage;
+    }
+
+    private void OnMeleeHit(MeleeHitEvent args)
+    {
+        var multiplier = GetMeleeDamageMultiplier(args.User);
+        if (multiplier >= 1f)
+            return;
+
+        var coefficients = new Dictionary<ProtoId<DamageTypePrototype>, float>();
+        foreach (var type in args.BaseDamage.DamageDict.Keys)
+            coefficients[type] = multiplier;
+        foreach (var type in args.BonusDamage.DamageDict.Keys)
+            coefficients[type] = multiplier;
+
+        if (coefficients.Count > 0)
+            args.ModifiersList.Add(new DamageModifierSet { Coefficients = coefficients });
     }
 
     /// <summary>

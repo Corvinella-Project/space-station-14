@@ -67,6 +67,7 @@ public sealed partial class DragonRageSystem : EntitySystem
     [Dependency] private INetManager _net = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private SharedMartialArtsSystem _martialArts = default!;
+    [Dependency] private PainStateSystem _painStates = default!;
     [Dependency] private MobThresholdSystem _thresholds = default!;
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private SoftCritSystem _softCrit = default!;
@@ -739,6 +740,7 @@ public sealed partial class DragonRageSystem : EntitySystem
         damage.DamageDict.Add(type, amount);
         if (TryComp<DragonRageComponent>(user, out var rage))
             damage.ArmorPenetration = rage.ArmorPenetration;
+        damage = _painStates.ApplyMeleePenalty(user, damage);
         _damageable.TryChangeDamage(target, damage, origin: user, targetPart: part, canMiss: false);
     }
 

@@ -680,6 +680,7 @@ public abstract partial class SharedMartialArtsSystem : EntitySystem
             damage = DamageSpecifier.ApplyModifierSet(damage, modifierSet);
         }
         damage = ApplyGritTrade(ent, damage); // Corvinella
+        damage = _gritPainStates.ApplyMeleePenalty(ent, damage); // Corvinella
         _damageable.TryChangeDamage(target,
             damage,
             origin: ent,

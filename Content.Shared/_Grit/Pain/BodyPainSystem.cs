@@ -176,7 +176,7 @@ public sealed partial class BodyPainSystem : EntitySystem
             return;
 
         comp.OrganPain = pain;
-        Recalculate((body, comp));
+        Recalculate((body, comp), allowSpike: false);
     }
 
     /// <summary>
@@ -199,7 +199,7 @@ public sealed partial class BodyPainSystem : EntitySystem
             return;
 
         comp.TraumaPain = pain;
-        Recalculate((body, comp));
+        Recalculate((body, comp), allowSpike: false);
     }
 
     /// <summary>
@@ -303,9 +303,17 @@ public sealed partial class BodyPainSystem : EntitySystem
     /// Recomputes limb pain, thresholds and the general pain from the stored raw input.
     /// </summary>
     /// <param name="writeNerveSystem">Write the general pain into the nerve system (periodic refresh).</param>
-    public FixedPoint2 Recalculate(Entity<PainComponent> ent, bool writeNerveSystem = true)
+    /// <param name="allowSpike">
+    /// Raise <see cref="PainSpikeEvent"/> when the general pain rose a lot. Off for the constant pain of organs and
+    /// traumas (a state, not a blow) and for gain changes (the painkiller implant).
+    /// </param>
+    public FixedPoint2 Recalculate(Entity<PainComponent> ent, bool writeNerveSystem = true, bool allowSpike = true)
     {
         var comp = ent.Comp;
+        var wasIgnored = comp.Ignored; // Corvinella light shock
+        var wasGeneral = comp.GeneralPain;
+        var suppressionDropped = comp.PreviousSuppression > comp.Suppression;
+        comp.PreviousSuppression = comp.Suppression;
         var ignored = IsPainIgnored(ent);
         var limbs = new Dictionary<TargetBodyPart, FixedPoint2>();
         UpdateRelief(ent);
@@ -381,6 +389,14 @@ public sealed partial class BodyPainSystem : EntitySystem
         {
             var copy = ev;
             RaiseLocalEvent(ent, ref copy);
+        }
+
+        // Light shock and the blackout bonus: a big single increase of the general pain.
+        if (_net.IsServer && allowSpike && !wasIgnored && !ignored && !suppressionDropped
+            && general - wasGeneral >= PainStateSystem.BlackoutSpikeMin)
+        {
+            var spike = new PainSpikeEvent(general - wasGeneral);
+            RaiseLocalEvent(ent, ref spike);
         }
 
         return general;

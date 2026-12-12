@@ -70,7 +70,7 @@ public sealed class PainkillerImplantSystem : EntitySystem
         }
 
         if (TryComp<PainComponent>(body, out var pain))
-            _pain.Recalculate((body, pain));
+            _pain.Recalculate((body, pain), allowSpike: false);
     }
 
     /// <summary>

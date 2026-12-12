@@ -268,6 +268,8 @@ public sealed class CombatStructureTest
         await ctx.Pair.Server.WaitPost(() =>
         {
             (att, def) = SpawnFacing(ctx);
+            // The hit lands on a random part: its pain (a light shock, 50 at once) must not stun the blocker.
+            ctx.EntMan.AddComponent<Content.Shared._Grit.Pain.PainImmuneComponent>(def); // Corvinella
             Assert.That(ctx.Structure.GetDrainMultiplier(def), Is.EqualTo(1f).Within(0.001f));
 
             // 60 Brute -> x1.2.

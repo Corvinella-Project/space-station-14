@@ -61,6 +61,7 @@ public sealed partial class KravMagaSystem : EntitySystem
     [Dependency] private AlertsSystem _alerts = default!;
     [Dependency] private CombatWindupSystem _windup = default!;
     [Dependency] private BodyPainSystem _bodyPain = default!;
+    [Dependency] private PainStateSystem _painStates = default!;
     [Dependency] private PainSystem _pain = default!;
     [Dependency] private ConsciousnessSystem _consciousness = default!;
     [Dependency] private SharedBodySystem _body = default!;
@@ -486,7 +487,17 @@ public sealed partial class KravMagaSystem : EntitySystem
 
         var part = CompOrNull<TargetingComponent>(ent)?.Target ?? TargetBodyPart.Chest;
         DamagePart(target, ent, args.Blunt, part);
-        AddGeneralPain(target, args.Pain, Settings(ent.Comp));
+
+        // Every series inside the window of the previous one hurts more: +PainGrowth for each one before it.
+        var now = _timing.CurTime;
+        if (now > ent.Comp.SeriesExpires)
+            ent.Comp.SeriesStacks = 0;
+
+        var pain = args.Pain + args.PainGrowth * ent.Comp.SeriesStacks;
+        ent.Comp.LastSeriesPain = pain;
+        ent.Comp.SeriesStacks++;
+        ent.Comp.SeriesExpires = now + args.PainGrowthWindow;
+        AddGeneralPain(target, pain, Settings(ent.Comp));
         ComboPopup(ent, target, args.Name);
     }
 
@@ -960,7 +971,7 @@ public sealed partial class KravMagaSystem : EntitySystem
 
     private void DamagePart(EntityUid target, EntityUid user, float amount, TargetBodyPart part)
     {
-        var damage = new DamageSpecifier(_proto.Index(BluntType), amount);
+        var damage = _painStates.ApplyMeleePenalty(user, new DamageSpecifier(_proto.Index(BluntType), amount));
         _damageable.TryChangeDamage(target, damage, origin: user, targetPart: part, canMiss: false);
     }
 

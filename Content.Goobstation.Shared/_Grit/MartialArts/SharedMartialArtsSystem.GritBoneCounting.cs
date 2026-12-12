@@ -4,6 +4,7 @@ using System;
 using Content.Goobstation.Common.MartialArts;
 using Content.Goobstation.Shared._Grit.MartialArts;
 using Content.Goobstation.Shared.MartialArts.Components;
+using Content.Shared._Grit.Pain;
 using Content.Shared._Grit.Traumas;
 using Content.Shared._Shitmed.Medical.Surgery.Traumas;
 using Content.Shared._Shitmed.Medical.Surgery.Traumas.Components;
@@ -32,6 +33,7 @@ namespace Content.Goobstation.Shared.MartialArts;
 public abstract partial class SharedMartialArtsSystem
 {
     [Dependency] private SpecialTraumaSystem _gritTraumas = default!;
+    [Dependency] private PainStateSystem _gritPainStates = default!;
     [Dependency] private OrdinaryDamageTraumaSystem _gritOrdinaryTraumas = default!;
 
     private const string GritBlunt = "Blunt";
@@ -282,6 +284,7 @@ public abstract partial class SharedMartialArtsSystem
         }
 
         damage = ApplyGritTrade(ent, damage);
+        damage = _gritPainStates.ApplyMeleePenalty(ent, damage);
 
         // The damage of the combo itself doesn't roll the chances of ordinary damage: the combo has its own.
         var suppressRolls = _gritOrdinaryTraumas.SuppressRolls;

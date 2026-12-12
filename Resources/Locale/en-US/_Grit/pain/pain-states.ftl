@@ -6,3 +6,5 @@ pain-state-episode = Your vision darkens, the world swims and slips from under y
 pain-state-sprint-fall = You try to break into a run, but the pain buckles your legs!
 pain-state-drop = Your fingers cramp with pain and everything falls from your hands!
 pain-state-cant-stand = The pain won't let you get up.
+
+pain-light-shock = The pain shoots through your whole body so sharply that everything flashes white, and you collapse, unable to move!

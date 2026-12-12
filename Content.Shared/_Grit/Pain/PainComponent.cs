@@ -54,6 +54,12 @@ public sealed partial class PainComponent : Component
     [ViewVariables]
     public FixedPoint2 Suppression;
 
+    /// <summary>
+    /// Suppression at the previous recalculation: a painkiller wearing off brings the pain back, that is not a new blow.
+    /// </summary>
+    [ViewVariables]
+    public FixedPoint2 PreviousSuppression;
+
     [ViewVariables]
     public FixedPoint2 OtherPain;
 
@@ -147,9 +153,9 @@ public sealed partial class PainComponent : Component
     [DataField]
     public Dictionary<PainThresholdTypes, PainBlackout> Blackouts = new()
     {
-        { PainThresholdTypes.Agony, new PainBlackout { Chance = 0.15f, Duration = TimeSpan.FromSeconds(10) } },
-        { PainThresholdTypes.PainShock, new PainBlackout { Chance = 0.30f, Duration = TimeSpan.FromSeconds(20) } },
-        { PainThresholdTypes.PainShockAndAgony, new PainBlackout { Chance = 0.60f, Duration = TimeSpan.FromSeconds(50) } },
+        { PainThresholdTypes.Agony, new PainBlackout { Chance = 0.20f, Duration = TimeSpan.FromSeconds(10) } },
+        { PainThresholdTypes.PainShock, new PainBlackout { Chance = 0.40f, Duration = TimeSpan.FromSeconds(20) } },
+        { PainThresholdTypes.PainShockAndAgony, new PainBlackout { Chance = 0.70f, Duration = TimeSpan.FromSeconds(50) } },
     };
 
     /// <summary>
@@ -157,6 +163,44 @@ public sealed partial class PainComponent : Component
     /// </summary>
     [ViewVariables]
     public int BlackoutCount;
+
+    /// <summary>
+    /// Number of comas of the maximal pain this body had (server, debugging and tests).
+    /// </summary>
+    [ViewVariables]
+    public int ComaCount;
+
+    /// <summary>
+    /// The coma of the maximal pain was started and the general pain has not dropped below the cap since (server):
+    /// one coma for one reaching of the cap.
+    /// </summary>
+    [ViewVariables]
+    public bool ComaLatched;
+
+    /// <summary>
+    /// When the running coma of the maximal pain ends (server); no new coma starts before.
+    /// </summary>
+    [ViewVariables]
+    public TimeSpan ComaEnd;
+
+    /// <summary>
+    /// Number of blackout chance rolls made for this body (server, debugging and tests).
+    /// </summary>
+    [ViewVariables]
+    public int BlackoutRolls;
+
+    /// <summary>
+    /// Bonus to the next blackout roll from a big single pain increase (server): taken by the reflex roll if one
+    /// fires for the same increase, otherwise rolled on its own at <see cref="SpikeDue"/> for <see cref="SpikeLevel"/>.
+    /// </summary>
+    [ViewVariables]
+    public float SpikeBonus;
+
+    [ViewVariables]
+    public PainThresholdTypes SpikeLevel;
+
+    [ViewVariables]
+    public TimeSpan SpikeDue;
 }
 
 /// <summary>

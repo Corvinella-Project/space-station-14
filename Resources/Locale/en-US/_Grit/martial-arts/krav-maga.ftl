@@ -13,4 +13,4 @@ krav-maga-armed-reload = Reloading.
 krav-maga-reload-done = You reload in an instant.
 krav-maga-reload-nothing = Nothing to reload with.
 alerts-grit-krav-maga-mastery-name = Counter Mastery
-alerts-grit-krav-maga-mastery-desc = Each counterattack inflicts 50% more pain than the last. The chain resets after 15 seconds without a counter.
+alerts-grit-krav-maga-mastery-desc = Each counterattack in a row inflicts more pain. A pause resets the chain.

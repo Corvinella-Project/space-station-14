@@ -149,6 +149,17 @@ public sealed partial class KravMagaActiveComponent : Component
     [ViewVariables]
     public float LastMasteryPain;
 
+    /// <summary>«Серия боли» performed in the current chain (server only): each one inside the window hurts more.</summary>
+    [ViewVariables]
+    public int SeriesStacks;
+
+    [ViewVariables]
+    public TimeSpan SeriesExpires;
+
+    /// <summary>General pain of the last «Серия боли» (for tests and admins).</summary>
+    [ViewVariables]
+    public float LastSeriesPain;
+
     /// <summary>The picked ability: only the last one picked works.</summary>
     [DataField, AutoNetworkedField]
     public KravMagaAbility Armed;
@@ -254,6 +265,14 @@ public sealed partial class KravMagaPainSeriesPerformedEvent : BaseKravMagaCombo
 {
     [DataField]
     public float Pain = 20f;
+
+    /// <summary>Extra pain for every series done before it inside <see cref="PainGrowthWindow"/>, no cap.</summary>
+    [DataField]
+    public float PainGrowth = 5f;
+
+    /// <summary>The window of the chain: each new series restarts it.</summary>
+    [DataField]
+    public TimeSpan PainGrowthWindow = TimeSpan.FromSeconds(15);
 
     [DataField]
     public float Blunt = 5f;
