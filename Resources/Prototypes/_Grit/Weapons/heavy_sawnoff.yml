@@ -69,6 +69,10 @@
     cycleable: false # alt-click and the menu break the gun open, Z doesn't rack a pump
     soundInsert: /Audio/Weapons/Guns/MagIn/shotgun_insert.ogg
   - type: BreakAction
+  - type: ContainerContainer
+    containers:
+      ballistic-ammo: !type:Container
+        ents: []
   - type: Appearance
   - type: GenericVisualizer
     visuals:
