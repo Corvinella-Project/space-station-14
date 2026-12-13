@@ -28,6 +28,7 @@ using Content.Shared.Hands.EntitySystems;
 using Content.Shared.IdentityManagement;
 using Content.Shared.Inventory.VirtualItem;
 using Content.Shared.Item;
+using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.MouseRotator;
 using Content.Shared.Movement.Components;
@@ -44,6 +45,7 @@ using Content.Shared.Weapons.Hitscan.Systems;
 using Content.Shared.Weapons.Ranged.Components;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
+using Robust.Shared.Containers;
 using Robust.Shared.Map;
 using Robust.Shared.Network;
 using Robust.Shared.Prototypes;
@@ -79,6 +81,8 @@ public sealed partial class BoardingCombatSystem : EntitySystem
     [Dependency] private PullingSystem _pulling = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
+    [Dependency] private SharedSprintingSystem _sprinting = default!;
+    [Dependency] private SharedContainerSystem _container = default!;
 
     public static readonly ProtoId<TagPrototype> SabreTag = "CaptainSabre";
     public static readonly ProtoId<TagPrototype> PistolTag = "WeaponAntiqueLaser";
@@ -159,7 +163,9 @@ public sealed partial class BoardingCombatSystem : EntitySystem
         return spilled;
     }
 
-    private bool TryGetComboTarget(EntityUid uid, out EntityUid target)
+    /// <summary>The victim of the finished combo; the series is spent either way. A dead victim gets nothing,
+    /// unless <paramref name="allowDead"/>.</summary>
+    private bool TryGetComboTarget(EntityUid uid, out EntityUid target, bool allowDead = false)
     {
         target = default;
         if (!TryComp<CanPerformComboComponent>(uid, out var combo) || combo.CurrentTarget is not { } current)
@@ -168,7 +174,13 @@ public sealed partial class BoardingCombatSystem : EntitySystem
         combo.LastAttacks.Clear();
         Dirty(uid, combo);
         target = current;
-        return !TerminatingOrDeleted(target);
+        return !TerminatingOrDeleted(target) && (allowDead || !_mobState.IsDead(target));
+    }
+
+    /// <summary>The sabre or the antique laser pistol.</summary>
+    public bool IsArtWeapon(EntityUid? item)
+    {
+        return IsSabre(item) || IsPistol(item);
     }
 
     private void ComboPopup(EntityUid user, EntityUid target, LocId name)
@@ -267,11 +279,30 @@ public sealed partial class BoardingCombatSystem : EntitySystem
                 _ => null,
             };
         }
+
+        // One wide swing is one step: the first victim of the swing counts, the others of the same swing don't.
+        if (args.Step is not (ComboAttackType.SwordWide or ComboAttackType.PistolWide))
+            return;
+
+        var tick = _timing.CurTick;
+        if (ent.Comp.LastWideTick == tick
+            && ent.Comp.LastWideWeapon == args.Weapon
+            && ent.Comp.LastWideTarget != args.Target)
+        {
+            args.Step = null;
+            args.Skip = true;
+            return;
+        }
+
+        ent.Comp.LastWideTick = tick;
+        ent.Comp.LastWideWeapon = args.Weapon;
+        ent.Comp.LastWideTarget = args.Target;
     }
 
     private void OnAttackPerformed(Entity<GritBoardingCombatComponent> ent, ref ComboAttackPerformedEvent args)
     {
-        if (args.Type == ComboAttackType.Grab && args.Target != ent.Owner)
+        // Only a grab that the series can count (a mob, not yourself).
+        if (args.Type == ComboAttackType.Grab && args.Target != ent.Owner && HasComp<MobStateComponent>(args.Target))
             ent.Comp.GrabStepTarget = args.Target;
     }
 
@@ -299,6 +330,11 @@ public sealed partial class BoardingCombatSystem : EntitySystem
             return;
 
         args.Handled = true;
+
+        // Learned the art mid-sprint: the key-up no longer reaches the sprint, so end it here.
+        if (TryComp<SprinterComponent>(ent, out var sprinter) && sprinter.IsSprinting)
+            _sprinting.ToggleSprint(ent, sprinter, false);
+
         if (args.Down && _net.IsServer)
             TryDash(ent);
     }
@@ -313,6 +349,7 @@ public sealed partial class BoardingCombatSystem : EntitySystem
             || !_blocker.CanMove(uid)
             || TryComp<PullableComponent>(uid, out var pullable) && pullable.BeingPulled
             || TryComp<StaminaComponent>(uid, out var stamina) && stamina.Critical
+            || _container.IsEntityOrParentInContainer(uid)
             || !_windup.HasLegs(uid))
             return false;
 
@@ -354,17 +391,20 @@ public sealed partial class BoardingCombatSystem : EntitySystem
         return true;
     }
 
-    /// <summary>No swap delay on the item in the new hand.</summary>
+    /// <summary>No swap delay on the sabre or the pistol in the new hand (other items keep it).</summary>
     private void OnSwapDelay(Entity<GritBoardingCombatComponent> ent, ref HandSwapDelayAttemptEvent args)
     {
-        if (IsBoarder(ent))
+        if (IsArtWeapon(args.Item) && IsBoarder(ent))
             args.Cancelled = true;
     }
 
-    /// <summary>The shared attack cooldown (the swing of the other hand) does not hold the new hand back.</summary>
+    /// <summary>The shared attack cooldown (the swing of the other hand) does not hold the sabre or the pistol in the
+    /// new hand back. Any other item in the new hand waits as usual.</summary>
     private void OnHandSwapped(Entity<GritBoardingCombatComponent> ent, ref ActiveHandSwappedEvent args)
     {
-        if (!IsBoarder(ent) || !TryComp<CombatAttackCooldownComponent>(ent, out var cooldown))
+        if (!IsArtWeapon(_hands.GetActiveItem(ent.Owner))
+            || !IsBoarder(ent)
+            || !TryComp<CombatAttackCooldownComponent>(ent, out var cooldown))
             return;
 
         var now = _timing.CurTime;
@@ -410,6 +450,10 @@ public sealed partial class BoardingCombatSystem : EntitySystem
 
     private void OnHitscanFired(Entity<HitscanBasicRaycastComponent> ent, ref HitscanRaycastFiredEvent args)
     {
+        // A shot that hit but dealt no damage leaves nothing behind for the next one.
+        if (_shot is { } stale && stale.Hitscan != ent.Owner)
+            _shot = null;
+
         if (_net.IsClient
             || _firingSpecial
             || args.Data.HitEntity is not { } hit
@@ -421,9 +465,11 @@ public sealed partial class BoardingCombatSystem : EntitySystem
 
         _shot = (ent.Owner, shooter, args.Data.Gun, hit);
 
-        // «Натиск»: the next hit deals more.
+        // «Натиск»: the next hit on someone deals more (a wall or a crate doesn't take the buff).
         var now = _timing.CurTime;
-        if (now <= boarder.AssaultBuffUntil && TryComp<HitscanBasicDamageComponent>(ent, out var damage))
+        if (now <= boarder.AssaultBuffUntil
+            && HasComp<MobStateComponent>(hit)
+            && TryComp<HitscanBasicDamageComponent>(ent, out var damage))
         {
             damage.Damage = damage.Damage * boarder.AssaultBuffMultiplier;
             boarder.AssaultBuffUntil = TimeSpan.Zero;
@@ -550,14 +596,15 @@ public sealed partial class BoardingCombatSystem : EntitySystem
     /// grabbed in this series when the last shot hit it.</summary>
     private void OnGut(Entity<GritBoardingCombatComponent> ent, ref GritBoardingGutPerformedEvent args)
     {
-        if (_net.IsClient || !IsBoarder(ent) || !TryGetComboTarget(ent, out var target))
+        // The burst goes at the cursor, so it doesn't need a living victim; the execution does.
+        if (_net.IsClient || !IsBoarder(ent) || !TryGetComboTarget(ent, out var target, allowDead: true))
             return;
 
         var gun = GetHeldPistol(ent);
         var grabbed = ent.Comp.GrabStepTarget;
         ent.Comp.GrabStepTarget = null;
 
-        if (grabbed == target)
+        if (grabbed == target && !_mobState.IsDead(target))
         {
             Execute(ent, target, gun, args);
             ComboPopup(ent, target, "grit-boarding-combo-execution");
@@ -601,7 +648,13 @@ public sealed partial class BoardingCombatSystem : EntitySystem
         var now = _timing.CurTime;
         while (ent.Comp.BurstShotsLeft > 0 && now >= ent.Comp.NextBurstShot)
         {
-            if (ent.Comp.BurstGun is not { } gun || TerminatingOrDeleted(gun) || !_hands.IsHolding(ent.Owner, gun))
+            // The gun is gone or dropped, or the shooter went down (crit, dead, stunned, cuffed) or lost the art.
+            if (ent.Comp.BurstGun is not { } gun
+                || TerminatingOrDeleted(gun)
+                || !_hands.IsHolding(ent.Owner, gun)
+                || !IsBoarder(ent)
+                || _mobState.IsIncapacitated(ent)
+                || !_blocker.CanUseHeldEntity(ent, gun))
             {
                 ent.Comp.BurstShotsLeft = 0;
                 ent.Comp.BurstGun = null;
@@ -636,12 +689,15 @@ public sealed partial class BoardingCombatSystem : EntitySystem
 
         var now = _timing.CurTime;
         var disarmed = EntityQueryEnumerator<GritBoardingDisarmedComponent>();
-        var expired = new List<EntityUid>();
+        List<EntityUid>? expired = null;
         while (disarmed.MoveNext(out var uid, out var comp))
         {
             if (now >= comp.Until)
-                expired.Add(uid);
+                (expired ??= new List<EntityUid>()).Add(uid);
         }
+
+        if (expired == null)
+            return;
 
         foreach (var uid in expired)
             RemComp<GritBoardingDisarmedComponent>(uid);

@@ -78,6 +78,10 @@ public partial class SharedMartialArtsSystem
             var stepEv = new ComboWeaponStepEvent(uid, args.Target, args.Weapon, args.Type);
             RaiseLocalEvent(uid, ref stepEv);
             weaponStep = stepEv.Step;
+
+            // Corvinella - one wide swing over several victims is one step, not one per victim.
+            if (stepEv.Skip)
+                return;
         }
 
         if (args.Weapon != uid && weaponStep == null)

@@ -5,6 +5,8 @@ using Content.Goobstation.Shared.MartialArts.Components;
 using Robust.Shared.Audio;
 using Robust.Shared.GameStates;
 using Robust.Shared.Serialization;
+using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
+using Robust.Shared.Timing;
 
 namespace Content.Goobstation.Shared._Grit.MartialArts;
 
@@ -24,7 +26,7 @@ public sealed partial class GrantGritBoardingCombatComponent : GrantMartialArtKn
 /// Corvinella - «Основы абордажного боя»: the fighter's state (passives, follow-up windows, the burst).
 /// Added when the art is learned; everything is also gated on the known art itself.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
 public sealed partial class GritBoardingCombatComponent : Component
 {
     /// <summary>«Кровавая жатва»: blood a sabre counterattack spills.</summary>
@@ -48,21 +50,21 @@ public sealed partial class GritBoardingCombatComponent : Component
     [DataField]
     public TimeSpan DashCooldown = TimeSpan.FromSeconds(0.5);
 
-    [DataField, AutoNetworkedField]
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoNetworkedField, AutoPausedField]
     public TimeSpan NextDash;
 
     /// <summary>«Обезоруживание»: the victim a pistol shot knocks down, and until when.</summary>
     [DataField]
     public EntityUid? DisarmFollowupTarget;
 
-    [DataField]
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
     public TimeSpan DisarmFollowupUntil;
 
     [DataField]
     public TimeSpan DisarmKnockdown = TimeSpan.FromSeconds(2);
 
     /// <summary>«Натиск»: the next antique laser hit before this deals more damage.</summary>
-    [DataField]
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
     public TimeSpan AssaultBuffUntil;
 
     [DataField]
@@ -79,20 +81,30 @@ public sealed partial class GritBoardingCombatComponent : Component
     [DataField]
     public EntityUid? BurstGun;
 
-    [DataField]
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
     public TimeSpan NextBurstShot;
 
     [DataField]
     public TimeSpan BurstInterval = TimeSpan.FromSeconds(0.33);
+
+    /// <summary>The wide swing counted last (tick, weapon, its first victim): the other victims of it are no new steps.</summary>
+    [ViewVariables]
+    public GameTick LastWideTick;
+
+    [ViewVariables]
+    public EntityUid? LastWideWeapon;
+
+    [ViewVariables]
+    public EntityUid? LastWideTarget;
 }
 
 /// <summary>
 /// Corvinella - the victim of «Обезоруживание» can't pick anything up until <see cref="Until"/>.
 /// </summary>
-[RegisterComponent, NetworkedComponent, AutoGenerateComponentState]
+[RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
 public sealed partial class GritBoardingDisarmedComponent : Component
 {
-    [DataField, AutoNetworkedField]
+    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoNetworkedField, AutoPausedField]
     public TimeSpan Until;
 }
 

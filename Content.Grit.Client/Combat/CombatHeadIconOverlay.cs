@@ -74,7 +74,6 @@ public sealed partial class CombatHeadIconOverlay : Overlay
         ZIndex = 5;
     }
 
-    /// <summary>Colour of the wind-up fist at <paramref name="progress"/> (0..1).</summary>
     /// <summary>Corvinella - the «Тяжёлая атака» icon and bar are orange.</summary>
     public static readonly Color PowerEndColor = Color.FromHex("#ff8c1a");
 
@@ -83,6 +82,7 @@ public sealed partial class CombatHeadIconOverlay : Overlay
         return Color.InterpolateBetween(FistStartColor, PowerEndColor, Math.Clamp(progress, 0f, 1f));
     }
 
+    /// <summary>Colour of the wind-up fist at <paramref name="progress"/> (0..1).</summary>
     public static Color FistColor(float progress, bool shove = false)
     {
         return Color.InterpolateBetween(FistStartColor, shove ? ShoveEndColor : FistEndColor, Math.Clamp(progress, 0f, 1f));

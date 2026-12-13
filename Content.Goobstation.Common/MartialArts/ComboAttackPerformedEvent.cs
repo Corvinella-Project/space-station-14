@@ -56,5 +56,8 @@ public record struct ComboRecordAttackEvent(EntityUid Performer, EntityUid Targe
 public record struct ComboWeaponStepEvent(EntityUid Performer, EntityUid Target, EntityUid Weapon, ComboAttackType Type)
 {
     public ComboAttackType? Step;
+
+    /// <summary>The art already counted this swing (another victim of the same wide swing): no step, the series stays.</summary>
+    public bool Skip;
 }
 // Corvinella-end
