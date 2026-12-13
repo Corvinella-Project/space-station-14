@@ -67,6 +67,7 @@
     - !type:NestedSelector
       tableId: LockerFillCaptainNoLaser
     - id: WeaponAntiqueLaser
+    - id: GritBoardingCombatManual # Corvinella - «Основы абордажного боя»
 
 # Hardsuit table, used for suit storage as well
 - type: entityTable

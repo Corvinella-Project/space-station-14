@@ -203,6 +203,12 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem // Goob - p
         if (Paused(uid))
             return;
 
+        // Corvinella - some fighters use the item in the new hand at once
+        var skipEv = new Content.Shared._Grit.Combat.HandSwapDelayAttemptEvent(args.User, uid);
+        RaiseLocalEvent(args.User, ref skipEv);
+        if (skipEv.Cancelled)
+            return;
+
         // If someone swaps to this weapon then reset its cd.
         var curTime = Timing.CurTime;
         var minimum = curTime + TimeSpan.FromSeconds(1 / attackRate);

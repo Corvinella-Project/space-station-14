@@ -75,6 +75,14 @@ public sealed partial class CombatHeadIconOverlay : Overlay
     }
 
     /// <summary>Colour of the wind-up fist at <paramref name="progress"/> (0..1).</summary>
+    /// <summary>Corvinella - the «Тяжёлая атака» icon and bar are orange.</summary>
+    public static readonly Color PowerEndColor = Color.FromHex("#ff8c1a");
+
+    public static Color PowerColor(float progress)
+    {
+        return Color.InterpolateBetween(FistStartColor, PowerEndColor, Math.Clamp(progress, 0f, 1f));
+    }
+
     public static Color FistColor(float progress, bool shove = false)
     {
         return Color.InterpolateBetween(FistStartColor, shove ? ShoveEndColor : FistEndColor, Math.Clamp(progress, 0f, 1f));
@@ -184,6 +192,12 @@ public sealed partial class CombatHeadIconOverlay : Overlay
             // «Тяжёлая атака»: the same fist, but bigger.
             var scale = windup.PendingKind == MeleeWindupKind.Power ? 1.25f + 0.3f * progress : 1f + 0.2f * progress;
             var shove = windup.PendingKind == MeleeWindupKind.Shove;
+            // Corvinella - «Тяжёлая атака» turns orange, not red.
+            if (windup.PendingKind == MeleeWindupKind.Power)
+            {
+                _icons.Add((pos, icon, PowerColor(progress).WithAlpha(windup.IconAlpha), scale, progress, PowerEndColor));
+                continue;
+            }
             _icons.Add((pos, icon, FistColor(progress, shove).WithAlpha(windup.IconAlpha), scale, progress, shove ? ShoveEndColor : BarColor));
         }
 

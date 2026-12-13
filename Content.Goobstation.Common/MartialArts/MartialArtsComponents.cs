@@ -55,4 +55,5 @@ public enum MartialArtsForms
     DragonRage,
     KravMaga, // Corvinella // Corvinella - «Драконий раж»
     GritBoneCounting, // Corvinella - bone-counting manual
+    GritBoardingCombat, // Corvinella - «Основы абордажного боя» (the captain)
 }

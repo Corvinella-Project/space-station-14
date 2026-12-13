@@ -71,7 +71,16 @@ public partial class SharedMartialArtsSystem
 
         var afterEv = new AfterComboCheckEvent(uid, args.Target, args.Weapon, args.Type);
 
+        // Corvinella - an art may count the hits of its own weapons as combo steps.
+        ComboAttackType? weaponStep = null;
         if (args.Weapon != uid)
+        {
+            var stepEv = new ComboWeaponStepEvent(uid, args.Target, args.Weapon, args.Type);
+            RaiseLocalEvent(uid, ref stepEv);
+            weaponStep = stepEv.Step;
+        }
+
+        if (args.Weapon != uid && weaponStep == null)
         {
             component.LastAttacks.Clear();
             RaiseLocalEvent(uid, ref afterEv);
@@ -82,9 +91,14 @@ public partial class SharedMartialArtsSystem
         component.CurrentTarget = args.Target;
         component.ResetTime = _timing.CurTime + component.ResetDelay; // Corvinella - ResetDelay
         // Corvinella - the combat code may record the attack as something more specific (a power attack).
-        var recordEv = new ComboRecordAttackEvent(uid, args.Target, args.Type);
-        RaiseLocalEvent(uid, ref recordEv, true);
-        component.LastAttacks.Add(recordEv.Type);
+        if (weaponStep is { } step) // Corvinella
+            component.LastAttacks.Add(step);
+        else
+        {
+            var recordEv = new ComboRecordAttackEvent(uid, args.Target, args.Type);
+            RaiseLocalEvent(uid, ref recordEv, true);
+            component.LastAttacks.Add(recordEv.Type);
+        }
         if (component.LastAttacksLimit >= 0)
         {
             var difference = component.LastAttacks.Count - component.LastAttacksLimit;

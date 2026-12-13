@@ -33,6 +33,11 @@ public enum ComboAttackType : byte
     Hug,
     Kick, // Corvinella - the «Пинок» key
     Heavy, // Corvinella - «Тяжёлая атака» (a harm that was a power attack); a combo step asking for Harm takes it too
+    Sword, // Corvinella - «Основы абордажного боя»: a light hit with the captain's sabre
+    SwordWide, // Corvinella - a wide swing with the captain's sabre
+    SwordHeavy, // Corvinella - a «Тяжёлая атака» with the captain's sabre
+    Pistol, // Corvinella - an antique laser pistol shot that hit
+    PistolWide, // Corvinella - a wide swing (pistol-whip) with the antique laser pistol
 }
 
 // Corvinella-start
@@ -42,4 +47,14 @@ public enum ComboAttackType : byte
 /// </summary>
 [ByRefEvent]
 public record struct ComboRecordAttackEvent(EntityUid Performer, EntityUid Target, ComboAttackType Type);
+
+/// <summary>
+/// Raised on the performer when an attack with a weapon (not its own body) would go into the combo history.
+/// A martial art that counts this weapon sets <see cref="Step"/>; otherwise the weapon hit clears the history.
+/// </summary>
+[ByRefEvent]
+public record struct ComboWeaponStepEvent(EntityUid Performer, EntityUid Target, EntityUid Weapon, ComboAttackType Type)
+{
+    public ComboAttackType? Step;
+}
 // Corvinella-end

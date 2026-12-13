@@ -38,3 +38,49 @@
   - type: Sprite
     sprite: _Grit/Interface/Alerts/grit_trade.rsi
     state: icon
+
+# Corvinella - «Основы абордажного боя» (the captain): guide page and the sword / pistol combo steps.
+- type: guideEntry
+  id: GritBoardingCombat
+  name: guide-entry-grit-boarding-combat
+  text: "/ServerInfo/_Grit/Guidebook/MartialArts/GritBoardingCombat.xml"
+
+- type: entity
+  id: GuidebookGritSword
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _Grit/Interface/Misc/combo_attacks.rsi
+    state: sword
+
+- type: entity
+  id: GuidebookGritSwordWide
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _Grit/Interface/Misc/combo_attacks.rsi
+    state: swordwide
+
+- type: entity
+  id: GuidebookGritSwordHeavy
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _Grit/Interface/Misc/combo_attacks.rsi
+    state: swordheavy
+
+- type: entity
+  id: GuidebookGritPistol
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _Grit/Interface/Misc/combo_attacks.rsi
+    state: pistol
+
+- type: entity
+  id: GuidebookGritPistolWide
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    sprite: _Grit/Interface/Misc/combo_attacks.rsi
+    state: pistolwide

@@ -1,0 +1,465 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+using System.Linq;
+using System.Numerics;
+using Content.Goobstation.Common.Grab;
+using Content.Goobstation.Common.MartialArts;
+using Content.Goobstation.Common.Weapons.Ranged;
+using Content.Goobstation.Maths.FixedPoint;
+using Content.Goobstation.Shared._Grit.MartialArts;
+using Content.Goobstation.Shared.MartialArts.Components;
+using Content.Goobstation.Shared.Sprinting;
+using Content.Grit.Shared.Combat;
+using Content.Grit.Shared.Combat.Components;
+using Content.Grit.Shared.Combat.Systems;
+using Content.Grit.Shared.MartialArts.BoardingCombat;
+using Content.IntegrationTests.Pair;
+using Content.Server.Gravity;
+using Content.Shared._Grit.Combat;
+using Content.Shared.Gravity;
+using Content.Shared._Shitmed.Targeting;
+using Content.Shared.Body.Components;
+using Content.Shared.Chemistry.EntitySystems;
+using Content.Shared.Damage;
+using Content.Shared.Damage.Components;
+using Content.Shared.Damage.Systems;
+using Content.Shared.Hands.Components;
+using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Interaction.Events;
+using Content.Shared.Item;
+using Content.Shared.Mobs;
+using Content.Shared.Mobs.Systems;
+using Content.Shared.Movement.Pulling.Systems;
+using Content.Shared.Power.Components;
+using Content.Shared.Stunnable;
+using Content.Shared.Weapons.Melee;
+using Content.Shared.Weapons.Ranged.Components;
+using Content.Shared.Weapons.Ranged.Systems;
+using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
+using Robust.Shared.Timing;
+
+namespace Content.IntegrationTests.Tests._Grit.MartialArts;
+
+/// <summary>
+/// «Основы абордажного боя» (the captain): the book, the weapon combo steps, the passives and the four combos.
+/// </summary>
+[TestFixture]
+public sealed class BoardingCombatTest
+{
+    private sealed class Scene
+    {
+        public required TestPair Pair;
+        public EntityUid Captain;
+        public EntityUid Victim;
+        public EntityUid Sabre;
+        public EntityUid Pistol;
+        public MapCoordinates Coords;
+    }
+
+    private static async Task<Scene> Setup(TestPair pair, bool weapons = true, float victimOffset = 0.8f)
+    {
+        var map = await pair.CreateTestMap();
+        var entMan = pair.Server.EntMan;
+        var scene = new Scene { Pair = pair, Coords = map.MapCoords };
+        await pair.Server.WaitPost(() =>
+        {
+            var gravity = entMan.EnsureComponent<GravityComponent>(map.Grid);
+            pair.Server.System<GravitySystem>().EnableGravity(map.Grid, gravity);
+
+            scene.Captain = entMan.Spawn("MobHuman", map.MapCoords);
+            scene.Victim = entMan.Spawn("MobHuman", map.MapCoords.Offset(new Vector2(victimOffset, 0)));
+            foreach (var body in new[] { scene.Captain, scene.Victim })
+            {
+                entMan.EnsureComponent<Content.Server.Atmos.Components.PressureImmunityComponent>(body);
+                entMan.EnsureComponent<Content.Shared._Shitmed.Body.Components.BreathingImmunityComponent>(body);
+            }
+
+            entMan.EnsureComponent<TargetingComponent>(scene.Captain).Target = TargetBodyPart.Chest;
+
+            var book = entMan.Spawn("GritBoardingCombatManual", map.MapCoords);
+            entMan.EventBus.RaiseLocalEvent(book, new UseInHandEvent(scene.Captain));
+
+            if (weapons)
+            {
+                var hands = entMan.System<SharedHandsSystem>();
+                scene.Sabre = entMan.Spawn("CaptainSabre", map.MapCoords);
+                scene.Pistol = entMan.Spawn("WeaponAntiqueLaser", map.MapCoords);
+                Assert.That(hands.TryPickupAnyHand(scene.Captain, scene.Sabre, checkActionBlocker: false, animate: false));
+                Assert.That(hands.TryPickupAnyHand(scene.Captain, scene.Pistol, checkActionBlocker: false, animate: false));
+            }
+        });
+        await pair.RunTicksSync(5);
+        return scene;
+    }
+
+    private static void Step(IEntityManager entMan, Scene s, EntityUid weapon, ComboAttackType type, EntityUid? target = null)
+    {
+        entMan.EventBus.RaiseLocalEvent(s.Captain, new ComboAttackPerformedEvent(s.Captain, target ?? s.Victim, weapon, type));
+    }
+
+    private static void SabreHeavy(IEntityManager entMan, Scene s)
+    {
+        var windup = entMan.System<CombatWindupSystem>();
+        windup.ForcedPowerUser = s.Captain;
+        try
+        {
+            Step(entMan, s, s.Sabre, ComboAttackType.Harm);
+        }
+        finally
+        {
+            windup.ForcedPowerUser = null;
+        }
+    }
+
+    private static FixedPoint2 Blood(IEntityManager entMan, EntityUid body)
+    {
+        var bloodstream = entMan.GetComponent<BloodstreamComponent>(body);
+        var solutions = entMan.System<SharedSolutionContainerSystem>();
+        Assert.That(solutions.ResolveSolution(body, bloodstream.BloodSolutionName, ref bloodstream.BloodSolution, out var solution));
+        return solution!.Volume;
+    }
+
+    private static float PartDamage(IEntityManager entMan, EntityUid body, TargetBodyPart target, string type)
+    {
+        var part = BoneCountingManualTest.GetPart(entMan, body, target);
+        return entMan.GetComponent<DamageableComponent>(part).Damage.DamageDict.TryGetValue(type, out var v) ? v.Float() : 0f;
+    }
+
+    private static float Total(IEntityManager entMan, EntityUid body, string type)
+    {
+        return entMan.GetComponent<DamageableComponent>(body).Damage.DamageDict.TryGetValue(type, out var v) ? v.Float() : 0f;
+    }
+
+    [Test]
+    public async Task BookTeachesArtAndWeaponSteps()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var s = await Setup(pair);
+        var entMan = pair.Server.EntMan;
+        await pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(entMan.GetComponent<MartialArtsKnowledgeComponent>(s.Captain).MartialArtsForm, Is.EqualTo(MartialArtsForms.GritBoardingCombat));
+            Assert.That(entMan.HasComponent<GritBoardingCombatComponent>(s.Captain));
+            var combo = entMan.GetComponent<CanPerformComboComponent>(s.Captain);
+            Assert.That(combo.LastAttacksLimit, Is.GreaterThanOrEqualTo(5));
+
+            Step(entMan, s, s.Sabre, ComboAttackType.Harm);
+            Assert.That(combo.LastAttacks.Last(), Is.EqualTo(ComboAttackType.Sword));
+            Step(entMan, s, s.Sabre, ComboAttackType.HarmLight);
+            Assert.That(combo.LastAttacks.Last(), Is.EqualTo(ComboAttackType.SwordWide));
+            combo.LastAttacks.Clear();
+            SabreHeavy(entMan, s);
+            Assert.That(combo.LastAttacks.Last(), Is.EqualTo(ComboAttackType.SwordHeavy));
+            Step(entMan, s, s.Pistol, ComboAttackType.HarmLight);
+            Assert.That(combo.LastAttacks.Last(), Is.EqualTo(ComboAttackType.PistolWide));
+
+            // Another weapon still clears the series.
+            var knife = entMan.Spawn("CombatKnife", s.Coords);
+            Step(entMan, s, knife, ComboAttackType.Harm);
+            Assert.That(combo.LastAttacks, Is.Empty);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task BloodHarvestOnSabreCounter()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var s = await Setup(pair);
+        var entMan = pair.Server.EntMan;
+        await pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(entMan.System<SharedHandsSystem>().SetActiveHand(s.Captain, HandOf(entMan, s.Captain, s.Sabre)) || entMan.System<SharedHandsSystem>().GetActiveItem(s.Captain) == s.Sabre);
+            var before = Blood(entMan, s.Victim);
+            var ev = new CombatCounterLandedEvent(s.Captain, s.Victim, CombatCounterKind.Light);
+            entMan.EventBus.RaiseLocalEvent(s.Captain, ref ev);
+            Assert.That((before - Blood(entMan, s.Victim)).Float(), Is.EqualTo(30f).Within(0.5f), "30u spilled");
+
+            // A kick counter is not a sabre counter.
+            before = Blood(entMan, s.Victim);
+            var kick = new CombatCounterLandedEvent(s.Captain, s.Victim, CombatCounterKind.Kick);
+            entMan.EventBus.RaiseLocalEvent(s.Captain, ref kick);
+            Assert.That(Blood(entMan, s.Victim), Is.EqualTo(before));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    private static string HandOf(IEntityManager entMan, EntityUid body, EntityUid item)
+    {
+        var hands = entMan.System<SharedHandsSystem>();
+        foreach (var hand in hands.EnumerateHands(body))
+        {
+            if (hands.TryGetHeldItem(body, hand, out var held) && held == item)
+                return hand;
+        }
+
+        Assert.Fail("not held");
+        return string.Empty;
+    }
+
+    [Test]
+    public async Task FootworkDashCooldownAndStamina()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var s = await Setup(pair, weapons: false, victimOffset: 5f);
+        var entMan = pair.Server.EntMan;
+        var timing = pair.Server.Resolve<IGameTiming>();
+        Vector2 start = default;
+        await pair.Server.WaitAssertion(() =>
+        {
+            var xform = entMan.System<SharedTransformSystem>();
+            start = xform.GetWorldPosition(s.Captain);
+            var key = new SprintKeyPressedEvent(true);
+            entMan.EventBus.RaiseLocalEvent(s.Captain, ref key);
+            Assert.That(key.Handled, "the sprint key is taken by the dash");
+            Assert.That(entMan.GetComponent<StaminaComponent>(s.Captain).StaminaDamage, Is.EqualTo(5f).Within(0.01f));
+            Assert.That(entMan.GetComponent<SprinterComponent>(s.Captain).IsSprinting, Is.False);
+
+            var again = new SprintKeyPressedEvent(true);
+            entMan.EventBus.RaiseLocalEvent(s.Captain, ref again);
+            Assert.That(entMan.GetComponent<StaminaComponent>(s.Captain).StaminaDamage, Is.EqualTo(5f).Within(0.01f), "cooldown");
+        });
+        await pair.RunSeconds(0.6f);
+        await pair.Server.WaitAssertion(() =>
+        {
+            var moved = (entMan.System<SharedTransformSystem>().GetWorldPosition(s.Captain) - start).Length();
+            Assert.That(moved, Is.GreaterThan(0.5f), "dashed backwards about a tile");
+            Assert.That(moved, Is.LessThan(1.6f));
+
+            var stamina = entMan.GetComponent<StaminaComponent>(s.Captain).StaminaDamage;
+            var key = new SprintKeyPressedEvent(true);
+            entMan.EventBus.RaiseLocalEvent(s.Captain, ref key);
+            Assert.That(entMan.GetComponent<StaminaComponent>(s.Captain).StaminaDamage, Is.GreaterThan(stamina + 4f), "dash again after the cooldown");
+
+            // Someone without the art just sprints.
+            var plain = new SprintKeyPressedEvent(true);
+            entMan.EventBus.RaiseLocalEvent(s.Victim, ref plain);
+            Assert.That(plain.Handled, Is.False);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task NoSpreadGrabWithFullHandsNoSwapDelay()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var s = await Setup(pair);
+        var entMan = pair.Server.EntMan;
+        var timing = pair.Server.Resolve<IGameTiming>();
+        await pair.Server.WaitAssertion(() =>
+        {
+            var recoil = new GetRecoilModifiersEvent { Gun = s.Pistol, User = s.Captain };
+            entMan.EventBus.RaiseLocalEvent(s.Captain, recoil);
+            Assert.That(recoil.Modifier, Is.EqualTo(0f), "no spread");
+            var other = new GetRecoilModifiersEvent { Gun = s.Pistol, User = s.Victim };
+            entMan.EventBus.RaiseLocalEvent(s.Victim, other);
+            Assert.That(other.Modifier, Is.EqualTo(1f));
+
+            var hands = entMan.System<SharedHandsSystem>();
+            Assert.That(hands.TryGetEmptyHand(s.Captain, out _), Is.False, "both hands full");
+            Assert.That(entMan.System<PullingSystem>().CanPull(s.Captain, s.Victim), "grab with the sabre and pistol in hands");
+            Assert.That(entMan.System<PullingSystem>().TryStartPull(s.Captain, s.Victim), "grabbed");
+
+            // Swap: no swap delay for the item, the shared cooldown of the other hand is gone.
+            var cooldown = entMan.EnsureComponent<CombatAttackCooldownComponent>(s.Captain);
+            cooldown.NextAttack = timing.CurTime + TimeSpan.FromSeconds(5);
+            var sabreMelee = entMan.GetComponent<MeleeWeaponComponent>(s.Sabre);
+            sabreMelee.NextAttack = TimeSpan.Zero;
+            var inactive = hands.GetActiveItem(s.Captain) == s.Sabre ? s.Pistol : s.Sabre;
+            hands.SetActiveHand(s.Captain, HandOf(entMan, s.Captain, inactive));
+            if (inactive == s.Pistol)
+                hands.SetActiveHand(s.Captain, HandOf(entMan, s.Captain, s.Sabre));
+            Assert.That(cooldown.NextAttack, Is.LessThanOrEqualTo(timing.CurTime), "shared cooldown cleared");
+            Assert.That(sabreMelee.NextAttack, Is.LessThanOrEqualTo(timing.CurTime), "no swap delay on the sabre");
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task DisarmBlocksPickupAndShotKnocksDown()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var s = await Setup(pair);
+        var entMan = pair.Server.EntMan;
+        EntityUid crowbar = default;
+        await pair.Server.WaitAssertion(() =>
+        {
+            var hands = entMan.System<SharedHandsSystem>();
+            crowbar = entMan.Spawn("Crowbar", s.Coords);
+            Assert.That(hands.TryPickupAnyHand(s.Victim, crowbar, checkActionBlocker: false, animate: false));
+
+            Step(entMan, s, s.Sabre, ComboAttackType.Harm);
+            Step(entMan, s, s.Sabre, ComboAttackType.HarmLight);
+            SabreHeavy(entMan, s);
+
+            Assert.That(hands.IsHolding(s.Victim, crowbar), Is.False, "knocked out of the hands");
+            Assert.That(entMan.HasComponent<GritBoardingDisarmedComponent>(s.Victim));
+            var attempt = new PickupAttemptEvent(s.Victim, crowbar, false);
+            entMan.EventBus.RaiseLocalEvent(s.Victim, attempt);
+            Assert.That(attempt.Cancelled, "can't pick up");
+
+            var boarder = entMan.GetComponent<GritBoardingCombatComponent>(s.Captain);
+            Assert.That(boarder.DisarmFollowupTarget, Is.EqualTo(s.Victim), "follow-up armed");
+            entMan.System<BoardingCombatSystem>().OnPistolHit(s.Captain, s.Pistol, s.Victim);
+            Assert.That(boarder.DisarmFollowupTarget, Is.Null, "follow-up used");
+            Assert.That(entMan.HasComponent<KnockedDownComponent>(s.Victim)
+                        || entMan.System<Content.Shared.Standing.StandingStateSystem>().IsDown(s.Victim)
+                        || entMan.HasComponent<StunnedComponent>(s.Victim), "the follow-up shot knocks down");
+        });
+        await pair.RunSeconds(2.2f);
+        await pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(entMan.HasComponent<GritBoardingDisarmedComponent>(s.Victim), Is.False, "pickup block ends");
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task AssaultPushStaminaStunAndPistolBuff()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var s = await Setup(pair, victimOffset: 2f);
+        var entMan = pair.Server.EntMan;
+        var timing = pair.Server.Resolve<IGameTiming>();
+        float plain = 0;
+        await pair.Server.WaitAssertion(() =>
+        {
+            var gun = entMan.System<SharedGunSystem>();
+            var gunComp = entMan.GetComponent<GunComponent>(s.Pistol);
+            var before = Total(entMan, s.Victim, "Heat");
+            gun.AttemptShoot(s.Captain, (s.Pistol, gunComp), entMan.GetComponent<TransformComponent>(s.Victim).Coordinates, s.Victim);
+            plain = Total(entMan, s.Victim, "Heat") - before;
+            Assert.That(plain, Is.GreaterThan(1f), "an ordinary shot hits");
+            Assert.That(entMan.GetComponent<CanPerformComboComponent>(s.Captain).LastAttacks.Last(), Is.EqualTo(ComboAttackType.Pistol), "a hit is a combo step");
+            entMan.GetComponent<CanPerformComboComponent>(s.Captain).LastAttacks.Clear();
+
+            var staminaBefore = entMan.GetComponent<StaminaComponent>(s.Victim).StaminaDamage;
+            Step(entMan, s, s.Sabre, ComboAttackType.Harm);
+            Step(entMan, s, s.Pistol, ComboAttackType.HarmLight);
+            Step(entMan, s, s.Captain, ComboAttackType.Kick);
+            Assert.That(entMan.GetComponent<StaminaComponent>(s.Victim).StaminaDamage - staminaBefore, Is.GreaterThanOrEqualTo(30f - 0.01f), "30 stamina");
+            Assert.That(entMan.HasComponent<StunnedComponent>(s.Victim), "stunned");
+            Assert.That(entMan.GetComponent<GritBoardingCombatComponent>(s.Captain).AssaultBuffUntil, Is.GreaterThan(timing.CurTime));
+        });
+        await pair.RunSeconds(0.6f);
+        await pair.Server.WaitAssertion(() =>
+        {
+            var gun = entMan.System<SharedGunSystem>();
+            var gunComp = entMan.GetComponent<GunComponent>(s.Pistol);
+            gunComp.NextFire = TimeSpan.Zero;
+            var before = Total(entMan, s.Victim, "Heat");
+            gun.AttemptShoot(s.Captain, (s.Pistol, gunComp), entMan.GetComponent<TransformComponent>(s.Victim).Coordinates, s.Victim);
+            var buffed = Total(entMan, s.Victim, "Heat") - before;
+            Assert.That(buffed, Is.EqualTo(plain * 1.5f).Within(plain * 0.15f), "+50 % damage");
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task DismemberSeversAtSixtyAndSpillsBlood()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var s = await Setup(pair);
+        var entMan = pair.Server.EntMan;
+        await pair.Server.WaitAssertion(() =>
+        {
+            var targeting = entMan.GetComponent<TargetingComponent>(s.Captain);
+            var damageable = entMan.System<DamageableSystem>();
+
+            // A fresh arm: +20 Slash, stays on.
+            targeting.Target = TargetBodyPart.RightArm;
+            var slashBefore = PartDamage(entMan, s.Victim, TargetBodyPart.RightArm, "Slash");
+            Step(entMan, s, s.Sabre, ComboAttackType.Harm);
+            SabreHeavy(entMan, s);
+            Step(entMan, s, s.Sabre, ComboAttackType.Harm);
+            Assert.That(PartDamage(entMan, s.Victim, TargetBodyPart.RightArm, "Slash") - slashBefore, Is.GreaterThanOrEqualTo(19.9f), "+20 Slash");
+
+            // An arm with 60+ damage is cut off.
+            targeting.Target = TargetBodyPart.LeftArm;
+            var hit = new DamageSpecifier(pair.Server.ProtoMan.Index<Content.Shared.Damage.Prototypes.DamageTypePrototype>("Blunt"), 62);
+            damageable.TryChangeDamage(s.Victim, hit, targetPart: TargetBodyPart.LeftArm, canMiss: false);
+            Step(entMan, s, s.Sabre, ComboAttackType.Harm);
+            SabreHeavy(entMan, s);
+            Step(entMan, s, s.Sabre, ComboAttackType.Harm);
+        });
+        await pair.RunTicksSync(5);
+        await pair.Server.WaitAssertion(() =>
+        {
+            var body = entMan.System<Content.Shared.Body.Systems.SharedBodySystem>();
+            Assert.That(body.GetBodyChildren(s.Victim).Any(p => body.GetTargetBodyPart(p.Component) == TargetBodyPart.LeftArm), Is.False, "left arm severed");
+
+            // The chest: 40u of blood on the floor.
+            entMan.GetComponent<TargetingComponent>(s.Captain).Target = TargetBodyPart.Chest;
+            var before = Blood(entMan, s.Victim);
+            Step(entMan, s, s.Sabre, ComboAttackType.Harm);
+            SabreHeavy(entMan, s);
+            Step(entMan, s, s.Sabre, ComboAttackType.Harm);
+            Assert.That((before - Blood(entMan, s.Victim)).Float(), Is.GreaterThanOrEqualTo(39.5f), "40u spilled");
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task GutBurstVersusExecution()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var s = await Setup(pair, victimOffset: 1f);
+        var entMan = pair.Server.EntMan;
+        EntityUid other = default;
+        float charge = 0;
+        await pair.Server.WaitAssertion(() =>
+        {
+            other = entMan.Spawn("MobHuman", s.Coords.Offset(new Vector2(0, 3)));
+            charge = entMan.System<Content.Shared.Power.EntitySystems.SharedBatterySystem>().GetCharge((s.Pistol, null));
+            var boarding = entMan.System<BoardingCombatSystem>();
+
+            // The grab step took someone else: the burst.
+            boarding.OnPistolHit(s.Captain, s.Pistol, s.Victim);
+            Step(entMan, s, s.Captain, ComboAttackType.Kick);
+            boarding.OnPistolHit(s.Captain, s.Pistol, s.Victim);
+            Step(entMan, s, s.Captain, ComboAttackType.Grab, other);
+            boarding.OnPistolHit(s.Captain, s.Pistol, s.Victim);
+            var comp = entMan.GetComponent<GritBoardingCombatComponent>(s.Captain);
+            Assert.That(comp.BurstShotsLeft, Is.EqualTo(2), "the first burst shot fires at once, two to go");
+        });
+        await pair.RunSeconds(1f);
+        await pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(entMan.GetComponent<GritBoardingCombatComponent>(s.Captain).BurstShotsLeft, Is.EqualTo(0), "three shots within a second");
+            Assert.That(entMan.System<Content.Shared.Power.EntitySystems.SharedBatterySystem>().GetCharge((s.Pistol, null)), Is.GreaterThanOrEqualTo(charge), "no charge spent");
+
+            // The grab step took the victim, the last shot hit it: the execution instead.
+            var boarding = entMan.System<BoardingCombatSystem>();
+            Assert.That(entMan.System<PullingSystem>().TryStartPull(s.Captain, s.Victim), "grabbed");
+            var headBefore = PartDamage(entMan, s.Victim, TargetBodyPart.Head, "Heat");
+            boarding.OnPistolHit(s.Captain, s.Pistol, s.Victim);
+            Step(entMan, s, s.Captain, ComboAttackType.Kick);
+            boarding.OnPistolHit(s.Captain, s.Pistol, s.Victim);
+            Step(entMan, s, s.Captain, ComboAttackType.Grab);
+            boarding.OnPistolHit(s.Captain, s.Pistol, s.Victim);
+            Assert.That(entMan.GetComponent<GritBoardingCombatComponent>(s.Captain).BurstShotsLeft, Is.EqualTo(0), "no burst");
+            Assert.That(PartDamage(entMan, s.Victim, TargetBodyPart.Head, "Heat") - headBefore, Is.GreaterThanOrEqualTo(30f), "the execution shot hits the head");
+            Assert.That(entMan.HasComponent<StunnedComponent>(s.Victim), "stunned");
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task ExecutionOnCritPiercesArmor()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var s = await Setup(pair, victimOffset: 1f);
+        var entMan = pair.Server.EntMan;
+        await pair.Server.WaitAssertion(() =>
+        {
+            entMan.System<Content.Shared.Inventory.InventorySystem>().SpawnItemInSlot(s.Victim, "head", "ClothingHeadHelmetBasic", force: true);
+            entMan.System<MobStateSystem>().ChangeMobState(s.Victim, MobState.Critical);
+            var headBefore = PartDamage(entMan, s.Victim, TargetBodyPart.Head, "Heat");
+            var comp = entMan.GetComponent<GritBoardingCombatComponent>(s.Captain);
+            entMan.System<BoardingCombatSystem>().Execute((s.Captain, comp), s.Victim, s.Pistol, new GritBoardingGutPerformedEvent());
+            Assert.That(PartDamage(entMan, s.Victim, TargetBodyPart.Head, "Heat") - headBefore, Is.GreaterThanOrEqualTo(99f), "100 through the helmet");
+        });
+        await pair.CleanReturnAsync();
+    }
+}

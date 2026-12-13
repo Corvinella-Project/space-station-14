@@ -1,0 +1,70 @@
+<Document>
+
+  # Основы абордажного боя
+
+  <Box>
+    <GuideEntityEmbed Entity="GritBoardingCombatManual" Caption=""/>
+  </Box>
+
+  Основы абордажного боя — это [textlink="боевое искусство" link="MartialArts"] капитана, которое изучается по одноимённой книге. Оно учит сражаться капитанской саблей и антикварным лазерным пистолетом одновременно, как сражались на абордаже старые капитаны.
+  Книга сгорает в руках после изучения.
+
+  ## Особые способности
+
+  ### Кровавая жатва
+
+  Контратака капитанской саблей после парирования пускает противнику кровь.
+
+  ### Игра ног
+
+  Вместо бега боец делает короткий рывок туда, куда идёт, а если стоит на месте — отскакивает назад. Рывки утомляют.
+
+  ### Привычка к оружию
+
+  Смена руки не мешает сразу пустить в ход то, что в ней. Сабля и пистолет в руках не мешают схватить противника, а пистолет у бойца стреляет точно.
+
+  ## Комбо-атаки
+
+  ### Обезоруживание
+
+  <Box>
+    <GuideEntityEmbed Entity="GuidebookGritSword" Caption=""/>
+    <GuideEntityEmbed Entity="GuidebookGritSwordWide" Caption=""/>
+    <GuideEntityEmbed Entity="GuidebookGritSwordHeavy" Caption=""/>
+  </Box>
+
+  Выбивает всё из рук противника, и какое-то время он ничего не может поднять. Выстрел из пистолета в него сразу после этого сбивает его с ног.
+
+  ### Натиск
+
+  <Box>
+    <GuideEntityEmbed Entity="GuidebookGritSword" Caption=""/>
+    <GuideEntityEmbed Entity="GuidebookGritPistolWide" Caption=""/>
+    <GuideEntityEmbed Entity="GuidebookKick" Caption=""/>
+  </Box>
+
+  Отбрасывает противника, выбивает из него силы и ненадолго оглушает. Следующий выстрел из пистолета вскоре после этого бьёт сильнее.
+
+  ### Расчленение
+
+  <Box>
+    <GuideEntityEmbed Entity="GuidebookGritSword" Caption=""/>
+    <GuideEntityEmbed Entity="GuidebookGritSwordHeavy" Caption=""/>
+    <GuideEntityEmbed Entity="GuidebookGritSword" Caption=""/>
+  </Box>
+
+  Удар по руке или ноге рубит её сильнее, а уже изрубленную отсекает. Удар по туловищу или голове пускает много крови.
+
+  ### Потрошение
+
+  <Box>
+    <GuideEntityEmbed Entity="GuidebookGritPistol" Caption=""/>
+    <GuideEntityEmbed Entity="GuidebookKick" Caption=""/>
+    <GuideEntityEmbed Entity="GuidebookGritPistol" Caption=""/>
+    <GuideEntityEmbed Entity="GuidebookGrab" Caption=""/>
+    <GuideEntityEmbed Entity="GuidebookGritPistol" Caption=""/>
+  </Box>
+
+  Пистолет даёт быструю очередь туда, куда целится боец. Если последний выстрел пришёлся в того, кого боец схватил в этой серии, вместо очереди звучит один выстрел в голову, который отбрасывает и оглушает, а лежащего при смерти добивает сквозь броню.
+
+</Document>

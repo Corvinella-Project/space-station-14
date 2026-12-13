@@ -342,6 +342,10 @@ public abstract partial class SharedHandsSystem
         if (TryGetHeldItem(ent, handId, out var newHeld))
             RaiseLocalEvent(newHeld.Value, new HandSelectedEvent(ent));
 
+        // Corvinella - the owner hears that its active hand changed
+        var swapped = new Content.Shared._Grit.Combat.ActiveHandSwappedEvent(ent);
+        RaiseLocalEvent(ent, ref swapped);
+
         Dirty(ent);
         return true;
     }

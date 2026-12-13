@@ -110,6 +110,7 @@ public abstract partial class SharedMartialArtsSystem : EntitySystem
         InitializeHellRip();
         InitializeMimejutsu(); // CorvaxGoob
         InitializeGritBoneCounting(); // Corvinella
+        InitializeGritBoardingCombat(); // Corvinella
         InitializeCanPerformCombo();
 
         SubscribeLocalEvent<MartialArtsKnowledgeComponent, ComponentShutdown>(OnShutdown);
@@ -534,6 +535,10 @@ public abstract partial class SharedMartialArtsSystem : EntitySystem
                 break;
             case MartialArtsForms.Ninjutsu:
                 EnsureComp<NinjutsuSneakAttackComponent>(user);
+                break;
+            case MartialArtsForms.GritBoardingCombat: // Corvinella - «Основы абордажного боя»: five-step combos
+                EnsureComp<Content.Goobstation.Shared._Grit.MartialArts.GritBoardingCombatComponent>(user);
+                canPerformComboComponent.LastAttacksLimit = Math.Max(canPerformComboComponent.LastAttacksLimit, 5);
                 break;
             case MartialArtsForms.CloseQuartersCombat:
                 var itcryeverytime =
