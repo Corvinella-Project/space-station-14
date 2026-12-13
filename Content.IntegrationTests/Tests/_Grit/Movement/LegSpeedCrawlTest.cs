@@ -19,7 +19,7 @@ namespace Content.IntegrationTests.Tests._Grit.Movement;
 
 /// <summary>
 /// Corvinella - the leg penalties multiply the current speed (2.5 -> 1.25 -> 0.625), the crawl speed is the absolute
-/// 1.25 for the walk and the sprint whatever the legs are, a body without legs and arms doesn't move.
+/// 0.75 for the walk and the sprint whatever the legs are, a body without legs and arms doesn't move.
 /// </summary>
 [TestFixture]
 [TestOf(typeof(LegSpeedRules))]
@@ -79,7 +79,7 @@ public sealed class LegSpeedCrawlTest
     [Test]
     public void CrawlNumbers()
     {
-        Assert.That(LegSpeedRules.CrawlSpeed, Is.EqualTo(1.25f));
+        Assert.That(LegSpeedRules.CrawlSpeed, Is.EqualTo(0.75f));
         Assert.That(LegSpeedRules.LegFactor(0f, 2), Is.EqualTo(0.5f));
         Assert.That(LegSpeedRules.LegFactor(1f, 2), Is.EqualTo(1f));
         Assert.That(LegSpeedRules.LegFactor(0f, 2) * LegSpeedRules.LegFactor(0f, 2), Is.EqualTo(0.25f));
@@ -130,10 +130,10 @@ public sealed class LegSpeedCrawlTest
             var move = entMan.GetComponent<MovementSpeedModifierComponent>(human);
             var standing = entMan.System<StandingStateSystem>();
 
-            // Healthy legs: lying, it crawls at 1.25 (not at 40% of 2.5 or the like).
+            // Healthy legs: lying, it crawls at 0.75 (not at 40% of 2.5 or the like).
             Assert.That(standing.Down(human));
-            Assert.That(move.CurrentWalkSpeed, Is.EqualTo(1.25f).Within(Tolerance));
-            Assert.That(move.CurrentSprintSpeed, Is.EqualTo(1.25f).Within(Tolerance));
+            Assert.That(move.CurrentWalkSpeed, Is.EqualTo(0.75f).Within(Tolerance));
+            Assert.That(move.CurrentSprintSpeed, Is.EqualTo(0.75f).Within(Tolerance));
             Assert.That(standing.Stand(human));
 
             BreakBone(entMan, human, TargetBodyPart.LeftLeg);
@@ -143,8 +143,8 @@ public sealed class LegSpeedCrawlTest
             // Pain state 3 ("crawl only"): the body is down and cannot stand, the crawl speed stays the same.
             entMan.EnsureComponent<PainCrawlComponent>(human);
             Assert.That(standing.Down(human));
-            Assert.That(move.CurrentWalkSpeed, Is.EqualTo(1.25f).Within(Tolerance), "broken legs don't slow the crawl");
-            Assert.That(move.CurrentSprintSpeed, Is.EqualTo(1.25f).Within(Tolerance));
+            Assert.That(move.CurrentWalkSpeed, Is.EqualTo(0.75f).Within(Tolerance), "broken legs don't slow the crawl");
+            Assert.That(move.CurrentSprintSpeed, Is.EqualTo(0.75f).Within(Tolerance));
         });
 
         await pair.CleanReturnAsync();
@@ -183,12 +183,12 @@ public sealed class LegSpeedCrawlTest
             Detach(entMan, crawler, TargetBodyPart.LeftLeg);
             Detach(entMan, crawler, TargetBodyPart.RightLeg);
             Assert.That(standing.IsDown(crawler), "no legs: it lies");
-            Assert.That(move.CurrentWalkSpeed, Is.EqualTo(1.25f).Within(Tolerance), "no legs: crawls at 1.25");
-            Assert.That(move.CurrentSprintSpeed, Is.EqualTo(1.25f).Within(Tolerance));
+            Assert.That(move.CurrentWalkSpeed, Is.EqualTo(0.75f).Within(Tolerance), "no legs: crawls at 0.75");
+            Assert.That(move.CurrentSprintSpeed, Is.EqualTo(0.75f).Within(Tolerance));
 
             // No legs and no arms: no movement at all.
             Detach(entMan, crawler, TargetBodyPart.LeftArm);
-            Assert.That(move.CurrentWalkSpeed, Is.EqualTo(1.25f).Within(Tolerance), "one arm is enough");
+            Assert.That(move.CurrentWalkSpeed, Is.EqualTo(0.75f).Within(Tolerance), "one arm is enough");
             Detach(entMan, crawler, TargetBodyPart.RightArm);
             Assert.That(move.CurrentWalkSpeed, Is.EqualTo(0f).Within(1e-4f), "no legs and no arms: no movement");
             Assert.That(move.CurrentSprintSpeed, Is.EqualTo(0f).Within(1e-4f));

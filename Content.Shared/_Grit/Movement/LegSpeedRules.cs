@@ -15,7 +15,7 @@ public static class LegSpeedRules
     /// The speed of a body that lies (crawls), for the walk and the sprint alike. Absolute: fractures, pain and
     /// missing legs do not change it.
     /// </summary>
-    public const float CrawlSpeed = 1.25f;
+    public const float CrawlSpeed = 0.75f;
 
     /// <summary>
     /// A body whose legs leave less than this share of the speed cannot stay on its feet.
