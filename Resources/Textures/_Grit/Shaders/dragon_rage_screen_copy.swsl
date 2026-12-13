@@ -1,9 +1,0 @@
-// «Молниеносная скорость»: copies the screen into a (smaller) render target.
-light_mode unshaded;
-
-uniform sampler2D SCREEN_TEXTURE;
-uniform highp vec2 targetSize;
-
-void fragment() {
-    COLOR = vec4(zTextureSpec(SCREEN_TEXTURE, FRAGCOORD.xy / targetSize).rgb, 1.0);
-}

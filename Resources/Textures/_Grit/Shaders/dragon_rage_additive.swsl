@@ -1,7 +1,0 @@
-// «Драконий раж»: lightning glow, added on top of the scene.
-light_mode unshaded;
-blend_mode add;
-
-void fragment() {
-    COLOR = zTexture(UV);
-}

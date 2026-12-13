@@ -37,10 +37,6 @@ public sealed partial class CombatStructureComponent : Component
     [DataField, AutoNetworkedField]
     public float MaxStructure = 200f;
 
-    /// <summary>When set, the body's own maximum is exactly this (no mass scaling, no Min/Max clamp). «Драконий раж»: 300.</summary>
-    [DataField, AutoNetworkedField]
-    public float? FixedMax;
-
     /// <summary>Structure missing at <see cref="RegenStart"/> (0 = full).</summary>
     [DataField, AutoNetworkedField]
     public float Drained;

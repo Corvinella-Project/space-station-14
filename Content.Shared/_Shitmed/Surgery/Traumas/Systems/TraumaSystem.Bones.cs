@@ -292,27 +292,6 @@ public partial class TraumaSystem
     }
 
 
-    // Corvinella-start
-    /// <summary>
-    /// Recounts the leg speed from the bones (e.g. after <see cref="IgnoreSlowOnDamageComponent"/> was added or removed).
-    /// Does nothing unless every leg has a bone, like the bone events themselves.
-    /// </summary>
-    public void RefreshLegsState(EntityUid body, BodyComponent? bodyComp = null)
-    {
-        if (!Resolve(body, ref bodyComp, false) || bodyComp.RequiredLegs <= 0 || bodyComp.LegEntities.Count == 0)
-            return;
-
-        foreach (var leg in bodyComp.LegEntities)
-        {
-            if (!TryComp<WoundableComponent>(leg, out var woundable)
-                || !HasComp<BoneComponent>(woundable.Bone.ContainedEntities.FirstOrNull()))
-                return;
-        }
-
-        ProcessLegsState(body, bodyComp);
-    }
-    // Corvinella-end
-
     private void ProcessLegsState(EntityUid body, BodyComponent? bodyComp = null)
     {
         if (!Resolve(body, ref bodyComp) || bodyComp.RequiredLegs <= 0)

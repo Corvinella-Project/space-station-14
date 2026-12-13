@@ -4,7 +4,6 @@ using System.Linq;
 using Content.Goobstation.Common.MartialArts;
 using Content.Goobstation.Shared.MartialArts;
 using Content.Goobstation.Shared.MartialArts.Components;
-using Content.Grit.Shared.MartialArts.DragonRage;
 using Content.Server.Administration;
 using Content.Shared.Administration;
 using Robust.Server.Player;
@@ -49,13 +48,12 @@ internal static class CombatArtCommandHelpers
     }
 }
 
-/// <summary><c>addcombat &lt;art&gt; [entity|player]</c>: teaches a martial art, e.g. <c>addcombat dragonrage</c>.</summary>
+/// <summary><c>addcombat &lt;art&gt; [entity|player]</c>: teaches a martial art, e.g. <c>addcombat CloseQuartersCombat</c>.</summary>
 [AdminCommand(AdminFlags.Fun)]
 public sealed partial class AddCombatCommand : LocalizedEntityCommands
 {
     [Dependency] private IPlayerManager _players = default!;
     [Dependency] private IPrototypeManager _proto = default!;
-    [Dependency] private DragonRageSystem _dragonRage = default!;
     [Dependency] private SharedMartialArtsSystem _martialArts = default!;
 
     public override string Command => "addcombat";
@@ -79,9 +77,7 @@ public sealed partial class AddCombatCommand : LocalizedEntityCommands
         if (!CombatArtCommandHelpers.TryGetTarget(shell, EntityManager, _players, args.Length > 1 ? args[1] : null, out var target))
             return;
 
-        var granted = art.MartialArtsForm == MartialArtsForms.DragonRage
-            ? _dragonRage.TryGrant(target)
-            : _martialArts.TryGrantMartialArtFrom(target, new GrantCqcComponent { MartialArtsForm = art.MartialArtsForm, LearnMessage = null });
+        var granted = _martialArts.TryGrantMartialArtFrom(target, new GrantCqcComponent { MartialArtsForm = art.MartialArtsForm, LearnMessage = null });
 
         if (!granted)
         {
@@ -107,12 +103,11 @@ public sealed partial class AddCombatCommand : LocalizedEntityCommands
     }
 }
 
-/// <summary><c>rmcombat [entity|player]</c>: forgets the known martial art («Драконий раж» puts everything back).</summary>
+/// <summary><c>rmcombat [entity|player]</c>: forgets the known martial art.</summary>
 [AdminCommand(AdminFlags.Fun)]
 public sealed partial class RemoveCombatCommand : LocalizedEntityCommands
 {
     [Dependency] private IPlayerManager _players = default!;
-    [Dependency] private DragonRageSystem _dragonRage = default!;
 
     public override string Command => "rmcombat";
 
@@ -127,17 +122,14 @@ public sealed partial class RemoveCombatCommand : LocalizedEntityCommands
         if (!CombatArtCommandHelpers.TryGetTarget(shell, EntityManager, _players, args.Length > 0 ? args[0] : null, out var target))
             return;
 
-        if (!_dragonRage.Remove(target))
+        if (!EntityManager.HasComponent<MartialArtsKnowledgeComponent>(target))
         {
-            if (!EntityManager.HasComponent<MartialArtsKnowledgeComponent>(target))
-            {
-                shell.WriteError(Loc.GetString("cmd-rmcombat-none", ("target", EntityManager.ToPrettyString(target))));
-                return;
-            }
-
-            EntityManager.RemoveComponent<MartialArtsKnowledgeComponent>(target);
-            EntityManager.RemoveComponent<CanPerformComboComponent>(target);
+            shell.WriteError(Loc.GetString("cmd-rmcombat-none", ("target", EntityManager.ToPrettyString(target))));
+            return;
         }
+
+        EntityManager.RemoveComponent<MartialArtsKnowledgeComponent>(target);
+        EntityManager.RemoveComponent<CanPerformComboComponent>(target);
 
         shell.WriteLine(Loc.GetString("cmd-rmcombat-success", ("target", EntityManager.ToPrettyString(target))));
     }

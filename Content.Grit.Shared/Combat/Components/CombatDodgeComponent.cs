@@ -37,13 +37,6 @@ public sealed partial class CombatDodgeComponent : Component
     public TimeSpan Duration = TimeSpan.FromSeconds(0.3);
 
     /// <summary>
-    /// The «Уворот» key is still held since the last dodge started. Melee only cares about the window; arts may use
-    /// the hold (e.g. «Драконий раж» blinks away from shots while it is held).
-    /// </summary>
-    [DataField, AutoNetworkedField]
-    public bool Held;
-
-    /// <summary>
     /// Anti-spam: no new dodge for this long after the dodge window ends (start + <see cref="Duration"/>).
     /// Scaled by <see cref="CombatGetDodgeCooldownEvent"/> («Маятник» halves it).
     /// </summary>

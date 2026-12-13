@@ -251,16 +251,7 @@ public sealed partial class CombatWindupSystem
         _interaction.DoContactInteraction(user, target);
 
         // What leaks through a guard hits the arms; a kick from the floor goes to the legs, otherwise to the body.
-        TargetBodyPart? part;
-        if (blocked)
-            part = GetBlockLeakPart(target.Value) ?? KickPart(ground);
-        else
-        {
-            // Arts can send the kick elsewhere («Головоруб»: into the head).
-            var partEv = new CombatGetKickPartEvent(user, target.Value, ground, KickPart(ground));
-            RaiseLocalEvent(user, ref partEv);
-            part = TargetPartValidation.Sanitize(partEv.Part, KickPart(ground));
-        }
+        var part = blocked ? GetBlockLeakPart(target.Value) ?? KickPart(ground) : KickPart(ground);
 
         if (_block.IsBlocking(target.Value))
             _shield.BeginGuardedHit(target.Value);

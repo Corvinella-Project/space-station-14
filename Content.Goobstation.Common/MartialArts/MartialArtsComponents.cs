@@ -52,8 +52,7 @@ public enum MartialArtsForms
     Ninjutsu,
     HellRip,
     Mimejutsu, // CorvaxGoob - Mimejutsu
-    DragonRage,
-    KravMaga, // Corvinella // Corvinella - «Драконий раж»
+    KravMaga, // Corvinella
     GritBoneCounting, // Corvinella - bone-counting manual
     GritBoardingCombat, // Corvinella - «Основы абордажного боя» (the captain)
 }

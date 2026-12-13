@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using Content.Shared._Shitmed.Targeting;
 using Content.Grit.Shared.Combat.Components;
 using Content.Shared.Damage;
 using Robust.Shared.Map;
@@ -69,14 +68,6 @@ public sealed class CombatBlockRequestEvent(bool blocking) : EntityEventArgs
 /// <summary>The «Уворот» key was pressed (predicted).</summary>
 [Serializable, NetSerializable]
 public sealed class CombatDodgeRequestEvent : EntityEventArgs;
-
-/// <summary>The «Уворот» key was released (ends a held dodge, predicted).</summary>
-[Serializable, NetSerializable]
-public sealed class CombatDodgeReleaseEvent : EntityEventArgs;
-
-/// <summary>Raised on the kicker before the damage: which body part the kick lands on.</summary>
-[ByRefEvent]
-public record struct CombatGetKickPartEvent(EntityUid User, EntityUid Target, bool Ground, TargetBodyPart Part);
 
 /// <summary>Raised on the attacker when a counterattack (punch, kick, shield bash or shove) lands on the target.</summary>
 [ByRefEvent]

@@ -93,7 +93,7 @@ public partial class SharedMartialArtsSystem
         }
 
         component.CurrentTarget = args.Target;
-        component.ResetTime = _timing.CurTime + component.ResetDelay; // Corvinella - ResetDelay
+        component.ResetTime = _timing.CurTime + TimeSpan.FromSeconds(5);
         // Corvinella - the combat code may record the attack as something more specific (a power attack).
         if (weaponStep is { } step) // Corvinella
             component.LastAttacks.Add(step);

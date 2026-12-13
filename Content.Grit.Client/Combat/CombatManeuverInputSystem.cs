@@ -67,8 +67,6 @@ public sealed partial class CombatManeuverInputSystem : EntitySystem
         {
             var was = _dodgeHeld;
             _dodgeHeld = false;
-            if (was)
-                RaisePredictiveEvent(new CombatDodgeReleaseEvent());
             return was;
         }
 

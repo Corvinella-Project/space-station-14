@@ -925,7 +925,7 @@ public sealed class SpecialTraumaSystem : EntitySystem
 
     private void OnRefreshSpeed(Entity<SpecialTraumaBodyComponent> ent, ref RefreshMovementSpeedModifiersEvent args)
     {
-        // Corvinella - damage doesn't slow this body («Драконий раж»).
+        // Corvinella - damage doesn't slow this body (IgnoreSlowOnDamage: painkillers, stimulants).
         if (HasComp<IgnoreSlowOnDamageComponent>(ent))
             return;
 

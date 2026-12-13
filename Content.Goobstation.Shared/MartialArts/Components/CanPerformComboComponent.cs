@@ -33,10 +33,6 @@ public sealed partial class CanPerformComboComponent : Component
     [DataField, AutoNetworkedField]
     public TimeSpan ResetTime = TimeSpan.Zero;
 
-    // Corvinella - how long the attack history lives after the last attack (was a hardcoded 5 s).
-    [DataField, AutoNetworkedField]
-    public TimeSpan ResetDelay = TimeSpan.FromSeconds(5);
-
     [DataField, AutoNetworkedField]
     public int ConsecutiveGnashes;
 }
