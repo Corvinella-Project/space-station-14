@@ -37,6 +37,8 @@ using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Systems;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Map.Components;
+using Robust.Shared.Maths;
 using Robust.Shared.Timing;
 
 namespace Content.IntegrationTests.Tests._Grit.MartialArts;
@@ -206,6 +208,19 @@ public sealed class BoardingCombatTest
         var entMan = pair.Server.EntMan;
         var timing = pair.Server.Resolve<IGameTiming>();
         Vector2 start = default;
+        await pair.Server.WaitPost(() =>
+        {
+            // The test map is a single tile: lay a floor so the dash ends on the ground, not weightless off the grid.
+            var mapSys = entMan.System<SharedMapSystem>();
+            var capXform = entMan.GetComponent<TransformComponent>(s.Captain);
+            var grid = capXform.GridUid!.Value;
+            var gridComp = entMan.GetComponent<MapGridComponent>(grid);
+            var tile = mapSys.GetTileRef(grid, gridComp, capXform.Coordinates).Tile;
+            for (var x = -4; x <= 4; x++)
+            for (var y = -4; y <= 4; y++)
+                mapSys.SetTile(grid, gridComp, new Vector2i(x, y), tile);
+        });
+        await pair.RunTicksSync(5);
         await pair.Server.WaitAssertion(() =>
         {
             var xform = entMan.System<SharedTransformSystem>();

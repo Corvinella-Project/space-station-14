@@ -105,6 +105,9 @@ public sealed class ESForcedFacingSystem : EntitySystem
 
     public void RefreshNoRotateOnMove(EntityUid uid)
     {
+        if (TerminatingOrDeleted(uid)) // Corvinella - don't add NoRotateOnMove to a mob being deleted (combat mode shutdown)
+            return;
+
         var ev = new ESRefreshNoRotateOnMoveEvent();
         RaiseLocalEvent(uid, ref ev);
 
