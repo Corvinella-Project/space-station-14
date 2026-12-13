@@ -69,6 +69,27 @@ public sealed class CombatBlockRequestEvent(bool blocking) : EntityEventArgs
 [Serializable, NetSerializable]
 public sealed class CombatDodgeRequestEvent : EntityEventArgs;
 
+/// <summary>Raised on the attacker when a counterattack (punch, kick, shield bash or shove) lands on the target.</summary>
+[ByRefEvent]
+public readonly record struct CombatCounterLandedEvent(EntityUid User, EntityUid Target, CombatCounterKind Kind = CombatCounterKind.Light);
+
+/// <summary>Which counterattack landed (Corvinella: the Krav Maga counters differ per kind).</summary>
+public enum CombatCounterKind : byte
+{
+    Light,
+    Heavy,
+    Kick,
+    Shove,
+    Bash,
+}
+
+/// <summary>
+/// Raised on the attacker before a counterattack applies its generic extras (disarm, counter knockback, kick stun).
+/// A martial art with its own counters sets <see cref="Handled"/>, and then only <see cref="CombatCounterLandedEvent"/> follows.
+/// </summary>
+[ByRefEvent]
+public record struct CombatCounterOverrideEvent(EntityUid User, EntityUid Target, CombatCounterKind Kind, bool Handled = false);
+
 /// <summary>The «Тяжёлая атака» key was pressed (predicted).</summary>
 [Serializable, NetSerializable]
 public sealed class CombatPowerAttackRequestEvent(NetCoordinates coordinates, NetEntity? target) : EntityEventArgs

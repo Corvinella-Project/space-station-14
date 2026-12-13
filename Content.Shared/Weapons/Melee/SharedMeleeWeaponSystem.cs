@@ -203,6 +203,12 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem // Goob - p
         if (Paused(uid))
             return;
 
+        // Corvinella - some fighters use the item in the new hand at once
+        var skipEv = new Content.Shared._Grit.Combat.HandSwapDelayAttemptEvent(args.User, uid);
+        RaiseLocalEvent(args.User, ref skipEv);
+        if (skipEv.Cancelled)
+            return;
+
         // If someone swaps to this weapon then reset its cd.
         var curTime = Timing.CurTime;
         var minimum = curTime + TimeSpan.FromSeconds(1 / attackRate);
@@ -746,10 +752,24 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem // Goob - p
         // </Corvinella>
 
         // Goob - this is moved to hit variable so we do event after damage but before everything else
-        var hit = Damageable.TryChangeDamage(
-            target.Value, modifiedDamage, out var damageResult, origin:user,
-            ignoreResistances: resistanceBypass, partMultiplier: component.ClickPartDamageMultiplier, // Goob - Shitmed Change
-            targetPart: damageEv.TargetPart, canMiss: false); // Corvinella - melee always hits the aimed part
+        // <Corvinella> - only the server damages the target. The attacker's client shows the swing, the flash and the
+        // sound, but a hit it guessed at (the target may have moved out of reach by the time the server swings) must not
+        // leave the target damaged, critical or lying on the attacker's screen.
+        bool hit;
+        DamageSpecifier damageResult;
+        if (_netMan.IsServer)
+        {
+            hit = Damageable.TryChangeDamage(
+                target.Value, modifiedDamage, out damageResult, origin:user,
+                ignoreResistances: resistanceBypass, partMultiplier: component.ClickPartDamageMultiplier, // Goob - Shitmed Change
+                targetPart: damageEv.TargetPart, canMiss: false); // Corvinella - melee always hits the aimed part
+        }
+        else
+        {
+            hit = false;
+            damageResult = modifiedDamage;
+        }
+        // </Corvinella>
         // <Corvinella>
         var landedEv = new CombatMeleeLandedEvent(user, target.Value, meleeUid, defenseEv.Blocked, defenseEv.Multiplier, hit);
         RaiseLocalEvent(ref landedEv);
@@ -984,17 +1004,20 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem // Goob - p
             }
             // Goob end
 
-            var damageResult = Damageable.ChangeDamage(entity, modifiedDamage, origin: user, ignoreResistances: resistanceBypass, partMultiplier: component.HeavyPartDamageMultiplier, // Goob - Shitmed Change
-                targetPart: damageEv.TargetPart, canMiss: false); // Corvinella - melee always hits the aimed part
+            // Corvinella - only the server damages the target (see the light attack); the client keeps the predicted flash and sound.
+            var damageResult = _netMan.IsServer
+                ? Damageable.ChangeDamage(entity, modifiedDamage, origin: user, ignoreResistances: resistanceBypass, partMultiplier: component.HeavyPartDamageMultiplier, // Goob - Shitmed Change
+                    targetPart: damageEv.TargetPart, canMiss: false) // Corvinella - melee always hits the aimed part
+                : modifiedDamage;
             // <Corvinella>
-            var landedEv = new CombatMeleeLandedEvent(user, entity, meleeUid, defenseBlocked, defenseMultiplier, damageResult.GetTotal() > FixedPoint2.Zero);
+            var landedEv = new CombatMeleeLandedEvent(user, entity, meleeUid, defenseBlocked, defenseMultiplier, _netMan.IsServer && damageResult.GetTotal() > FixedPoint2.Zero);
             RaiseLocalEvent(ref landedEv);
             // </Corvinella>
 
             if (damageResult.GetTotal() > FixedPoint2.Zero)
             {
                 // If the target has stamina and is taking blunt damage, they should also take stamina damage based on their blunt to stamina factor
-                if (damageResult.DamageDict.TryGetValue("Blunt", out var bluntDamage))
+                if (_netMan.IsServer && damageResult.DamageDict.TryGetValue("Blunt", out var bluntDamage)) // Corvinella - the target's stamina is the server's
                 {
                     //DeltaV - No Stamina Resistance Doubledipping, unless we want to.
                     var ignoreResist = true;
@@ -1206,7 +1229,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem // Goob - p
         if (IsShoveBlocked(target, user)) // Goob
             return true;
 
-        PhysicalShove(user, target);
+        PhysicalShove(user, target, shoveEv.ForceMultiplier); // Corvinella - exoskeleton shove force
         Interaction.DoContactInteraction(user, target, null, true); // Goob
 
         // <Corvinella>
@@ -1264,6 +1287,11 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem // Goob - p
         AdminLogger.Add(LogType.DisarmedAction,
             $"{ToPrettyString(user):user} used disarm on {ToPrettyString(target):target}");
 
+        // Corvinella - the stamina, knockdown and dropped items of the target are the server's: the shover's client
+        // only guesses that the target is still in reach, and nobody rolls the target's stamina back.
+        if (_netMan.IsClient)
+            return true;
+
         var staminaDamage = CalculateShoveStaminaDamage(user, target) * shoveEv.StaminaMultiplier; // Corvinella - a broken guard lets part of it through
 
         var eventArgs = new DisarmedEvent(target,user,chance)
@@ -1299,7 +1327,7 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem // Goob - p
             var msgUser = Loc.GetString(msgPrefix + "popup-message-cursor", ("targetName", Identity.Entity(target, EntityManager)));
 
             PopupSystem.PopupPredicted(msgOther, target, null, filterOther, false);
-            PopupSystem.PopupClient(msgUser, user);
+            PopupSystem.PopupEntity(msgUser, user, user); // Corvinella - the server tells the shover: its client no longer predicts the outcome
         }
     }
 
@@ -1333,9 +1361,9 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem // Goob - p
         DoLunge(user, weapon, angle, localPos, animation, spriteRotation, flipAnimation);
     }
 
-    private void PhysicalShove(EntityUid user, EntityUid target)
+    private void PhysicalShove(EntityUid user, EntityUid target, float forceMultiplier = 1f) // Corvinella - forceMultiplier
     {
-        var force = _shoveRange * _contests.MassContest(user, target, rangeFactor: _shoveMass);
+        var force = _shoveRange * _contests.MassContest(user, target, rangeFactor: _shoveMass) * forceMultiplier; // Corvinella
 
         var userPos = TransformSystem.ToMapCoordinates(user.ToCoordinates()).Position;
         var targetPos = TransformSystem.ToMapCoordinates(target.ToCoordinates()).Position;

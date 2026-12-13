@@ -1,4 +1,5 @@
 ﻿using System.Linq;
+using Content.Shared.Damage.Components; // Corvinella
 using Content.Shared._Shitmed.CCVar;
 using Content.Shared._Shitmed.Medical.Surgery.Pain;
 using Content.Shared._Shitmed.Medical.Surgery.Wounds.Components;
@@ -115,6 +116,7 @@ public partial class TraumaSystem
                     AudioParams.Default.WithVolume(6f));
 
             _stun.TryUpdateParalyzeDuration(body.Value, nerveSys.Value.Comp.OrganDamageStunTime);
+            if (!HasComp<IgnoreSlowOnDamageComponent>(body.Value)) // Corvinella - damage doesn't slow this body
             _movementMod.TryUpdateMovementSpeedModDuration(
                  body.Value,
                  OrgansDamagedSlowdown,

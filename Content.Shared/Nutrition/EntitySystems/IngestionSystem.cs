@@ -220,7 +220,9 @@ public sealed partial class IngestionSystem : EntitySystem
         }
 
         // If we didn't find a stomach that can digest our food then it doesn't exist.
-        popup = true;
+        // Corvinella - clothing is only edible for moths: for everybody else it is not food at all, so there is no
+        // "you can't digest the Krav Maga gloves" popup when a worn or held piece of clothing is used on oneself.
+        popup = !HasComp<Content.Shared.Clothing.Components.ClothingComponent>(food);
         return false;
     }
 

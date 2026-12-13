@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using Content.Goobstation.Common.MartialArts;
 using Content.Grit.Shared.Combat.Components;
 using Content.Shared.Damage.Components;
 using Content.Shared.Weapons.Melee;
@@ -18,6 +19,14 @@ public sealed partial class CombatWindupSystem
     private void InitializePower()
     {
         SubscribeAllEvent<CombatPowerAttackRequestEvent>(OnPowerAttackRequest);
+        SubscribeLocalEvent<ComboRecordAttackEvent>(OnComboRecordAttack);
+    }
+
+    /// <summary>A harm landed by «Тяжёлая атака» goes into the combo history (and its UI) as Heavy.</summary>
+    private void OnComboRecordAttack(ref ComboRecordAttackEvent args)
+    {
+        if (args.Type == ComboAttackType.Harm && _powerUser == args.Performer)
+            args.Type = ComboAttackType.Heavy;
     }
 
     private void OnPowerAttackRequest(CombatPowerAttackRequestEvent msg, EntitySessionEventArgs args)
@@ -141,6 +150,17 @@ public sealed partial class CombatWindupSystem
             // No kick / punch the instant it lands either.
             StartSharedAttackCooldown(user, next);
         }
+    }
+
+    /// <summary>
+    /// Tests: when set, <see cref="IsResolvingPowerAttack"/> is true for that user. Cleared by the tests themselves.
+    /// </summary>
+    public EntityUid? ForcedPowerUser;
+
+    /// <summary>True while the swing of the user that is being resolved is a «Тяжёлая атака».</summary>
+    public bool IsResolvingPowerAttack(EntityUid user)
+    {
+        return _powerUser == user || ForcedPowerUser == user;
     }
 
     private float PowerFactor(EntityUid user)

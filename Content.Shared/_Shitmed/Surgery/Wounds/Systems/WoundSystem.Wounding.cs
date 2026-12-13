@@ -228,6 +228,8 @@ public sealed partial class WoundSystem
 
         UpdateWoundableIntegrity(uid, component);
         CheckWoundableSeverityThresholds(uid, component);
+
+        _ordinaryTraumas.OnPartDamaged(uid, args); // Corvinella - the bone has its new stage now
     }
 
     private void OnGetDoAfterDelayMultiplier(EntityUid uid, WoundableComponent component, ref GetDoAfterDelayMultiplierEvent args)

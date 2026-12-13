@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using Content.Shared._Shitmed.Targeting;
 using Content.Shared.FixedPoint;
+using Content.Shared._Shitmed.Medical.Surgery.Pain;
+using Content.Shared._Shitmed.Targeting;
 using Robust.Shared.GameStates;
 using Robust.Shared.Serialization.TypeSerializers.Implementations.Custom;
 
@@ -53,6 +54,12 @@ public sealed partial class PainComponent : Component
     [ViewVariables]
     public FixedPoint2 Suppression;
 
+    /// <summary>
+    /// Suppression at the previous recalculation: a painkiller wearing off brings the pain back, that is not a new blow.
+    /// </summary>
+    [ViewVariables]
+    public FixedPoint2 PreviousSuppression;
+
     [ViewVariables]
     public FixedPoint2 OtherPain;
 
@@ -84,6 +91,13 @@ public sealed partial class PainComponent : Component
     /// </summary>
     [ViewVariables]
     public FixedPoint2 OrganPain;
+
+    /// <summary>
+    /// Corvinella bone traumas - constant general pain of the special traumas (broken ribs), not halved, does not
+    /// decay, lowered by painkillers. Server only.
+    /// </summary>
+    [ViewVariables]
+    public FixedPoint2 TraumaPain;
 
     /// <summary>
     /// Corvinella special traumas - short general pain bumps (resetting a dislocation, cauterizing, eating with a
@@ -131,12 +145,83 @@ public sealed partial class PainComponent : Component
     /// </summary>
     [ViewVariables]
     public Dictionary<(TargetBodyPart Limb, byte Level), TimeSpan> LevelMessageTimes = new();
+
+    /// <summary>
+    /// Corvinella pain blackouts - chance and forced sleep time rolled when a general pain reflex fires.
+    /// The body is put to forced sleep for <see cref="PainBlackout.Duration"/>; after it the «Проснуться» action wakes it.
+    /// </summary>
+    [DataField]
+    public Dictionary<PainThresholdTypes, PainBlackout> Blackouts = new()
+    {
+        { PainThresholdTypes.Agony, new PainBlackout { Chance = 0.20f, Duration = TimeSpan.FromSeconds(10) } },
+        { PainThresholdTypes.PainShock, new PainBlackout { Chance = 0.40f, Duration = TimeSpan.FromSeconds(20) } },
+        { PainThresholdTypes.PainShockAndAgony, new PainBlackout { Chance = 0.70f, Duration = TimeSpan.FromSeconds(50) } },
+    };
+
+    /// <summary>
+    /// Number of pain blackouts this body had (server, debugging and tests).
+    /// </summary>
+    [ViewVariables]
+    public int BlackoutCount;
+
+    /// <summary>
+    /// Number of comas of the maximal pain this body had (server, debugging and tests).
+    /// </summary>
+    [ViewVariables]
+    public int ComaCount;
+
+    /// <summary>
+    /// The coma of the maximal pain was started and the general pain has not dropped below the cap since (server):
+    /// one coma for one reaching of the cap.
+    /// </summary>
+    [ViewVariables]
+    public bool ComaLatched;
+
+    /// <summary>
+    /// When the running coma of the maximal pain ends (server); no new coma starts before.
+    /// </summary>
+    [ViewVariables]
+    public TimeSpan ComaEnd;
+
+    /// <summary>
+    /// Number of blackout chance rolls made for this body (server, debugging and tests).
+    /// </summary>
+    [ViewVariables]
+    public int BlackoutRolls;
+
+    /// <summary>
+    /// Bonus to the next blackout roll from a big single pain increase (server): taken by the reflex roll if one
+    /// fires for the same increase, otherwise rolled on its own at <see cref="SpikeDue"/> for <see cref="SpikeLevel"/>.
+    /// </summary>
+    [ViewVariables]
+    public float SpikeBonus;
+
+    [ViewVariables]
+    public PainThresholdTypes SpikeLevel;
+
+    [ViewVariables]
+    public TimeSpan SpikeDue;
+}
+
+/// <summary>
+/// Corvinella - one pain blackout roll: the chance to pass out and the minimal forced sleep.
+/// </summary>
+[DataDefinition]
+public sealed partial class PainBlackout
+{
+    [DataField]
+    public float Chance;
+
+    [DataField]
+    public TimeSpan Duration = TimeSpan.FromSeconds(10);
 }
 
 /// <summary>
 /// Corvinella - a general pain bump that fades from <see cref="Amount"/> at <see cref="Start"/> to 0 at <see cref="End"/>.
+/// <see cref="Pooled"/> marks the single pool of slow fading pain (Krav Maga): new pain is added to what is left of it,
+/// so however much of it stacks, the whole pool falls at one slow rate.
 /// </summary>
-public record struct TimedPainEntry(FixedPoint2 Amount, TimeSpan Start, TimeSpan End);
+public record struct TimedPainEntry(FixedPoint2 Amount, TimeSpan Start, TimeSpan End, bool Pooled = false);
 
 /// <summary>
 /// Corvinella - bodies (inorganic races) that never feel pain.

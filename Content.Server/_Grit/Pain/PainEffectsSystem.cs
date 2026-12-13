@@ -4,10 +4,13 @@ using System.Linq;
 using Content.Server.Chat.Managers;
 using Content.Server.Chat.Systems;
 using Content.Shared._Grit.Pain;
+using Content.Shared._Grit.SoftCrit;
 using Content.Shared._Shitmed.Medical.Surgery.Consciousness.Systems;
 using Content.Shared._Shitmed.Medical.Surgery.Pain;
 using Content.Shared._Shitmed.Medical.Surgery.Pain.Systems;
 using Content.Shared._Shitmed.Targeting;
+using Content.Shared.Actions;
+using Content.Shared.Bed.Sleep;
 using Content.Shared.Chat;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
@@ -18,6 +21,7 @@ using Content.Shared.Medical;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Popups;
 using Content.Shared.Standing;
+using Content.Shared.StatusEffectNew;
 using Content.Shared.Stunnable;
 using Content.Shared.Throwing;
 using Content.Shared.Weapons.Melee.Events;
@@ -57,6 +61,9 @@ public sealed class PainEffectsSystem : EntitySystem
     [Dependency] private readonly SharedAudioSystem _audio = default!;
     [Dependency] private readonly ThrowingSystem _throwing = default!;
     [Dependency] private readonly SharedTransformSystem _transform = default!;
+    [Dependency] private readonly StatusEffectsSystem _statusEffects = default!;
+    [Dependency] private readonly SharedActionsSystem _actions = default!;
+    [Dependency] private readonly SoftCritSystem _softCrit = default!;
 
     // Arms
     public const float MeleeDropChance = 0.5f;
@@ -95,6 +102,21 @@ public sealed class PainEffectsSystem : EntitySystem
     /// Pain growth of a limb that counts as a new hit ("fresh pain"); slow creeping growth does not.
     /// </summary>
     public static readonly FixedPoint2 FreshPainMin = 1;
+
+    /// <summary>
+    /// A body whose general pain reaches the cap falls into a coma (forced sleep) for this long.
+    /// </summary>
+    public static readonly TimeSpan ComaTime = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// The blackout roll of a big pain increase waits this long for the reflex roll of the same increase.
+    /// </summary>
+    public static readonly TimeSpan SpikeRollDelay = TimeSpan.FromSeconds(0.5);
+
+    /// <summary>
+    /// Forces every blackout roll: below the chance blacks out, otherwise not (tests). Null - real random.
+    /// </summary>
+    public float? ForcedRoll;
 
     public override void Initialize()
     {
@@ -154,6 +176,9 @@ public sealed class PainEffectsSystem : EntitySystem
         var query = EntityQueryEnumerator<PainComponent>();
         while (query.MoveNext(out var uid, out var pain))
         {
+            if (pain.SpikeBonus > 0f && now >= pain.SpikeDue)
+                RollSpikeBlackout((uid, pain));
+
             if (pain.PendingCoughs > 0 && now >= pain.NextCough)
             {
                 pain.PendingCoughs--;
@@ -552,7 +577,7 @@ public sealed class PainEffectsSystem : EntitySystem
 
             case PainThresholdTypes.PainShock:
                 Emote(body, nerveSys, ShockString(body), nerveSys.Comp.PainShockScreams.GetValueOrDefault(sex), 12f);
-                _shitmedPain.TryAddPainMultiplier(nerveSys, "PainAdrenaline", 0.7f, PainDamageTypes.WoundPain, nerveSys.Comp, nerveSys.Comp.PainShockAdrenalineTime);
+                // Corvinella - no Shitmed "adrenaline" here (it cut the wound pain by 30% for 30 s after a pain shock): pain persists while its source exists.
                 _stun.TryUpdateParalyzeDuration(body, stun);
                 _jitter.DoJitter(body, stun, true, 20f, 7f);
                 break;
@@ -563,6 +588,140 @@ public sealed class PainEffectsSystem : EntitySystem
                 _jitter.DoJitter(body, stun * 1.4, true, 20f, 7f);
                 break;
         }
+
+        // The crossing roll takes the bonus of the pain increase that caused it: one roll, not two.
+        // (A flinch has no blackout: it leaves the bonus to the roll of its own.)
+        var bonus = ent.Comp.Blackouts.ContainsKey(args.ThresholdType) ? TakeSpikeBonus(ent) : 0f;
+        TryBlackout(ent, args.ThresholdType, bonus: bonus);
+    }
+
+    /// <summary>
+    /// A big single increase of the general pain, with the general pain at 80 or more: the blackout of the current
+    /// level gets a chance bonus. Remembered here and rolled a moment later, unless the reflex roll of the same increase
+    /// takes the bonus first (see <see cref="OnReflex"/>). Called by the one <see cref="PainSpikeEvent"/> handler
+    /// (a directed event may have only one subscriber per component).
+    /// </summary>
+    public void OnPainSpike(Entity<PainComponent> ent, FixedPoint2 amount)
+    {
+        var bonus = PainStateSystem.BlackoutBonus(amount);
+        var level = BlackoutLevelOf(ent.Comp.GeneralPain);
+        if (bonus <= 0f || level == PainThresholdTypes.None)
+            return;
+
+        ent.Comp.SpikeBonus = bonus;
+        ent.Comp.SpikeLevel = level;
+        ent.Comp.SpikeDue = _timing.CurTime + SpikeRollDelay;
+    }
+
+    /// <summary>
+    /// The blackout level (the reflex type with a blackout) of the general pain, None below 80.
+    /// </summary>
+    public static PainThresholdTypes BlackoutLevelOf(FixedPoint2 pain)
+    {
+        foreach (var (type, threshold) in BodyPainSystem.ReflexThresholds)
+        {
+            if (type != PainThresholdTypes.PainFlinch && pain >= threshold)
+                return type;
+        }
+
+        return PainThresholdTypes.None;
+    }
+
+    /// <summary>
+    /// Takes (and clears) the pending bonus of a big pain increase.
+    /// </summary>
+    public float TakeSpikeBonus(Entity<PainComponent> ent)
+    {
+        var bonus = ent.Comp.SpikeBonus;
+        ent.Comp.SpikeBonus = 0f;
+        return bonus;
+    }
+
+    private void RollSpikeBlackout(Entity<PainComponent> ent)
+    {
+        var bonus = TakeSpikeBonus(ent);
+        if (ent.Comp.Ignored
+            || _pain.IsPainIgnored(ent)
+            || !_mobState.IsAlive(ent)
+            || _softCrit.IsSoftCrit(ent))
+            return;
+
+        TryBlackout(ent, ent.Comp.SpikeLevel, bonus: bonus);
+    }
+
+    /// <summary>
+    /// Corvinella pain blackouts - a strong reflex may knock the body out: forced sleep for the blackout time, and the
+    /// «Проснуться» action stays on cooldown until it ends; after that the body wakes up by pressing it.
+    /// </summary>
+    /// <param name="bonus">Added to the chance of the level (a big single pain increase), the total is capped at 100%.</param>
+    public bool TryBlackout(Entity<PainComponent> ent, PainThresholdTypes threshold, bool force = false, float bonus = 0f)
+    {
+        var body = ent.Owner;
+        if (!ent.Comp.Blackouts.TryGetValue(threshold, out var blackout) || blackout.Duration <= TimeSpan.Zero)
+            return false;
+
+        // In crit or dead nobody sleeps; an already forced sleep is not rolled again.
+        if (!_mobState.IsAlive(body) || _statusEffects.HasEffectComp<ForcedSleepingStatusEffectComponent>(body))
+            return false;
+
+        if (!force)
+        {
+            ent.Comp.BlackoutRolls++;
+            var chance = Math.Clamp(blackout.Chance + bonus, 0f, 1f);
+            if (!(ForcedRoll is { } forced ? forced < chance : _random.Prob(chance)))
+                return false;
+        }
+
+        if (!ForceSleep(body, blackout.Duration))
+            return false;
+
+        ent.Comp.BlackoutCount++;
+        _popup.PopupEntity(Loc.GetString("pain-blackout-self"), body, body, PopupType.LargeCaution);
+        _popup.PopupEntity(Loc.GetString("pain-blackout-others", ("entity", body)), body, Filter.PvsExcept(body), true, PopupType.MediumCaution);
+        return true;
+    }
+
+    /// <summary>
+    /// Forced sleep for <paramref name="duration"/> (it can't be ended early: waking is refused while the forced part
+    /// lasts), the «Проснуться» action on cooldown until it ends. A longer forced sleep already there is kept.
+    /// </summary>
+    private bool ForceSleep(EntityUid body, TimeSpan duration)
+    {
+        var now = _timing.CurTime;
+        if (_statusEffects.HasEffectComp<ForcedSleepingStatusEffectComponent>(body)
+            && _statusEffects.TryGetTime(body, SleepingSystem.StatusEffectForcedSleeping, out var existing)
+            && existing.EndEffectTime is { } existingEnd && existingEnd - now > duration)
+            duration = existingEnd - now;
+
+        if (!_statusEffects.TryUpdateStatusEffectDuration(body, SleepingSystem.StatusEffectForcedSleeping, duration)
+            || !TryComp<SleepingComponent>(body, out var sleeping))
+            return false;
+
+        var end = now + duration;
+        if (_statusEffects.TryGetTime(body, SleepingSystem.StatusEffectForcedSleeping, out var time) && time.EndEffectTime is { } effectEnd)
+            end = effectEnd;
+
+        if (sleeping.WakeAction is { } wake)
+            _actions.SetCooldown(wake, now, end);
+
+        return true;
+    }
+
+    /// <summary>
+    /// The general pain reached the cap: a coma for <see cref="ComaTime"/>, replacing a shorter blackout. Not for the
+    /// dead, the pain-ignoring and those in crit (nobody sleeps there). Returns false if nothing was started.
+    /// </summary>
+    public bool TryComa(Entity<PainComponent> ent)
+    {
+        var body = ent.Owner;
+        if (ent.Comp.Ignored || _pain.IsPainIgnored(body) || !_mobState.IsAlive(body) || !ForceSleep(body, ComaTime))
+            return false;
+
+        ent.Comp.ComaCount++;
+        ent.Comp.ComaEnd = _timing.CurTime + ComaTime;
+        _popup.PopupEntity(Loc.GetString("pain-coma-self"), body, body, PopupType.LargeCaution);
+        _popup.PopupEntity(Loc.GetString("pain-coma-others", ("entity", body)), body, Filter.PvsExcept(body), true, PopupType.MediumCaution);
+        return true;
     }
 
     private string ShockString(EntityUid body)

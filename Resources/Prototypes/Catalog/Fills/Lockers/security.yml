@@ -48,7 +48,8 @@
     #- id: NetworkConfigurator # Goobstation?
     - id: Binoculars
     - id: WeaponEnergyShotgun # Goobstation?
-    #- id: UndeterminedGlovesWarden # Goobstation - Martial Arts #CorvaxGoob KravMaga-Changes
+    - id: ClothingHandsGlovesKravMaga # Goobstation - Martial Arts # Corvinella - Krav gloves kept
+    - id: GritKravMagaSynchronizerImplanter # Corvinella
     - id: BoxLethalInjection # Goobstation
     - id: ClothingHeadsetAltWarden # Goobstation
     - id: Multitool # Goobstation

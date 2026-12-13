@@ -14,7 +14,8 @@ public sealed partial class CanPerformComboComponent : Component
     [DataField, AutoNetworkedField]
     public ProtoId<ComboPrototype> BeingPerformed;
 
-    [DataField]
+    // Corvinella - networked, so the client HUD (and its own reset) match the server when an art changes them.
+    [DataField, AutoNetworkedField]
     public int LastAttacksLimit = 4;
 
     [DataField, AutoNetworkedField]
@@ -29,7 +30,7 @@ public sealed partial class CanPerformComboComponent : Component
     [DataField]
     public List<ProtoId<ComboPrototype>> RoundstartCombos = new();
 
-    [DataField]
+    [DataField, AutoNetworkedField]
     public TimeSpan ResetTime = TimeSpan.Zero;
 
     [DataField, AutoNetworkedField]

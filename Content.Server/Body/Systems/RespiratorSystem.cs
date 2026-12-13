@@ -85,7 +85,7 @@ public sealed partial class RespiratorSystem : EntitySystem // Goob - made parti
             if (_gameTiming.CurTime < respirator.NextUpdate)
                 continue;
 
-            respirator.NextUpdate += respirator.AdjustedUpdateInterval;
+            respirator.NextUpdate += GritBreathInterval(uid, respirator.AdjustedUpdateInterval); // Corvinella - broken ribs
 
             if (_mobState.IsDead(uid) || GoobHasBreathingImmunity(uid)) // Goob - Shitmed breathing immunity
                 continue;

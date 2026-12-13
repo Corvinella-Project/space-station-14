@@ -910,7 +910,8 @@ public abstract partial class SharedSurgerySystem
             NeedHand = true,
             BreakOnHandChange = true,
             AttemptFrequency = AttemptFrequency.EveryTick,
-            DistanceThreshold = null
+            DistanceThreshold = null,
+            MultiplyDelay = !HasComp<RelocationStepComponent>(step) // Corvinella - relocation takes exactly the time it is meant to
         };
 
         if (!_doAfter.TryStartDoAfter(doAfter))
@@ -938,6 +939,13 @@ public abstract partial class SharedSurgerySystem
     {
         if (!_stepQuery.TryComp(surgeryStep, out var stepComp))
             return 2f; // Shouldnt really happen but just a failsafe.
+
+        // Corvinella - relocating a dislocation: the time depends only on who does it and with what (bone setter or hands)
+        if (TryComp<RelocationStepComponent>(surgeryStep, out var relocation))
+        {
+            var held = _hands.GetActiveItemOrSelf(user);
+            return relocation.GetDuration(held != user && HasComp<BoneSetterComponent>(held), user == target);
+        }
 
         var speed = toolSpeed;
         // CorvaxGoob-Skills-start: you need Surgery skill for anyone modifier, if you haven't skill, take debufff

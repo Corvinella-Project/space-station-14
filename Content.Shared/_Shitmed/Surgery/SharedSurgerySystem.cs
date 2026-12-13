@@ -38,6 +38,7 @@ using Robust.Shared.Timing;
 using Content.Shared.Body.Organ;
 
 using Content.Shared._Grit.Traumas; // Corvinella
+using Content.Shared._Shitmed.Medical.Surgery.Tools; // Corvinella
 
 namespace Content.Shared._Shitmed.Medical.Surgery;
 
@@ -181,7 +182,9 @@ public abstract partial class SharedSurgerySystem : EntitySystem
         }
 
         // Corvinella - a painful working hand fails half of the steps
-        if (_bodyPain.TrySurgeryPainFail(args.User))
+        // Corvinella - a bone setter always relocates, a painful hand does not make it fail
+        if (!(HasComp<RelocationStepComponent>(step) && tool != args.User && HasComp<BoneSetterComponent>(tool))
+            && _bodyPain.TrySurgeryPainFail(args.User))
         {
             var failEv = new SurgeryStepFailedEvent(args.User, ent, args.Surgery, args.Step);
             RaiseLocalEvent(args.User, ref failEv);

@@ -28,6 +28,7 @@ using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Item.ItemToggle;
 using Content.Shared.Movement.Pulling.Systems;
 using Content.Shared.Standing;
+using Content.Shared.Stunnable;
 using Content.Shared.Weapons.Melee;
 using Robust.Shared.ContentPack;
 using Robust.Shared.GameObjects;
@@ -254,6 +255,7 @@ public sealed class CombatS45Test
         await ctx.Pair.Server.WaitAssertion(() =>
         {
             Assert.That(ctx.Pair.Server.System<StandingStateSystem>().IsDown(attacker), Is.True, "the counter shove did not knock down");
+            Assert.That(ctx.EntMan.HasComponent<StunnedComponent>(attacker), Is.True, "the counter shove did not stun");
             Assert.That(ctx.Hands.IsHolding(attacker, katana), Is.True, "the counter shove dropped the weapon");
             Assert.That(ctx.Windup.HasCounter(defender), Is.False, "the counter shove kept the counter");
         });

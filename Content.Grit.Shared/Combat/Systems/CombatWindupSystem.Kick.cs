@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Content.Grit.Shared.Combat.Components;
+using Content.Goobstation.Common.MartialArts;
+using Content.Shared.FixedPoint;
+using Content.Shared._Grit.Combat;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared.Damage;
 using Content.Shared.Database;
-using Content.Shared.FixedPoint;
 using Content.Shared.IdentityManagement;
 using Content.Shared.Popups;
 using Content.Shared.Stunnable;
@@ -227,7 +229,7 @@ public sealed partial class CombatWindupSystem
         }
 
         var lunge = _transform.ToMapCoordinates(Transform(target.Value).Coordinates);
-        var damage = GetKickDamage(user, target, kick, melee);
+        var damage = GetKickDamage(user, target, kick, melee) * _exo.GetMeleeMultiplier(user, user); // Corvinella - exoskeleton
 
         // Blocked or parried like a punch.
         if (CheckCombatDefense(target.Value, user, user, damage, out var multiplier, out _, out var blocked))
@@ -275,6 +277,10 @@ public sealed partial class CombatWindupSystem
                 ApplyKickEffects(user, target.Value, kick, multiplier, counter);
         }
 
+        // A clean kick is a combo step, like a punch (a guarded one isn't).
+        if (!blocked)
+            RaiseLocalEvent(user, new ComboAttackPerformedEvent(user, target.Value, user, ComboAttackType.Kick));
+
         _adminLog.Add(LogType.MeleeHit, LogImpact.Medium,
             $"{ToPrettyString(user):actor} {(bash ? "shield-bashed" : "kicked")} {ToPrettyString(target.Value):subject} and dealt {result.GetTotal():damage} damage");
     }
@@ -289,15 +295,22 @@ public sealed partial class CombatWindupSystem
 
     private void ApplyKickEffects(EntityUid user, EntityUid target, CombatKickComponent kick, float multiplier, bool counter)
     {
-        if (counter)
+        if (counter && IsCounterOverridden(user, target, CombatCounterKind.Kick))
         {
-            // Countering kick: 3 tiles back and a short stun.
-            ApplyCombatKnockback(user, target, kick.CounterKnockback, 1f, exact: true);
-            CombatStun(target, kick.CounterStun);
+            RaiseCounterLanded(user, target, CombatCounterKind.Kick);
             return;
         }
 
-        ApplyCombatKnockback(user, target, kick.Knockback, multiplier);
+        if (counter)
+        {
+            // Countering kick: 3 tiles back and a short stun.
+            ApplyCombatKnockback(user, target, kick.CounterKnockback * _exo.GetKnockbackMultiplier(user), 1f, exact: true);
+            CombatStun(target, kick.CounterStun);
+            RaiseCounterLanded(user, target, CombatCounterKind.Kick);
+            return;
+        }
+
+        ApplyCombatKnockback(user, target, kick.Knockback * _exo.GetKnockbackMultiplier(user), multiplier);
     }
 
     private void ApplyBashEffects(EntityUid user, EntityUid target, CombatKickComponent kick, float multiplier, bool counter)
@@ -305,13 +318,14 @@ public sealed partial class CombatWindupSystem
         if (counter)
         {
             // Countering bash: twice as far back, onto the floor, and whatever it held goes flying.
-            ApplyCombatKnockback(user, target, kick.CounterKnockback * kick.BashKnockbackMultiplier, 1f, exact: true);
+            ApplyCombatKnockback(user, target, kick.CounterKnockback * kick.BashKnockbackMultiplier * _exo.GetKnockbackMultiplier(user), 1f, exact: true);
             CombatKnockdown(target, kick.BashCounterKnockdown, drop: true);
+            RaiseCounterLanded(user, target, CombatCounterKind.Bash);
             _combatPopup.Popup(Loc.GetString("combat-shield-bash-counter-popup", ("target", Identity.Entity(target, EntityManager))),
                 target, PopupType.MediumCaution);
             return;
         }
 
-        ApplyCombatKnockback(user, target, kick.Knockback * kick.BashKnockbackMultiplier, multiplier);
+        ApplyCombatKnockback(user, target, kick.Knockback * kick.BashKnockbackMultiplier * _exo.GetKnockbackMultiplier(user), multiplier);
     }
 }

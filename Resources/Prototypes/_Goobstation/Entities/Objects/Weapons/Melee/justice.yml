@@ -20,6 +20,7 @@
     autoRechargeRate: 50
     autoRechargePauseTime: 40
   - type: DisarmMalus
+  - type: MeleeWindup # Corvinella - it is also a mob (MobState for its ghost role), so the automatic item wind-up skips it
   - type: Tag
     tags:
     - Justice

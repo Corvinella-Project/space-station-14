@@ -1,0 +1,32 @@
+{
+    "version": 1,
+    "license": "CC-BY-SA-3.0",
+    "copyright": "Made for Corvinella (combo steps «Пинок» and «Тяжёлая атака»), from the combat_icons boot and fist in the style of the Goobstation intents; sword / pistol steps (captain's sabre, antique laser pistol) drawn for Corvinella in the same tile style",
+    "size": {
+        "x": 16,
+        "y": 16
+    },
+    "states": [
+        {
+            "name": "kick"
+        },
+        {
+            "name": "heavy"
+        },
+        {
+            "name": "sword"
+        },
+        {
+            "name": "swordwide"
+        },
+        {
+            "name": "swordheavy"
+        },
+        {
+            "name": "pistol"
+        },
+        {
+            "name": "pistolwide"
+        }
+    ]
+}

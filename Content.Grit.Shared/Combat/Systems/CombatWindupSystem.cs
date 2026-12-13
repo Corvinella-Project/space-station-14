@@ -16,11 +16,14 @@ using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
 using Content.Shared.Inventory;
 using Content.Shared.Item;
+using Content.Shared._Grit.SoftCrit;
+using Content.Shared.Mobs;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
 using Content.Shared.Popups;
 using Content.Shared.Standing;
 using Content.Shared.Stunnable;
+using Content.Shared.Throwing;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Melee.Events;
 using Robust.Shared.Audio.Systems;
@@ -58,10 +61,13 @@ public sealed partial class CombatWindupSystem : CommonCombatSystem
     [Dependency] private CombatPopupSystem _combatPopup = default!;
     [Dependency] private SharedStaminaSystem _stamina = default!;
     [Dependency] private SharedStunSystem _stun = default!;
+    [Dependency] private Content.Shared.StatusEffectNew.StatusEffectsSystem _statusEffects = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
+    [Dependency] private ThrowingSystem _throwing = default!; // Corvinella - knockback is a throw
     [Dependency] private StandingStateSystem _standing = default!;
     [Dependency] private CombatBlockSystem _block = default!;
     [Dependency] private CombatShieldSystem _shield = default!;
+    [Dependency] private Content.Shared._Grit.Exoskeleton.ExoskeletonSystem _exo = default!; // Corvinella - «шкуродёр»
 
     private const float HeavyWindupPitch = 0.9f;
 
@@ -86,6 +92,10 @@ public sealed partial class CombatWindupSystem : CommonCombatSystem
             value => _latencyAllowance = TimeSpan.FromSeconds(MathF.Max(0f, value)), true);
 
         SubscribeLocalEvent<ItemComponent, MapInitEvent>(OnItemMapInit);
+        SubscribeLocalEvent<MobStateComponent, MapInitEvent>(OnMobMapInit);
+
+        // A mob that goes critical or dies drops its wind-up on the spot (soft crit is caught in Update).
+        SubscribeLocalEvent<MobStateChangedEvent>(OnWindupUserStateChanged); // broadcast: the directed one is taken by others
 
         SubscribeLocalEvent<CombatAttackGateEvent>(OnAttackGate);
         SubscribeLocalEvent<CombatAttackSwingEvent>(OnAttackSwing);
@@ -101,10 +111,26 @@ public sealed partial class CombatWindupSystem : CommonCombatSystem
         InitializePower();
     }
 
-    /// <summary>Every melee item gets the default wind-up.</summary>
+    /// <summary>
+    /// Every melee item gets the default wind-up, except mobs that are also items (mice, hamsters, cockroaches...):
+    /// they bite instantly, as in vanilla.
+    /// </summary>
     private void OnItemMapInit(Entity<ItemComponent> ent, ref MapInitEvent args)
     {
-        if (_net.IsClient || !HasComp<MeleeWeaponComponent>(ent))
+        if (_net.IsClient || !HasComp<MeleeWeaponComponent>(ent) || HasComp<MobStateComponent>(ent))
+            return;
+
+        EnsureComp<MeleeWindupComponent>(ent);
+    }
+
+    /// <summary>
+    /// Every mob with a melee weapon winds up its attacks (bears, carps, spiders, slimes, borgs...), unless it is small
+    /// enough to be picked up (has <see cref="ItemComponent"/>: mice and the like), which bites instantly, as in vanilla.
+    /// Species mobs already carry <see cref="MeleeWindupComponent"/> from the CombatSpecies entityPatch; EnsureComp keeps it.
+    /// </summary>
+    private void OnMobMapInit(Entity<MobStateComponent> ent, ref MapInitEvent args)
+    {
+        if (_net.IsClient || !HasComp<MeleeWeaponComponent>(ent) || HasComp<ItemComponent>(ent))
             return;
 
         EnsureComp<MeleeWindupComponent>(ent);
@@ -164,10 +190,61 @@ public sealed partial class CombatWindupSystem : CommonCombatSystem
         }
     }
 
+    /// <summary>Critical, dead or in soft crit: no wind-up starts, and one under way is dropped.</summary>
+    private bool IsIncapacitatedForCombat(EntityUid user)
+    {
+        return _mobState.IsIncapacitated(user) || HasComp<SoftCritStateComponent>(user);
+    }
+
+    private void OnWindupUserStateChanged(MobStateChangedEvent args)
+    {
+        if (args.NewMobState is MobState.Critical or MobState.Dead)
+            CancelAllWindups(args.Target);
+    }
+
+    /// <summary>
+    /// Drops every wind-up this mob has going, whatever it is held in (fists, a held item) and even an item it dropped
+    /// meanwhile: the fist icon over its head goes at once and the swing never lands.
+    /// </summary>
+    private void CancelAllWindups(EntityUid user)
+    {
+        CancelWindup(user);
+
+        // A weapon that left the hands during the wind-up is not found through the hands any more.
+        if (_net.IsClient)
+            return;
+
+        foreach (var uid in _pendingWindups.ToArray())
+        {
+            if (!TryComp<MeleeWindupComponent>(uid, out var windup)
+                || windup.PendingKind == MeleeWindupKind.None
+                || windup.PendingUser != user)
+            {
+                continue;
+            }
+
+            var kind = windup.PendingKind;
+            if (kind == MeleeWindupKind.Power)
+                StartPowerCooldown(user, uid, windup);
+
+            ClearWindup(uid, windup);
+
+            var ev = new CombatWindupResolvedEvent(user, uid, true);
+            RaiseLocalEvent(user, ref ev);
+        }
+    }
+
     private void OnAttackGate(ref CombatAttackGateEvent args)
     {
         if (args.Cancelled)
             return;
+
+        // Corvinella - never a wind-up (or any swing) from a mob in crit, dead or in soft crit.
+        if (IsIncapacitatedForCombat(args.User))
+        {
+            args.Cancelled = true;
+            return;
+        }
 
         if (UsesSharedCooldown(args.Attack) && _timing.CurTime < GetSharedAttackReady(args.User))
         {
@@ -431,17 +508,31 @@ public sealed partial class CombatWindupSystem : CommonCombatSystem
         if (_net.IsClient)
         {
             // The client only predicts its own swings; it gets pending wind-ups of others from the server state.
-            if (_player.LocalEntity is { } local && TryGetPendingWindup(local, out var uid, out var windup) && now >= windup.WindupEnd)
-                _resolveQueue.Add(uid);
+            if (_player.LocalEntity is { } local)
+            {
+                // Corvinella - a predicted wind-up of a mob in crit, dead or in soft crit goes away at once too.
+                if (IsIncapacitatedForCombat(local))
+                    CancelAllWindups(local);
+                else if (TryGetPendingWindup(local, out var uid, out var windup) && now >= windup.WindupEnd)
+                    _resolveQueue.Add(uid);
+            }
         }
         else
         {
             _stale.Clear();
+            var incapacitatedUsers = new HashSet<EntityUid>();
             foreach (var uid in _pendingWindups)
             {
                 if (!TryComp<MeleeWindupComponent>(uid, out var windup) || windup.PendingKind == MeleeWindupKind.None)
                 {
                     _stale.Add(uid);
+                    continue;
+                }
+
+                // Corvinella - a wind-up whose user went into crit, died or is in soft crit (no event for soft crit) is dropped.
+                if (windup.PendingUser is { } pendingUser && IsIncapacitatedForCombat(pendingUser))
+                {
+                    incapacitatedUsers.Add(pendingUser);
                     continue;
                 }
 
@@ -452,6 +543,11 @@ public sealed partial class CombatWindupSystem : CommonCombatSystem
             foreach (var uid in _stale)
             {
                 _pendingWindups.Remove(uid);
+            }
+
+            foreach (var user in incapacitatedUsers)
+            {
+                CancelAllWindups(user);
             }
         }
 
@@ -690,7 +786,7 @@ public sealed partial class CombatWindupSystem : CommonCombatSystem
         return _inventory.TryGetSlotEntity(user, "gloves", out var gloves) && gloves == weapon;
     }
 
-    private void CombatKnockdown(EntityUid target, TimeSpan time, bool drop = false)
+    public void CombatKnockdown(EntityUid target, TimeSpan time, bool drop = false)
     {
         if (_net.IsServer)
             _stun.TryKnockdown(target, time, refresh: true, autoStand: true, drop: drop);
@@ -700,5 +796,26 @@ public sealed partial class CombatWindupSystem : CommonCombatSystem
     {
         if (_net.IsServer)
             _stun.TryUpdateStunDuration(target, time);
+    }
+
+    /// <summary>
+    /// A stun that does not throw the held items out (<see cref="SharedStunSystem.TryUpdateStunDuration"/> drops them):
+    /// the same stun status effect, still refused by the stun immunities.
+    /// </summary>
+    public void CombatStunKeepHands(EntityUid target, TimeSpan time)
+    {
+        if (!_net.IsServer)
+            return;
+
+        var before = new Content.Goobstation.Common.Stunnable.BeforeStunEvent();
+        RaiseLocalEvent(target, ref before);
+        if (before.Cancelled)
+            return;
+
+        if (!_statusEffects.TryUpdateStatusEffectDuration(target, SharedStunSystem.StunId, time))
+            return;
+
+        var stunned = new StunnedEvent();
+        RaiseLocalEvent(target, ref stunned);
     }
 }

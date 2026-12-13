@@ -109,6 +109,8 @@ public abstract partial class SharedMartialArtsSystem : EntitySystem
         InitializeNinjutsu();
         InitializeHellRip();
         InitializeMimejutsu(); // CorvaxGoob
+        InitializeGritBoneCounting(); // Corvinella
+        InitializeGritBoardingCombat(); // Corvinella
         InitializeCanPerformCombo();
 
         SubscribeLocalEvent<MartialArtsKnowledgeComponent, ComponentShutdown>(OnShutdown);
@@ -370,6 +372,9 @@ public abstract partial class SharedMartialArtsSystem : EntitySystem
             case MartialArtsForms.Capoeira:
                 OnCapoeiraMeleeHit(ent, ref args);
                 break;
+            case MartialArtsForms.GritBoneCounting: // Corvinella
+                OnGritTradeMeleeHit(ent, ref args);
+                break;
         }
 
 
@@ -390,6 +395,8 @@ public abstract partial class SharedMartialArtsSystem : EntitySystem
     {
         if (TerminatingOrDeleted(ent))
             return;
+
+        _alerts.ClearAlert(ent.Owner, GritTradeAlert); // Corvinella
 
         if(TryComp<CanPerformComboComponent>(ent, out var comboComponent))
             comboComponent.AllowedCombos.Clear();
@@ -451,6 +458,17 @@ public abstract partial class SharedMartialArtsSystem : EntitySystem
     #endregion
 
     #region Helper Methods
+
+    // Corvinella-start - granting an art from code (admin command, boss arts), the same way the manuals do.
+    /// <summary>
+    /// Grants the martial art described by <paramref name="grant"/> (it does not have to be on an entity).
+    /// Server only; false if the user already knows an art or can't learn one.
+    /// </summary>
+    public bool TryGrantMartialArtFrom(EntityUid user, GrantMartialArtKnowledgeComponent grant)
+    {
+        return TryGrantMartialArt(user, grant);
+    }
+    // Corvinella-end
 
     /// <summary>
     /// Tries to grant a martial art to a user. Use this method.
@@ -517,6 +535,10 @@ public abstract partial class SharedMartialArtsSystem : EntitySystem
                 break;
             case MartialArtsForms.Ninjutsu:
                 EnsureComp<NinjutsuSneakAttackComponent>(user);
+                break;
+            case MartialArtsForms.GritBoardingCombat: // Corvinella - «Основы абордажного боя»: five-step combos
+                EnsureComp<Content.Goobstation.Shared._Grit.MartialArts.GritBoardingCombatComponent>(user);
+                canPerformComboComponent.LastAttacksLimit = Math.Max(canPerformComboComponent.LastAttacksLimit, 5);
                 break;
             case MartialArtsForms.CloseQuartersCombat:
                 var itcryeverytime =
@@ -662,6 +684,8 @@ public abstract partial class SharedMartialArtsSystem : EntitySystem
             var modifierSet = GetDamageModifierSet(damage, mult, mod);
             damage = DamageSpecifier.ApplyModifierSet(damage, modifierSet);
         }
+        damage = ApplyGritTrade(ent, damage); // Corvinella
+        damage = _gritPainStates.ApplyMeleePenalty(ent, damage); // Corvinella
         _damageable.TryChangeDamage(target,
             damage,
             origin: ent,

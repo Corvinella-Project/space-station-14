@@ -1,0 +1,172 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Corvinella: the reworked Krav Maga of the warden (works only with the «синхронизатор крав-маг» implant).
+
+- type: gritKravMaga
+  id: Default
+  unarmedActions:
+  - ActionGritKravMagaThroatStrike
+  - ActionGritKravMagaGroinStrike
+  - ActionGritKravMagaEyePoke
+  gunActions:
+  - ActionGritKravMagaAimedShot
+  - ActionGritKravMagaDisarm
+  - ActionGritKravMagaReload
+
+- type: comboList
+  id: GritKravMagaMoves
+  combos:
+  - GritKravMagaPressureZone
+  - GritKravMagaKneeKick
+  - GritKravMagaPainSeries
+
+- type: combo
+  id: GritKravMagaPressureZone
+  name: krav-maga-combo-pressure-zone
+  martialArtsForm: KravMaga
+  attacks: [ Harm, Disarm, Disarm ]
+  event: !type:KravMagaPressureZonePerformedEvent
+    name: krav-maga-combo-pressure-zone
+
+- type: combo
+  id: GritKravMagaKneeKick
+  name: krav-maga-combo-knee-kick
+  martialArtsForm: KravMaga
+  attacks: [ Grab, Kick ]
+  event: !type:KravMagaKneeKickPerformedEvent
+    name: krav-maga-combo-knee-kick
+
+- type: combo
+  id: GritKravMagaPainSeries
+  name: krav-maga-combo-pain-series
+  martialArtsForm: KravMaga
+  attacks: [ Harm, Grab, Harm ]
+  event: !type:KravMagaPainSeriesPerformedEvent
+    name: krav-maga-combo-pain-series
+
+- type: alert
+  id: GritKravMagaCounterMastery
+  icons:
+  - sprite: /Textures/_Grit/Interface/Alerts/krav_maga_mastery.rsi
+    state: icon
+  name: alerts-grit-krav-maga-mastery-name
+  description: alerts-grit-krav-maga-mastery-desc
+
+- type: entity
+  parent: StatusEffectSlowdown
+  id: GritKravMagaCounterSlowEffect
+  name: krav maga counter slowdown
+
+- type: entity
+  parent: StatusEffectSlowdown
+  id: GritKravMagaKneeSlowEffect
+  name: krav maga knee slowdown
+
+- type: entity
+  abstract: true
+  parent: BaseAction
+  id: BaseActionGritKravMaga
+  components:
+  - type: Action
+    useDelay: 20
+    itemIconStyle: NoItem
+
+- type: entity
+  parent: BaseActionGritKravMaga
+  id: ActionGritKravMagaThroatStrike
+  name: Throat Strike
+  description: For 5 seconds your next hit takes the target's voice and breath for 8 seconds.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Action
+    icon: { sprite: _Grit/Actions/krav_maga.rsi, state: throat }
+  - type: InstantAction
+    event: !type:KravMagaAbilityActionEvent
+      ability: ThroatStrike
+
+- type: entity
+  parent: BaseActionGritKravMaga
+  id: ActionGritKravMagaGroinStrike
+  name: Groin Strike
+  description: For 5 seconds your next hit deals 5 extra blunt and 20 pain to the groin.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Action
+    icon: { sprite: _Grit/Actions/krav_maga.rsi, state: groin }
+  - type: InstantAction
+    event: !type:KravMagaAbilityActionEvent
+      ability: GroinStrike
+
+- type: entity
+  parent: BaseActionGritKravMaga
+  id: ActionGritKravMagaEyePoke
+  name: Eye Poke
+  description: For 5 seconds your next hit blurs the target's vision like a welder flash. Stacks, each stack fades after 10 seconds.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Action
+    icon: { sprite: _Grit/Actions/krav_maga.rsi, state: eyes }
+  - type: InstantAction
+    event: !type:KravMagaAbilityActionEvent
+      ability: EyePoke
+
+- type: entity
+  parent: BaseActionGritKravMaga
+  id: ActionGritKravMagaAimedShot
+  name: Aimed Shot
+  description: For 10 seconds look far ahead like through binoculars and keep shooting. Press again to stop.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Action
+    useDelay: null
+    icon: { sprite: _Grit/Actions/krav_maga.rsi, state: aimed }
+    iconOn: { sprite: _Grit/Actions/krav_maga.rsi, state: aimed }
+  - type: InstantAction
+    event: !type:KravMagaAbilityActionEvent
+      ability: AimedShot
+
+- type: entity
+  parent: BaseActionGritKravMaga
+  id: ActionGritKravMagaDisarm
+  name: Disarm
+  description: The first target you damage within 10 seconds drops everything it holds.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Action
+    icon: { sprite: _Grit/Actions/krav_maga.rsi, state: disarm }
+  - type: InstantAction
+    event: !type:KravMagaAbilityActionEvent
+      ability: Disarm
+
+- type: entity
+  parent: BaseActionGritKravMaga
+  id: ActionGritKravMagaReload
+  name: Efficient Reload
+  description: Instantly reloads the guns in your hands from the ammo and magazines you carry.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Action
+    icon: { sprite: _Grit/Actions/krav_maga.rsi, state: reload }
+  - type: InstantAction
+    event: !type:KravMagaAbilityActionEvent
+      ability: Reload
+
+- type: entity
+  parent: BaseSubdermalImplant
+  id: GritKravMagaSynchronizerImplant
+  name: krav maga synchronizer
+  description: Links the nervous system to Krav Maga gloves. Without it the gloves are just gloves.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: SubdermalImplant
+  - type: ComponentsImplant
+    added:
+    - type: KravMagaSynchronized
+
+- type: entity
+  id: GritKravMagaSynchronizerImplanter
+  name: krav maga synchronizer implanter
+  suffix: Krav Maga synchronizer
+  parent: BaseImplantOnlyImplanter
+  components:
+  - type: Implanter
+    implant: GritKravMagaSynchronizerImplant

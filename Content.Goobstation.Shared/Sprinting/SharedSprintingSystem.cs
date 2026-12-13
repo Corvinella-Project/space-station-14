@@ -112,6 +112,15 @@ public abstract partial class SharedSprintingSystem : EntitySystem
 
     private void HandleSprintInput(ICommonSession? session, IFullInputCmdMessage message)
     {
+        // Corvinella - a martial art may turn the sprint key into its own move («Игра ног»: a dash instead of the sprint).
+        if (session?.AttachedEntity is { } presser)
+        {
+            var keyEv = new SprintKeyPressedEvent(message.State == BoundKeyState.Down);
+            RaiseLocalEvent(presser, ref keyEv);
+            if (keyEv.Handled)
+                return;
+        }
+
         if (session?.AttachedEntity == null
             || !TryComp<SprinterComponent>(session.AttachedEntity, out var sprinterComponent)
             || !TryComp<InputMoverComponent>(session.AttachedEntity, out var inputMoverComponent)

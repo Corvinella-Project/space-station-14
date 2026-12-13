@@ -13,6 +13,7 @@ using Content.Shared.Jittering;
 using Content.Shared.Medical;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.StatusEffect;
 using Content.Shared.Standing;
 using Content.Shared.Stunnable;
 using Content.Shared.Weapons.Melee.Events;
@@ -32,6 +33,7 @@ public sealed class PainStatesSystem : EntitySystem
     [Dependency] private readonly IGameTiming _timing = default!;
     [Dependency] private readonly IRobustRandom _random = default!;
     [Dependency] private readonly BodyPainSystem _pain = default!;
+    [Dependency] private readonly PainEffectsSystem _effects = default!;
     [Dependency] private readonly SoftCritSystem _softCrit = default!;
     [Dependency] private readonly MobStateSystem _mobState = default!;
     [Dependency] private readonly SharedStunSystem _stun = default!;
@@ -39,6 +41,7 @@ public sealed class PainStatesSystem : EntitySystem
     [Dependency] private readonly SharedHandsSystem _hands = default!;
     [Dependency] private readonly SharedWieldableSystem _wieldable = default!;
     [Dependency] private readonly SharedJitteringSystem _jitter = default!;
+    [Dependency] private readonly StatusEffectsSystem _statusEffects = default!;
     [Dependency] private readonly VomitSystem _vomit = default!;
     [Dependency] private readonly SharedSprintingSystem _sprinting = default!;
 
@@ -64,6 +67,10 @@ public sealed class PainStatesSystem : EntitySystem
     public static readonly float[] HitFallChance = { 0f, 0f, 0.25f, 0.35f };
     public static readonly TimeSpan FallTime = TimeSpan.FromSeconds(2);
 
+    // Constant light shaking of the states 1 and 2 (the state 3 shakes harder).
+    public const float LightJitterAmplitude = 1f;
+    public const float LightJitterFrequency = 2f;
+
     // State 3.
     public static readonly TimeSpan VomitInterval = TimeSpan.FromSeconds(60);
     public const float VomitChance = 0.5f;
@@ -86,6 +93,7 @@ public sealed class PainStatesSystem : EntitySystem
     {
         Fall,
         Drop,
+        LightShock,
     }
 
     /// <summary>
@@ -102,6 +110,7 @@ public sealed class PainStatesSystem : EntitySystem
         SubscribeLocalEvent<PainCrawlComponent, ComponentShutdown>(OnCrawlShutdown);
         SubscribeLocalEvent<BodyPartComponent, DamageChangedEvent>(OnPartDamaged);
         SubscribeLocalEvent<MeleeHitEvent>(OnMeleeHit);
+        SubscribeLocalEvent<PainComponent, PainSpikeEvent>(OnPainSpike);
     }
 
     public override void Update(float frameTime)
@@ -114,7 +123,17 @@ public sealed class PainStatesSystem : EntitySystem
             _pending.Clear();
             foreach (var (uid, action) in pending)
             {
-                if (TerminatingOrDeleted(uid) || GetState(uid) == 0)
+                if (TerminatingOrDeleted(uid))
+                    continue;
+
+                // The light shock needs no pain state: the spike itself is the cause.
+                if (action == PendingAction.LightShock)
+                {
+                    LightShock(uid);
+                    continue;
+                }
+
+                if (GetState(uid) == 0)
                     continue;
 
                 switch (action)
@@ -157,14 +176,20 @@ public sealed class PainStatesSystem : EntitySystem
             if (now >= state.NextEpisode)
                 StartEpisode((uid, state));
 
-            if (state.State < 3)
-                continue;
-
             if (now >= state.NextJitter)
             {
                 state.NextJitter = now + JitterRefresh;
-                _jitter.DoJitter(uid, JitterTime, true, JitterAmplitude, JitterFrequency);
+                var strong = state.State >= 3;
+                // The value is forced: the light shaking must take over from the strong one when the state drops.
+                _jitter.DoJitter(uid, JitterTime, true,
+                    strong ? JitterAmplitude : LightJitterAmplitude,
+                    strong ? JitterFrequency : LightJitterFrequency,
+                    forceValueChange: true);
+                state.OwnsJitter = true;
             }
+
+            if (state.State < 3)
+                continue;
 
             if (now >= state.NextVomit)
             {
@@ -196,6 +221,13 @@ public sealed class PainStatesSystem : EntitySystem
     /// </summary>
     public void Evaluate(Entity<PainComponent> ent)
     {
+        // The pain at its cap: a coma, once for each reaching of the cap.
+        if (ent.Comp.GeneralPain < ent.Comp.GeneralPainCap)
+            ent.Comp.ComaLatched = false;
+        else if (!ent.Comp.ComaLatched && CanHaveEffects(ent)
+                 && (_timing.CurTime < ent.Comp.ComaEnd || _effects.TryComa(ent)))
+            ent.Comp.ComaLatched = true; // (a coma already running is not started again)
+
         var current = GetState(ent);
         var target = CanHaveEffects(ent)
             ? PainStateSystem.StateOf(current, ent.Comp.GeneralPain)
@@ -226,6 +258,10 @@ public sealed class PainStatesSystem : EntitySystem
         comp.State = state;
         Dirty(uid, comp);
 
+        // Constant shaking from the very start of the state.
+        if (previous == 0)
+            comp.NextJitter = now;
+
         // Episodes: first one a full interval after entering, never later than the new interval allows.
         if (previous == 0 || comp.NextEpisode > now + EpisodeInterval[state])
             comp.NextEpisode = now + EpisodeInterval[state];
@@ -248,11 +284,14 @@ public sealed class PainStatesSystem : EntitySystem
             comp.OwnsSprintDisabled = false;
         }
 
+        // The strength of the shaking changes with the state: refresh it at once.
+        if (state != previous)
+            comp.NextJitter = now;
+
         // Crawl.
         if (state >= 3)
         {
             comp.NextVomit = now + VomitInterval;
-            comp.NextJitter = now;
             if (!HasComp<PainCrawlComponent>(uid))
             {
                 AddComp<PainCrawlComponent>(uid);
@@ -278,6 +317,13 @@ public sealed class PainStatesSystem : EntitySystem
         {
             RemComp<SprintDisabledComponent>(ent);
             ent.Comp.OwnsSprintDisabled = false;
+        }
+
+        // The constant shaking ends with the state (the status effect would only fade after its last refresh).
+        if (ent.Comp.OwnsJitter)
+        {
+            _statusEffects.TryRemoveStatusEffect(ent, "Jitter");
+            ent.Comp.OwnsJitter = false;
         }
 
         RemComp<PainCrawlComponent>(ent);
@@ -374,6 +420,18 @@ public sealed class PainStatesSystem : EntitySystem
             _pending.Add((body, PendingAction.Fall));
     }
 
+    private void OnPainSpike(Entity<PainComponent> ent, ref PainSpikeEvent args)
+    {
+        // The blackout bonus of a big increase (20 and more) and the light shock (50 and more) share the one event.
+        _effects.OnPainSpike(ent, args.Amount);
+
+        if (args.Amount < PainStateSystem.LightShockThreshold || !CanHaveEffects(ent))
+            return;
+
+        // Applied on the next tick: this is raised from inside the damage and pain handling.
+        _pending.Add((ent.Owner, PendingAction.LightShock));
+    }
+
     private void OnMeleeHit(MeleeHitEvent args)
     {
         var user = args.User;
@@ -389,6 +447,22 @@ public sealed class PainStatesSystem : EntitySystem
     }
 
     #endregion
+
+    /// <summary>
+    /// «Лёгкий шок»: knocks the body down and stuns it for <see cref="PainStateSystem.LightShockTime"/>.
+    /// </summary>
+    private void LightShock(EntityUid uid)
+    {
+        if (!TryComp<PainComponent>(uid, out var pain) || !CanHaveEffects((uid, pain)))
+            return;
+
+        var time = PainStateSystem.LightShockTime;
+        var autoStand = !HasComp<PainCrawlComponent>(uid);
+        var knocked = _stun.TryKnockdown(uid, time, refresh: true, autoStand: autoStand, drop: false);
+        var stunned = _stun.TryUpdateStunDuration(uid, time);
+        if (knocked || stunned)
+            _pain.SendMessage(uid, Loc.GetString("pain-light-shock"));
+    }
 
     private void Fall(EntityUid uid)
     {

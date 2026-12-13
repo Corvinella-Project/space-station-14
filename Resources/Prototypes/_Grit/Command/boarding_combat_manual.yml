@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Corvinella - the captain's martial art «Основы абордажного боя» and its book.
+# Steps: Sword = light hit with the captain's sabre (LMB), SwordWide = its wide swing (RMB), SwordHeavy = its
+# «Тяжёлая атака» (Shift+RMB), PistolWide = the antique laser pistol-whip (RMB), Pistol = an antique laser shot that hit.
+
+- type: entity
+  parent: [ BaseItem, BaseCommandContraband ]
+  id: GritBoardingCombatManual
+  name: boarding combat basics
+  description: A worn black book with gold frames. Teaches the captain to fight with a sabre and a pistol.
+  components:
+  - type: Sprite
+    sprite: _Grit/Objects/Misc/captain_manual.rsi
+    state: icon
+  - type: Item
+    size: Small
+  - type: StaticPrice
+    price: 3000
+  - type: GrantGritBoardingCombat
+  - type: CargoSellBlacklist
+
+- type: martialArt
+  id: GritBoardingCombat
+  martialArtsForm: GritBoardingCombat
+  roundstartCombos: GritBoardingCombatMoves
+
+- type: comboList
+  id: GritBoardingCombatMoves
+  combos:
+  - GritBoardingGut
+  - GritBoardingDisarm
+  - GritBoardingAssault
+  - GritBoardingDismember
+
+# Sabre light, wide, heavy: the victim drops what it holds and can't pick anything up for 2 s; an antique laser hit
+# on it in the next 2 s knocks it down for 2 s (no extra damage).
+- type: combo
+  id: GritBoardingDisarm
+  name: Disarm
+  martialArtsForm: GritBoardingCombat
+  strictAttackTypes: true
+  attacks:
+  - Sword
+  - SwordWide
+  - SwordHeavy
+  event: !type:GritBoardingDisarmPerformedEvent
+
+# Sabre light, pistol-whip wide, kick: pushed 2 tiles, 30 stamina damage, 1 s stun; the next antique laser hit in 3 s
+# deals +50 %.
+- type: combo
+  id: GritBoardingAssault
+  name: Assault
+  martialArtsForm: GritBoardingCombat
+  strictAttackTypes: true
+  attacks:
+  - Sword
+  - PistolWide
+  - Kick
+  event: !type:GritBoardingAssaultPerformedEvent
+
+# Sabre light, heavy, light: an arm / hand / leg / foot takes +20 Slash and is cut off if it already had 60 damage;
+# the chest, groin or head spills 40u of blood.
+- type: combo
+  id: GritBoardingDismember
+  name: Dismember
+  martialArtsForm: GritBoardingCombat
+  strictAttackTypes: true
+  attacks:
+  - Sword
+  - SwordHeavy
+  - Sword
+  event: !type:GritBoardingDismemberPerformedEvent
+
+# Shot, kick, shot, grab, shot: three free shots at the cursor within a second; if the last shot hit the one grabbed
+# in this series - one execution shot instead: 40 Heat to the head (100 through armor on a victim in crit), push
+# 2 tiles, 2 s stun.
+- type: combo
+  id: GritBoardingGut
+  name: Gutting
+  martialArtsForm: GritBoardingCombat
+  strictAttackTypes: true
+  attacks:
+  - Pistol
+  - Kick
+  - Pistol
+  - Grab
+  - Pistol
+  event: !type:GritBoardingGutPerformedEvent
+
+# The execution shot ray: only the visuals, the damage is dealt by the art.
+- type: entity
+  id: GritBoardingExecutionBeam
+  name: execution laser ray
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: HitscanBasicRaycast
+  - type: HitscanBasicVisuals
+    muzzleFlash:
+      sprite: Objects/Weapons/Guns/Projectiles/projectiles.rsi
+      state: muzzle_beam_heavy
+    travelFlash:
+      sprite: Objects/Weapons/Guns/Projectiles/projectiles.rsi
+      state: beam_heavy
+    impactFlash:
+      sprite: Objects/Weapons/Guns/Projectiles/projectiles.rsi
+      state: impact_beam_heavy

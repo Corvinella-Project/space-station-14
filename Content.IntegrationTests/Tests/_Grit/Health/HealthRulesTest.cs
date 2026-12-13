@@ -52,11 +52,11 @@ public sealed class HealthRulesTest
         Assert.Multiple(() =>
         {
             Assert.That(HealthRulesSystem.SlashDismemberStartDamage(80), Is.EqualTo(60.40f).Within(0.01f));
-            Assert.That(HealthRulesSystem.BluntDestroyDamage(80), Is.EqualTo(120.80f).Within(0.02f));
+            Assert.That(HealthRulesSystem.BluntDestroyDamage(80), Is.EqualTo(170.80f).Within(0.02f));
             Assert.That(HealthRulesSystem.SlashDismemberStartDamage(60), Is.EqualTo(50.25f).Within(0.01f));
-            Assert.That(HealthRulesSystem.BluntDestroyDamage(60), Is.EqualTo(100.49f).Within(0.02f));
+            Assert.That(HealthRulesSystem.BluntDestroyDamage(60), Is.EqualTo(150.49f).Within(0.02f));
             Assert.That(HealthRulesSystem.SlashDismemberStartDamage(125), Is.EqualTo(85.09f).Within(0.01f));
-            Assert.That(HealthRulesSystem.BluntDestroyDamage(125), Is.EqualTo(170.17f).Within(0.02f));
+            Assert.That(HealthRulesSystem.BluntDestroyDamage(125), Is.EqualTo(220.17f).Within(0.02f));
             Assert.That(HealthRulesSystem.CanBluntDestroy(BodyPartType.Chest), Is.False);
             Assert.That(HealthRulesSystem.CanBluntDestroy(BodyPartType.Groin), Is.False);
             Assert.That(HealthRulesSystem.CanBluntDestroy(BodyPartType.Head));
@@ -209,8 +209,8 @@ public sealed class HealthRulesTest
             hand = GetPart(entMan, human, TargetBodyPart.LeftHand);
             chest = GetPart(entMan, human, TargetBodyPart.Chest);
 
-            // 12 x 10 = 120 < 120.8: the arm stays, beaten past zero integrity.
-            for (var i = 0; i < 12; i++)
+            // 17 x 10 = 170 < 170.8 (twice the slash start + 50): the arm stays, beaten past zero integrity.
+            for (var i = 0; i < 17; i++)
                 Hit(entMan, protoMan, human, "Blunt", TargetBodyPart.LeftArm, 10);
 
             // The chest never gets destroyed this way (and 300 < 400 does not gib).
@@ -220,7 +220,7 @@ public sealed class HealthRulesTest
         await server.WaitRunTicks(5);
         await server.WaitAssertion(() =>
         {
-            Assert.That(health.GetAccumulatedBlunt(arm), Is.EqualTo((FixedPoint2) 120));
+            Assert.That(health.GetAccumulatedBlunt(arm), Is.EqualTo((FixedPoint2) 170));
             Assert.That(entMan.GetComponent<WoundableComponent>(arm).WoundableIntegrity, Is.EqualTo(FixedPoint2.Zero));
             Assert.That(entMan.GetComponent<BodyPartComponent>(arm).Body, Is.EqualTo(human), "blunt must not tear the arm off");
             Assert.That(entMan.GetComponent<BodyPartComponent>(chest).Body, Is.EqualTo(human));

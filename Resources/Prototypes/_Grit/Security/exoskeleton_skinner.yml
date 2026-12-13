@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# «Шкуродёр»: an assault powered exoskeleton frame for the Head of Security, worn in the neck slot.
+# Its combat effects (ExoskeletonFrame) only work while it is worn there.
+
+- type: entity
+  id: GritExoskeletonSkinner
+  name: skinner
+  description: An assault powered exoskeleton frame for tactical operations.
+  parent: [ BaseItem, BaseSecurityCommandContraband ]
+  components:
+  - type: Sprite
+    sprite: _Grit/Clothing/Neck/shkurodyor.rsi
+    state: icon
+  - type: Item
+    sprite: _Grit/Clothing/Neck/shkurodyor.rsi
+    size: Normal
+  - type: Clothing
+    sprite: _Grit/Clothing/Neck/shkurodyor.rsi
+    slots:
+    - neck
+    equipDelay: 15
+    unequipDelay: 15
+  # 10 % against the whole body except the head.
+  - type: Armor
+    coverage:
+    - Chest
+    - Groin
+    - Tail
+    - Arm
+    - Hand
+    - Leg
+    - Foot
+    modifiers:
+      coefficients:
+        Blunt: 0.9
+        Slash: 0.9
+        Piercing: 0.9
+        Heat: 0.9
+  - type: ClothingSpeedModifier
+    walkModifier: 0.60
+    sprintModifier: 0.60
+  - type: ExoskeletonFrame
+    slot: neck
+    weaponDamageMultiplier: 1.5
+    unarmedDamageMultiplier: 2.5
+    knockbackMultiplier: 1.5
+    structureBonus: 100
+    guardWithoutWeapon: true
+    forbidDodge: true
+    footstepSound:
+      collection: GritFootstepExoskeleton
+      params:
+        volume: 2
+        variation: 0.06
+
+- type: soundCollection
+  id: GritFootstepExoskeleton
+  files:
+  - /Audio/_Grit/Effects/Footsteps/exoskeleton_step1.ogg
+  - /Audio/_Grit/Effects/Footsteps/exoskeleton_step2.ogg
+  - /Audio/_Grit/Effects/Footsteps/exoskeleton_step3.ogg
+  - /Audio/_Grit/Effects/Footsteps/exoskeleton_step4.ogg

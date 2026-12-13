@@ -63,9 +63,28 @@ public partial class SharedMartialArtsSystem
         // Corvinella - a hit on another target no longer clears the series (it counts as a step); only the reset
         // timer, a hit with a weapon and finishing a combo do.
 
+        // Corvinella - a swing that lands on your own body (the cursor over yourself) isn't an attack on anyone: it doesn't
+        // add a step, make you your own combo target or clear the series. Only the self-combos (a shove on yourself) count.
+        if (args.Performer == args.Target
+            && !component.AllowedCombos.Any(c => c.PerformOnSelf && c.AttackTypes.Contains(args.Type)))
+            return;
+
         var afterEv = new AfterComboCheckEvent(uid, args.Target, args.Weapon, args.Type);
 
+        // Corvinella - an art may count the hits of its own weapons as combo steps.
+        ComboAttackType? weaponStep = null;
         if (args.Weapon != uid)
+        {
+            var stepEv = new ComboWeaponStepEvent(uid, args.Target, args.Weapon, args.Type);
+            RaiseLocalEvent(uid, ref stepEv);
+            weaponStep = stepEv.Step;
+
+            // Corvinella - one wide swing over several victims is one step, not one per victim.
+            if (stepEv.Skip)
+                return;
+        }
+
+        if (args.Weapon != uid && weaponStep == null)
         {
             component.LastAttacks.Clear();
             RaiseLocalEvent(uid, ref afterEv);
@@ -75,7 +94,15 @@ public partial class SharedMartialArtsSystem
 
         component.CurrentTarget = args.Target;
         component.ResetTime = _timing.CurTime + TimeSpan.FromSeconds(5);
-        component.LastAttacks.Add(args.Type);
+        // Corvinella - the combat code may record the attack as something more specific (a power attack).
+        if (weaponStep is { } step) // Corvinella
+            component.LastAttacks.Add(step);
+        else
+        {
+            var recordEv = new ComboRecordAttackEvent(uid, args.Target, args.Type);
+            RaiseLocalEvent(uid, ref recordEv, true);
+            component.LastAttacks.Add(recordEv.Type);
+        }
         if (component.LastAttacksLimit >= 0)
         {
             var difference = component.LastAttacks.Count - component.LastAttacksLimit;
@@ -107,7 +134,7 @@ public partial class SharedMartialArtsSystem
             var list = comp.LastAttacks.GetRange(sum, proto.AttackTypes.Count).AsEnumerable();
             var attackList = proto.AttackTypes.AsEnumerable();
 
-            if (!list.SequenceEqual(attackList) || proto.ResultEvent == null)
+            if (!list.SequenceEqual(attackList, proto.StrictAttackTypes ? ComboStepComparer.Strict : ComboStepComparer.Instance) || proto.ResultEvent == null) // Corvinella - comparer
                 continue;
             var beingPerformedEv = new ComboBeingPerformedEvent(proto.ID);
             var ev = proto.ResultEvent;
@@ -121,3 +148,30 @@ public partial class SharedMartialArtsSystem
         ent.Comp.BeingPerformed = args.ProtoId;
     }
 }
+
+// Corvinella-start
+/// <summary>A combo step matches the same attack; a step asking for Harm also takes a «Тяжёлая атака».</summary>
+public sealed class ComboStepComparer : IEqualityComparer<ComboAttackType>
+{
+    public static readonly ComboStepComparer Instance = new();
+
+    /// <summary>For combos with <see cref="ComboPrototype.StrictAttackTypes"/>: a step matches only the very same attack.</summary>
+    public static readonly IEqualityComparer<ComboAttackType> Strict = EqualityComparer<ComboAttackType>.Default;
+
+    /// <summary><paramref name="performed"/> satisfies the combo step <paramref name="wanted"/>.</summary>
+    public static bool Matches(ComboAttackType performed, ComboAttackType wanted)
+    {
+        return performed == wanted || performed == ComboAttackType.Heavy && wanted == ComboAttackType.Harm;
+    }
+
+    public bool Equals(ComboAttackType x, ComboAttackType y)
+    {
+        return Matches(x, y);
+    }
+
+    public int GetHashCode(ComboAttackType obj)
+    {
+        return 0;
+    }
+}
+// Corvinella-end

@@ -28,10 +28,16 @@ public sealed partial class PainStateComponent : Component
     public TimeSpan NextVomit;
 
     /// <summary>
-    /// Next refresh of the constant shaking in the state 3 (server).
+    /// Next refresh of the constant shaking: light in the states 1 and 2, strong in the state 3 (server).
     /// </summary>
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
     public TimeSpan NextJitter;
+
+    /// <summary>
+    /// The shaking was started by this state, so it is taken away when the state ends (server).
+    /// </summary>
+    [ViewVariables]
+    public bool OwnsJitter;
 
     /// <summary>
     /// True when this state added the SprintDisabled component (and so has to remove it).

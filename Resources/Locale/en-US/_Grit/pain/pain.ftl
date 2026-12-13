@@ -26,3 +26,9 @@ pain-gun-flies = The recoil tears the gun out of your aching hand!
 softcrit-enter = Your strength leaves you and you collapse!
 softcrit-cant-stand = You don't have the strength to get up.
 softcrit-cant-fight = You don't have the strength to fight.
+
+pain-blackout-self = The pain becomes unbearable and you sink into darkness...
+pain-blackout-others = { CAPITALIZE(THE($entity)) } passes out from the pain!
+
+pain-coma-self = The pain reaches its limit and your consciousness goes out like a snuffed candle...
+pain-coma-others = { CAPITALIZE(THE($entity)) } goes limp, unconscious from the unbearable pain!

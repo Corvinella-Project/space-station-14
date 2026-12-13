@@ -36,6 +36,10 @@ namespace Content.Client.Hands
         private static readonly ResPath ComboAttackRsi =
             new ResPath("/Textures/_Goobstation/Interface/Misc/intents.rsi"); // Goobstation
 
+        // Corvinella - the «Пинок» and «Тяжёлая атака» combo steps.
+        private static readonly ResPath GritComboAttackRsi =
+            new ResPath("/Textures/_Grit/Interface/Misc/combo_attacks.rsi");
+
         private HandsSystem? _hands;
         private readonly IRenderTexture _renderBackbuffer;
 
@@ -103,7 +107,12 @@ namespace Content.Client.Hands
                     for (var i = 0; i < comboEv.AttackTypes.Count; i++)
                     {
                         var rsiActual = _resourceCache.GetResource<RSIResource>(ComboAttackRsi).RSI;
-                        if (!rsiActual.TryGetState(comboEv.AttackTypes[i].ToString().ToLower(), out var state))
+                        // Corvinella - «Тяжёлая атака» shows the same icon as in the guidebook (harmlight)
+                        var stateName = comboEv.AttackTypes[i] == ComboAttackType.Heavy
+                            ? "harmlight"
+                            : comboEv.AttackTypes[i].ToString().ToLower();
+                        if (!rsiActual.TryGetState(stateName, out var state)
+                            && !_resourceCache.GetResource<RSIResource>(GritComboAttackRsi).RSI.TryGetState(stateName, out state)) // Corvinella
                             continue;
 
                         var texture = state.Frame0;

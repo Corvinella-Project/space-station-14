@@ -8,3 +8,5 @@ ent-PainkillerImplanter = имплантер обезболивателя
 ent-PainkillerImplanterSyndicate = имплантер обезболивателя Синдиката
     .desc = { ent-BaseImplantOnlyImplanterSyndi.desc }
     .suffix = Обезболиватель 75%
+ent-PainkillerImplantCentcomm = имплант-анальгетик ЦК
+    .desc = Подавитель нервных сигналов для отрядов Центрального Командования. Снижает боль носителя на три четверти.

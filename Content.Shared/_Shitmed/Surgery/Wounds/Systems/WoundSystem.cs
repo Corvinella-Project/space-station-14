@@ -59,6 +59,7 @@ public sealed partial class WoundSystem : EntitySystem
     [Dependency] private readonly TraumaSystem _trauma = default!;
     [Dependency] private readonly Content.Shared._Grit.Organs.OrganSystem _organs = default!; // Corvinella
     [Dependency] private readonly Content.Shared._Grit.Health.HealthRulesSystem _health = default!; // Corvinella - per part regen limits
+    [Dependency] private readonly Content.Shared._Grit.Traumas.OrdinaryDamageTraumaSystem _ordinaryTraumas = default!; // Corvinella - bone-counting traumas from ordinary damage
     private float _medicalHealingTickrate = 0.5f;
     private TimeSpan _minimumTimeBeforeHeal = TimeSpan.FromSeconds(2f);
 

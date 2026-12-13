@@ -593,6 +593,7 @@
     - GrenadeTriggersStatic
     - SecurityWeaponsStaticGoob
     - SecurityAmmoStaticCorvaxGoob # Corvax-Goob-UncleStyopa
+    - GritSecurityAmmoStatic # _Grit
     dynamicPacks:
     - SalvageSecurityBoards
     - SalvageSecurityWeapons

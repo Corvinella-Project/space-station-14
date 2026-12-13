@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using Content.Shared._Grit.Movement; // Corvinella
 using Content.Shared._Shitmed.DoAfter;
 using Content.Shared._Shitmed.Medical.Surgery.Traumas.Components;
 using Content.Shared._Shitmed.Medical.Surgery.Wounds.Components;
@@ -7,6 +8,7 @@ using Content.Shared._Shitmed.Weapons.Melee.Events;
 using Content.Shared._Shitmed.Weapons.Ranged.Events;
 using Content.Shared.Body.Components;
 using Content.Shared.Body.Part;
+using Content.Shared.Damage.Components; // Corvinella
 using Content.Shared.FixedPoint;
 using Content.Shared.Bed.Sleep;
 using Content.Shared.Movement.Components;
@@ -271,8 +273,17 @@ public partial class TraumaSystem
             RaiseLocalEvent(bone, ref ev, true);
         }
 
+        var severityChanged = boneComp.BoneSeverity != nearestSeverity; // Corvinella
         boneComp.BoneSeverity = nearestSeverity;
         Dirty(bone, boneComp);
+
+        // Corvinella - the bone events above fire before the severity is stored: count the leg speed again with the new one.
+        if (severityChanged
+            && boneComp.BoneWoundable != null
+            && TryComp<BodyPartComponent>(boneComp.BoneWoundable.Value, out var legPart)
+            && legPart.PartType is BodyPartType.Leg or BodyPartType.Foot
+            && legPart.Body is { } legBody)
+            ProcessLegsState(legBody);
 
         if (boneComp.BoneWoundable != null
             && TryComp<BodyPartComponent>(boneComp.BoneWoundable.Value, out var bodyPartComp)
@@ -286,26 +297,29 @@ public partial class TraumaSystem
         if (!Resolve(body, ref bodyComp) || bodyComp.RequiredLegs <= 0)
             return;
 
-        var rawWalkSpeed = 0f; // just used to compare to actual speed values
-        var walkSpeed = 0f;
-        var sprintSpeed = 0f;
-        var acceleration = 0f;
+        // Corvinella - damage doesn't slow this body: fractured bones count as whole (a missing foot still does).
+        var ignoreDamage = HasComp<IgnoreSlowOnDamageComponent>(body);
+
+        // Corvinella-start - every leg multiplies the speed the body has (one broken leg of two: x0.5, both: x0.25,
+        // never 0 from adding up); a missing leg counts as a broken one.
+        var baseWalk = 0f;
+        var baseSprint = 0f;
+        var baseAcceleration = 0f;
+        var present = 0;
+        var factor = 1f;
 
         foreach (var legEntity in bodyComp.LegEntities)
         {
             if (!TryComp<MovementBodyPartComponent>(legEntity, out var movement))
                 continue;
 
-            var partWalkSpeed = movement.WalkSpeed;
-            var partSprintSpeed = movement.SprintSpeed;
-            var partAcceleration = movement.Acceleration;
+            present++;
+            baseWalk += movement.WalkSpeed;
+            baseSprint += movement.SprintSpeed;
+            baseAcceleration += movement.Acceleration;
 
-            if (!TryComp<WoundableComponent>(legEntity, out var legWoundable)
-                || !TryComp<BoneComponent>(legWoundable.Bone.ContainedEntities.FirstOrNull(), out var boneComp))
-                continue;
-
-            // Get the foot penalty
-            var penalty = 1f;
+            // How well this leg works: the foot penalty times the leg bone.
+            var contribution = 1f;
             var footEnt =
                 _body.GetBodyChildrenOfType(body,
                         BodyPartType.Foot,
@@ -317,56 +331,47 @@ public partial class TraumaSystem
                 if (TryComp<WoundableComponent>(footEnt.Value.Id, out var footWoundable)
                     && TryComp<BoneComponent>(footWoundable.Bone.ContainedEntities.FirstOrNull(), out var footBone))
                 {
-                    penalty = footBone.BoneSeverity switch
+                    contribution = ignoreDamage ? 1f : footBone.BoneSeverity switch // Corvinella - ignoreDamage
                     {
                         BoneSeverity.Damaged => 0.77f,
                         BoneSeverity.Cracked => 0.66f,
                         BoneSeverity.Broken => 0.55f,
-                        _ => penalty,
+                        _ => contribution,
                     };
                 }
             }
             else
             {
                 // You are supposed to have one
-                penalty = 0.44f;
+                contribution = 0.44f;
             }
 
-            rawWalkSpeed += partWalkSpeed;
-            partWalkSpeed *= penalty;
-            partSprintSpeed *= penalty;
-            partAcceleration *= penalty;
-
-            switch (boneComp.BoneSeverity)
+            if (!ignoreDamage
+                && TryComp<WoundableComponent>(legEntity, out var legWoundable)
+                && TryComp<BoneComponent>(legWoundable.Bone.ContainedEntities.FirstOrNull(), out var boneComp))
             {
-                case BoneSeverity.Cracked:
-                    walkSpeed += partWalkSpeed / 2f;
-                    sprintSpeed += partSprintSpeed / 2f;
-                    acceleration += partAcceleration / 2f;
-                    break;
-
-                case BoneSeverity.Damaged:
-                    walkSpeed += partWalkSpeed / 1.6f;
-                    sprintSpeed += partSprintSpeed / 1.6f;
-                    acceleration += partAcceleration / 1.6f;
-                    break;
-
-                case BoneSeverity.Normal:
-                    walkSpeed += partWalkSpeed;
-                    sprintSpeed += partSprintSpeed;
-                    acceleration += partAcceleration;
-                    break;
+                contribution *= boneComp.BoneSeverity switch
+                {
+                    BoneSeverity.Cracked => 1f / 2f,
+                    BoneSeverity.Damaged => 1f / 1.6f,
+                    BoneSeverity.Normal => 1f,
+                    _ => 0f, // Broken
+                };
             }
+
+            factor *= LegSpeedRules.LegFactor(contribution, bodyComp.RequiredLegs);
         }
 
-        rawWalkSpeed /= bodyComp.RequiredLegs;
-        walkSpeed /= bodyComp.RequiredLegs;
-        sprintSpeed /= bodyComp.RequiredLegs;
-        acceleration /= bodyComp.RequiredLegs;
+        factor *= LegSpeedRules.MissingLegsFactor(bodyComp.RequiredLegs - present, bodyComp.RequiredLegs);
+
+        var walkSpeed = (present > 0 ? baseWalk / present : LegSpeedRules.DefaultWalk) * factor;
+        var sprintSpeed = (present > 0 ? baseSprint / present : LegSpeedRules.DefaultSprint) * factor;
+        var acceleration = (present > 0 ? baseAcceleration / present : LegSpeedRules.DefaultAcceleration) * factor;
+        // Corvinella-end
 
         _movementSpeed.ChangeBaseSpeed(body, walkSpeed, sprintSpeed, acceleration);
 
-        if (walkSpeed < rawWalkSpeed / 3.4)
+        if (factor < LegSpeedRules.ForceDownFactor) // Corvinella - was walkSpeed < rawWalkSpeed / 3.4
             _standing.Down(body);
         else if (_standing.IsDown(body)
             && !HasComp<KnockedDownComponent>(body)

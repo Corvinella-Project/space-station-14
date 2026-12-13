@@ -810,7 +810,8 @@ public partial class TraumaSystem
                 // 1 - 0.28 = 0.72 (the fraction of pain the person feels)
                 // 14 * 0.72 = 10.08 (the pain the player can actually see) ... Barely noticeable :3
                 // KYS
-                _pain.TryAddPainMultiplier(nerveNerve.Value, "NerveDamage", 1.4f, time: time);
+                // Corvinella - no timed x1.4 pain multiplier: when it ran out the general pain dropped by itself in one step
+                // (about 90 -> 70) with nothing healed. Pain persists while its source exists; the numbness below stays.
                 _pain.TryAddPainFeelsModifier(nerveNerve.Value, "NerveDamage", target, -0.28f, time: time);
 
                 foreach (var child in _wound.GetAllWoundableChildren(target))
@@ -872,7 +873,8 @@ public partial class TraumaSystem
         if (traumaEnt == EntityUid.Invalid)
             return traumaEnt;
 
-        var damage = severity * OrganTraumaSystem.OrganDamageMultiplier;
+        var damage = severity * OrganTraumaSystem.OrganDamageMultiplier
+            * _specialTraumas.GetOrganDamageMultiplier(organ); // crumbled bones
         if (!TryChangeOrganDamageModifier(organ, damage, traumaEnt, "WoundableDamage"))
             TryCreateOrganDamageModifier(organ, damage, traumaEnt, "WoundableDamage");
 

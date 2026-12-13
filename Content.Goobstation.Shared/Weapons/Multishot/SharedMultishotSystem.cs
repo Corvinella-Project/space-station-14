@@ -17,6 +17,7 @@ using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Events;
 using Content.Shared.Weapons.Ranged.Systems;
+using Content.Shared.Wieldable.Components;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Utility;
 
@@ -74,7 +75,7 @@ public sealed partial class SharedMultishotSystem : EntitySystem
 
     private void OnGunShot(EntityUid uid, MultishotComponent comp, ref GunShotEvent args)
     {
-        if (!comp.MultishotAffected)
+        if (!comp.MultishotAffected || IsSteadyOneHanded(uid)) // Corvinella: Krav Maga
             return;
 
         DamageHands(uid, comp, args.User);
@@ -83,7 +84,7 @@ public sealed partial class SharedMultishotSystem : EntitySystem
 
     private void OnAmmoShot(EntityUid uid, MultishotComponent comp, ref AmmoShotEvent args)
     {
-        if (!comp.MultishotAffected)
+        if (!comp.MultishotAffected || IsSteadyOneHanded(uid)) // Corvinella: Krav Maga
             return;
 
         args.FiredProjectiles.ForEach(ent => _miss.ApplyMissChance(ent, comp.MissChance));
@@ -122,7 +123,7 @@ public sealed partial class SharedMultishotSystem : EntitySystem
 
     private void OnRefreshModifiers(EntityUid uid, MultishotComponent comp, ref GunRefreshModifiersEvent args)
     {
-        if (!comp.MultishotAffected)
+        if (!comp.MultishotAffected || IsSteadyOneHanded(uid)) // Corvinella: Krav Maga
             return;
 
         args.MaxAngle = args.MaxAngle * comp.SpreadMultiplier + Angle.FromDegrees(comp.SpreadAddition);
@@ -189,5 +190,16 @@ public sealed partial class SharedMultishotSystem : EntitySystem
         }
 
         return itemList;
+    }
+
+    // Corvinella: the Krav Maga firearm passive drops the dual wield penalties of guns held in one hand.
+    private bool IsSteadyOneHanded(EntityUid gun)
+    {
+        // Guns that need two hands, and guns held in a two-handed grip right now, are never one-handed.
+        if (HasComp<GunRequiresWieldComponent>(gun) || TryComp<WieldableComponent>(gun, out var wieldable) && wieldable.Wielded)
+            return false;
+
+        var holder = Transform(gun).ParentUid;
+        return HasComp<Content.Shared._Grit.Weapons.SteadyOneHandedGunsComponent>(holder) && _handsSystem.IsHolding(holder, gun);
     }
 }

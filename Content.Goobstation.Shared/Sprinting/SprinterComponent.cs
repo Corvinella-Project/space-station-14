@@ -142,3 +142,10 @@ public sealed class SprintStartEvent : EntityEventArgs;
 
 [ByRefEvent]
 public sealed class SprintAttemptEvent : CancellableEntityEventArgs;
+
+// Corvinella - the sprint key went down / up; a handler that sets Handled replaces the sprint.
+[ByRefEvent]
+public record struct SprintKeyPressedEvent(bool Down)
+{
+    public bool Handled;
+}

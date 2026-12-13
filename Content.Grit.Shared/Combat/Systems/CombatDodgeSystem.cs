@@ -27,6 +27,7 @@ public sealed partial class CombatDodgeSystem : EntitySystem
     [Dependency] private StandingStateSystem _standing = default!;
     [Dependency] private CombatBlockSystem _block = default!;
     [Dependency] private CombatWindupSystem _windup = default!;
+    [Dependency] private Content.Shared._Grit.Exoskeleton.ExoskeletonSystem _exo = default!; // Corvinella - «шкуродёр»
 
     public override void Initialize()
     {
@@ -66,6 +67,10 @@ public sealed partial class CombatDodgeSystem : EntitySystem
             return false;
 
         if (_timing.CurTime < dodge.NextDodge)
+            return false;
+
+        // An exoskeleton frame is too heavy to dodge in. Refused silently.
+        if (_exo.ForbidsDodge(uid))
             return false;
 
         if (!_combatMode.IsInCombatMode(uid) || !_mobState.IsAlive(uid))
