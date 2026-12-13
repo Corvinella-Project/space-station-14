@@ -53,7 +53,7 @@ public sealed partial class GritBoardingCombatComponent : Component
     public float DashFriction = 30f;
 
     [DataField]
-    public float DashStamina = 5f;
+    public float DashStamina = 10f;
 
     [DataField]
     public TimeSpan DashCooldown = TimeSpan.FromSeconds(0.5);
