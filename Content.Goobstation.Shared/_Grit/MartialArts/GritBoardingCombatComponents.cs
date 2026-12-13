@@ -29,16 +29,24 @@ public sealed partial class GrantGritBoardingCombatComponent : GrantMartialArtKn
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
 public sealed partial class GritBoardingCombatComponent : Component
 {
+    /// <summary>How long the combo series waits for the next hit before it resets (the upstream default is five seconds).</summary>
+    [DataField]
+    public TimeSpan ComboResetDelay = TimeSpan.FromSeconds(8);
+
     /// <summary>«Кровавая жатва»: blood a sabre counterattack spills.</summary>
     [DataField]
     public float HarvestBlood = 30f;
 
     /// <summary>«Игра ног»: the dash length, tiles.</summary>
     [DataField]
-    public float DashDistance = 1f;
+    public float DashDistance = 1.5f; // Corvinella - was 1, over in a tenth of a second
 
+    /// <summary>
+    /// Flight speed, tiles per second. The throw covers the distance in about distance / speed (80% of it in the air, the rest sliding),
+    /// so this sets how long the lunge lasts: about a fifth of a second, a visible rush instead of a blink.
+    /// </summary>
     [DataField]
-    public float DashSpeed = 10f;
+    public float DashSpeed = 6f; // Corvinella - was 10
 
     /// <summary>Friction of the dash flight, so it stops after the dash distance instead of sliding on.</summary>
     [DataField]

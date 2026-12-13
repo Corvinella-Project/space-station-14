@@ -109,6 +109,11 @@ public partial class SharedMartialArtsSystem
             if (difference > 0)
                 component.LastAttacks.RemoveRange(0, difference);
         }
+        // Corvinella - an art may keep the series longer (or shorter) than the usual wait
+        var resetEv = new ComboResetDelayEvent(uid);
+        RaiseLocalEvent(uid, ref resetEv);
+        if (resetEv.Delay is { } resetDelay)
+            component.ResetTime = _timing.CurTime + resetDelay;
         CheckCombo(uid, args.Target, component);
         RaiseLocalEvent(uid, ref afterEv);
         Dirty(uid, component);
