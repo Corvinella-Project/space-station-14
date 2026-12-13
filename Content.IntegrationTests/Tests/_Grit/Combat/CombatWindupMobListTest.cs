@@ -70,6 +70,8 @@ public sealed class CombatWindupMobListTest
             File.WriteAllLines(Path.Combine(OutDir, "windup-mob-list.tsv"), lines);
         }
 
+        // The DT-2 "Justice" is a weapon that is also a mob, and carries MeleeWindup on purpose.
+        odd.RemoveAll(l => l.StartsWith("Justice\t", StringComparison.Ordinal));
         Assert.That(odd, Is.Empty, "a pickupable mob has MeleeWindup in its prototype");
         Assert.That(withWindup, Is.Not.Empty);
         await pair.CleanReturnAsync();
