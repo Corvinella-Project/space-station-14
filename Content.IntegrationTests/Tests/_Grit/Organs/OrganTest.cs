@@ -423,15 +423,11 @@ public sealed class OrganTest
                     }
                 }
 
-                // The item itself still exists for the admin spawn menu.
-                Assert.That(protoMan.HasIndex<EntityPrototype>("Butt"), Is.True);
+                // Upstream (CorvaxGoob) deleted the Butt item itself, so only the "not an organ" part is left.
             });
 
             var human = entMan.Spawn("MobHuman", map.MapCoords);
             Assert.That(entMan.System<SharedBodySystem>().GetBodyOrgans(human).Any(o => entMan.HasComponent<ButtComponent>(o.Id)), Is.False);
-
-            var butt = entMan.Spawn("Butt", map.MapCoords);
-            Assert.That(entMan.HasComponent<ButtComponent>(butt), Is.True);
         });
 
         await pair.CleanReturnAsync();
