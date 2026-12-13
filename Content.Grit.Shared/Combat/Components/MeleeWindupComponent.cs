@@ -71,11 +71,12 @@ public sealed partial class MeleeWindupComponent : Component
     public float PullbackDistance = 0.18f;
 
     /// <summary>
-    /// If nothing is exactly under the aim when the swing lands, the closest target within this cone
-    /// (degrees, centred on the aim direction) and in reach is hit instead.
+    /// A kick or a shove with nothing under the cursor goes for the nearest single mob in a narrow cone (degrees, centred on the
+    /// aim direction), in reach and in line of sight. Punches, swings and «Тяжёлая атака» have no such pick: they land only
+    /// on what was aimed at.
     /// </summary>
     [DataField, AutoNetworkedField]
-    public float AimAssistDegrees = 40f;
+    public float NarrowPickDegrees = 30f;
 
     /// <summary>
     /// How far a landed hit of this weapon pushes the victim along the attack direction, tiles, before the

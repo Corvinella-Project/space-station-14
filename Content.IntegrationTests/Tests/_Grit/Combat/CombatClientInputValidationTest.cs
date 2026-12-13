@@ -77,7 +77,7 @@ public sealed class CombatClientInputValidationTest : InteractionTest
         });
 
         // The same request at someone in reach keeps the target.
-        // (the first kick may have hit and thrown `near` away through the aim assist: a fresh one)
+        // (the first kick may have hit and thrown `near` away (it was in the kick's arc): a fresh one)
         await RunSeconds(4f);
         EntityUid fresh = default;
         await Server.WaitPost(() => fresh = SEntMan.SpawnEntity("MobHuman", SEntMan.GetComponent<TransformComponent>(SPlayer).Coordinates.Offset(new Vector2(1f, 0f))));

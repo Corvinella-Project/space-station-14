@@ -176,7 +176,7 @@ public sealed partial class CombatWindupSystem
         }
     }
 
-    private void ResolveKick(EntityUid user, MeleeWeaponComponent melee, EntityUid? target, EntityCoordinates coordinates, float assistDegrees)
+    private void ResolveKick(EntityUid user, MeleeWeaponComponent melee, EntityUid? target, EntityCoordinates coordinates, float coneDegrees)
     {
         if (!TryComp<CombatKickComponent>(user, out var kick))
             return;
@@ -204,7 +204,7 @@ public sealed partial class CombatWindupSystem
         var counter = BeginCounterSwing(user) > 0f;
         try
         {
-            ResolveKickInner(user, kick, melee, target, coordinates, assistDegrees, ground, counter, bash, bashStructure);
+            ResolveKickInner(user, kick, melee, target, coordinates, coneDegrees, ground, counter, bash, bashStructure);
         }
         finally
         {
@@ -213,12 +213,13 @@ public sealed partial class CombatWindupSystem
     }
 
     private void ResolveKickInner(EntityUid user, CombatKickComponent kick, MeleeWeaponComponent melee, EntityUid? target,
-        EntityCoordinates coordinates, float assistDegrees, bool ground, bool counter, bool bash, float bashStructure)
+        EntityCoordinates coordinates, float coneDegrees, bool ground, bool counter, bool bash, float bashStructure)
     {
         if (target != null && !CanHitWindupTarget(user, user, melee, target.Value))
             target = null;
 
-        target ??= FindAimAssistTarget(user, user, melee, coordinates, assistDegrees);
+        // Nothing (reachable) under the cursor: the nearest single mob in a narrow cone towards the aim.
+        target ??= FindNarrowTarget(user, user, melee, coordinates, coneDegrees, shove: false);
 
         if (target == null)
         {

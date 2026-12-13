@@ -116,7 +116,7 @@ public sealed partial class CombatWindupSystem
         _powerParriedStun = windup.PowerParriedStun;
         try
         {
-            ResolveLightWindup(user, weaponUid, weapon, target, coordinates, windup.AimAssistDegrees);
+            ResolveLightWindup(user, weaponUid, weapon, target, coordinates);
         }
         finally
         {

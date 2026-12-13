@@ -589,19 +589,19 @@ public sealed partial class CombatWindupSystem : CommonCombatSystem
                 switch (kind)
                 {
                     case MeleeWindupKind.Light:
-                        ResolveLightWindup(user, weaponUid, weapon, target, coordinates, windup.AimAssistDegrees);
+                        ResolveLightWindup(user, weaponUid, weapon, target, coordinates);
                         break;
                     case MeleeWindupKind.Heavy:
                         cancelled = !ResolveHeavyWindup(user, weaponUid, weapon, coordinates);
                         break;
                     case MeleeWindupKind.Kick:
-                        ResolveKick(user, weapon, target, coordinates, windup.AimAssistDegrees);
+                        ResolveKick(user, weapon, target, coordinates, windup.NarrowPickDegrees);
                         break;
                     case MeleeWindupKind.Power:
                         ResolvePowerWindup(user, weaponUid, weapon, windup, target, coordinates);
                         break;
                     case MeleeWindupKind.Shove:
-                        ResolveShoveWindup(user, weaponUid, weapon, target, coordinates, windup.AimAssistDegrees);
+                        ResolveShoveWindup(user, weaponUid, weapon, target, coordinates, windup.NarrowPickDegrees);
                         break;
                 }
             }
@@ -635,10 +635,9 @@ public sealed partial class CombatWindupSystem : CommonCombatSystem
         EntityUid weaponUid,
         MeleeWeaponComponent weapon,
         EntityUid? target,
-        EntityCoordinates coordinates,
-        float assistDegrees)
+        EntityCoordinates coordinates)
     {
-        // A deliberate click on yourself: the swing lands on your own body (the selected zone), no assist.
+        // A deliberate click on yourself: the swing lands on your own body (the selected zone).
         if (target == user)
         {
             var self = new LightAttackEvent(GetNetEntity(user), GetNetEntity(weaponUid), GetNetCoordinates(Transform(user).Coordinates));
@@ -646,11 +645,9 @@ public sealed partial class CombatWindupSystem : CommonCombatSystem
             return;
         }
 
-        // Whatever is under the aim now; failing that, the closest mob near the aim line.
+        // Only what was actually aimed at (clicked / under the cursor) and is still in reach; nothing is picked for the player.
         if (target != null && !CanHitWindupTarget(user, weaponUid, weapon, target.Value))
             target = null;
-
-        target ??= FindAimAssistTarget(user, weaponUid, weapon, coordinates, assistDegrees);
 
         if (target != null)
             coordinates = Transform(target.Value).Coordinates;
@@ -665,15 +662,13 @@ public sealed partial class CombatWindupSystem : CommonCombatSystem
         MeleeWeaponComponent weapon,
         EntityUid? target,
         EntityCoordinates coordinates,
-        float assistDegrees)
+        float coneDegrees)
     {
-        // Whoever is under the aim now and in reach; failing that, the closest one near the aim line.
+        // Whoever was aimed at and is still in reach; with nothing under the cursor, the nearest single mob in a narrow cone.
         if (target != null && !CanShoveWindupTarget(user, weaponUid, weapon, target.Value))
             target = null;
 
-        target ??= FindAimAssistTarget(user, weaponUid, weapon, coordinates, assistDegrees);
-        if (target != null && !CanShoveWindupTarget(user, weaponUid, weapon, target.Value))
-            target = null;
+        target ??= FindNarrowTarget(user, weaponUid, weapon, coordinates, coneDegrees, shove: true);
 
         if (target != null)
             coordinates = Transform(target.Value).Coordinates;
@@ -740,10 +735,14 @@ public sealed partial class CombatWindupSystem : CommonCombatSystem
         return _melee.InRange(user, target, range, null) && _blocker.CanAttack(user, target, (weaponUid, weapon));
     }
 
-    private EntityUid? FindAimAssistTarget(EntityUid user, EntityUid weaponUid, MeleeWeaponComponent weapon, EntityCoordinates aim, float assistDegrees)
+    /// <summary>
+    /// The one mob a kick or a shove lands on when nothing (reachable) is under the cursor: the nearest valid one in a narrow cone
+    /// towards the aim, within the weapon's reach and in line of sight (the same range / line-of-sight check a single-target
+    /// click uses, <see cref="CanHitWindupTarget"/>). Never more than one mob, never through walls.
+    /// </summary>
+    private EntityUid? FindNarrowTarget(EntityUid user, EntityUid weaponUid, MeleeWeaponComponent weapon, EntityCoordinates aim, float coneDegrees, bool shove)
     {
-        // Only players get the assist; NPCs track their target anyway and their misses must stay misses.
-        if (assistDegrees <= 0f || !_player.TryGetSessionByEntity(user, out _) || !TryComp(user, out TransformComponent? userXform))
+        if (coneDegrees <= 0f || !TryComp(user, out TransformComponent? userXform))
             return null;
 
         var aimMap = _transform.ToMapCoordinates(aim);
@@ -757,12 +756,12 @@ public sealed partial class CombatWindupSystem : CommonCombatSystem
 
         EntityUid? best = null;
         var bestDistance = float.MaxValue;
-        foreach (var candidate in _melee.ArcRayCast(userPos, direction.ToWorldAngle(), Angle.FromDegrees(assistDegrees), weapon.Range, userXform.MapID, user))
+        foreach (var candidate in _melee.ArcRayCast(userPos, direction.ToWorldAngle(), Angle.FromDegrees(coneDegrees), weapon.Range, userXform.MapID, user))
         {
             if (!HasComp<MobStateComponent>(candidate) || !HasComp<DamageableComponent>(candidate))
                 continue;
 
-            if (!CanHitWindupTarget(user, weaponUid, weapon, candidate))
+            if (shove ? !CanShoveWindupTarget(user, weaponUid, weapon, candidate) : !CanHitWindupTarget(user, weaponUid, weapon, candidate))
                 continue;
 
             var distance = (_transform.GetWorldPosition(candidate) - userPos).LengthSquared();

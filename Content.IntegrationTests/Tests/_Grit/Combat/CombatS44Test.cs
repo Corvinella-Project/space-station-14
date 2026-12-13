@@ -30,8 +30,8 @@ using Robust.Shared.Timing;
 namespace Content.IntegrationTests.Tests._Grit.Combat;
 
 /// <summary>
-/// Combat s4.4: shoves are wound up, aim-assisted and share the attack cooldown; a shove at an arm / a hand knocks out
-/// what that hand holds (30 % + arm damage); self-hits with punches and «Тяжёлая атака»; the assist never picks yourself.
+/// Combat s4.4: shoves are wound up and share the attack cooldown; a shove at an arm / a hand knocks out
+/// what that hand holds (30 % + arm damage); self-hits with punches and «Тяжёлая атака».
 /// </summary>
 [TestFixture]
 public sealed class CombatS44Test
