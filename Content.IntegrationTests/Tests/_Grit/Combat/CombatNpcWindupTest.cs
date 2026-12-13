@@ -2,7 +2,6 @@
 
 using System.Numerics;
 using Content.Goobstation.Common.CCVar;
-using Content.Goobstation.Maths.FixedPoint;
 using Content.Server.Atmos.Components;
 using Content.Server.Body.Components;
 using Content.Server.Gravity;
@@ -12,6 +11,7 @@ using Content.Grit.Shared.Combat.Components;
 using Content.Grit.Shared.Combat.Systems;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
+using Content.Shared.FixedPoint;
 using Content.Shared.Gravity;
 using Content.Shared.Weapons.Melee;
 using Robust.Shared.GameObjects;

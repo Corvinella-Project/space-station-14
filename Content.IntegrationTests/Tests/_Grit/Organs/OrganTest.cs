@@ -2,7 +2,6 @@
 
 using System.Linq;
 using System.Collections.Generic;
-using Content.Goobstation.Maths.FixedPoint;
 using Content.Goobstation.Shared.Emoting;
 using Content.Server.Body.Components;
 using Content.Shared._Grit.Organs;
@@ -16,6 +15,7 @@ using Content.Shared.Body.Systems;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Systems;
+using Content.Shared.FixedPoint;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;
 

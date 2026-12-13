@@ -2,7 +2,7 @@
 
 using System.Collections.Generic;
 using System.Numerics;
-using Content.Goobstation.Maths.FixedPoint;
+using Content.Shared.FixedPoint;
 using Content.IntegrationTests.Pair;
 using Content.Server._Grit.Pain;
 using Content.Server.Atmos.Components;

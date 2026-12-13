@@ -3,7 +3,7 @@
 using System.Linq;
 using Content.Goobstation.Common.MartialArts;
 using Content.Goobstation.Shared._Grit.MartialArts;
-using Content.Goobstation.Maths.FixedPoint;
+using Content.Shared.FixedPoint;
 using Content.IntegrationTests.Pair;
 using Content.Shared._Grit.Organs;
 using Content.Shared._Grit.Pain;

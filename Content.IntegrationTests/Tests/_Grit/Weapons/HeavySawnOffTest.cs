@@ -13,7 +13,7 @@ using Content.Shared.Damage.Components;
 using Content.Shared.Lathe;
 using Content.Shared.Materials;
 using Content.Shared.Research.Prototypes;
-using Content.Goobstation.Maths.FixedPoint;
+using Content.Shared.FixedPoint;
 using Content.Shared.Gravity;
 using Content.Shared.Projectiles;
 using Content.Shared.Standing;

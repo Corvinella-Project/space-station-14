@@ -2,7 +2,6 @@
 
 using System.Collections.Generic;
 using System.Linq;
-using Content.Goobstation.Maths.FixedPoint;
 using Content.Server.Atmos.Components;
 using Content.Shared._Grit.Pain;
 using Content.Shared._Shitmed.Medical.Surgery.Consciousness.Systems;
@@ -14,6 +13,7 @@ using Content.Shared.Body.Systems;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
+using Content.Shared.FixedPoint;
 using Content.Shared.Temperature.Components;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;

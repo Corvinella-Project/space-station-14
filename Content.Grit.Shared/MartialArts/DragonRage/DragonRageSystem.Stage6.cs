@@ -2,7 +2,7 @@
 
 using System.Linq;
 using System.Numerics;
-using Content.Goobstation.Maths.FixedPoint;
+using Content.Shared.FixedPoint;
 using Content.Shared._Grit.SoftCrit;
 using Content.Shared._Shitmed.Damage;
 using Content.Shared.Body.Part;

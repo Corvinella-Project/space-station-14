@@ -3,7 +3,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using Content.Goobstation.Maths.FixedPoint;
+using Content.Shared.FixedPoint;
 using Content.Goobstation.Shared.SetSelector;
 using Content.IntegrationTests.Pair;
 using Content.IntegrationTests.Tests._Grit.Combat;

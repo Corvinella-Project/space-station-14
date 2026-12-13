@@ -2,7 +2,7 @@
 
 using System.Collections.Generic;
 using Content.Goobstation.Common.MartialArts;
-using Content.Goobstation.Maths.FixedPoint;
+using Content.Shared.FixedPoint;
 using Content.Goobstation.Shared.MartialArts.Components;
 using Content.IntegrationTests.Pair;
 using Content.Shared._Grit.Pain;

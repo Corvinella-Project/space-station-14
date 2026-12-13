@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using System.Numerics;
-using Content.Goobstation.Maths.FixedPoint;
 using Content.IntegrationTests.Pair;
 using Content.Server.Atmos.Components;
 using Content.Grit.Shared.Combat;
@@ -16,6 +15,7 @@ using Content.Shared.Weapons.Melee;
 using Content.Goobstation.Common.MartialArts;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Alert;
+using Content.Shared.FixedPoint;
 using Content.Shared.Stunnable;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Prototypes;

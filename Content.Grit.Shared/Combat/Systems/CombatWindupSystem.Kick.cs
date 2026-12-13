@@ -2,7 +2,7 @@
 
 using Content.Grit.Shared.Combat.Components;
 using Content.Goobstation.Common.MartialArts;
-using Content.Goobstation.Maths.FixedPoint;
+using Content.Shared.FixedPoint;
 using Content.Shared._Grit.Combat;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared.Damage;

@@ -3,7 +3,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using Content.Goobstation.Common.Grab;
-using Content.Goobstation.Maths.FixedPoint;
 using Content.Goobstation.Shared._Grit.NeckCut;
 using Content.Shared._Grit.Combat;
 using Content.Grit.Shared.Combat.Systems;
@@ -31,6 +30,7 @@ using Content.Shared.Movement.Pulling.Systems;
 using Content.Shared.Nutrition;
 using Content.Shared.Speech;
 using Content.Shared.Chemistry.Components;
+using Content.Shared.FixedPoint;
 using Content.Shared.Weapons.Melee.Events;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;

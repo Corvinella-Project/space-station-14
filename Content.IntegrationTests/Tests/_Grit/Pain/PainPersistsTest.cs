@@ -2,7 +2,7 @@
 
 using System.Collections.Generic;
 using System.Linq;
-using Content.Goobstation.Maths.FixedPoint;
+using Content.Shared.FixedPoint;
 using Content.Server.Atmos.Components;
 using Content.Shared._Grit.Pain;
 using Content.Shared._Shitmed.Targeting;

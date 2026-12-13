@@ -1,7 +1,33 @@
+#Goob start
+#Central Command
+highlights-nanotrasen-representative = Представитель NanoTrasen, Представитель
+highlights-blueshield-officer = Офицер Синего Щита, Синий Щит, "ОСЩ", Мостик, Командование
+#Goob end
+
+# Security
+highlights-security-cadet = Кадет, Офицер Службы безопасности, Офицер, Служба Безопасности, Бриг, "СБ", "КЗ"
+highlights-security-officer = Офицер, Служба Безопасности, Бриг, "СБ", "КЗ"
+
+# Cargo
+highlights-cargo-technician = Грузчик, Почтальон, Карго, Каргония
+highlights-salvage-specialist = Утилизатор, "Утиль", Шахтер, Лаваленд, "Карго", Каргония
+
+# Engineering
+highlights-atmospheric-technician = Атмосферный техник, Атмос, Атмос техник, Атмосия, Инженер, Инженерный, "Инж"
+highlights-station-engineer = Станционный Инженер, Инженер, Инженерия
+
+# Medical
+highlights-medical-doctor = Психолог, Доктор, "Док", "Медик", Медбей, "Мед", Медицинский
+highlights-medical-intern = Интерн, Доктор, "Док", Медбей, "Мед", "Медик", Медицинский
+
+# Science
+
+# Civilian
+highlights-service-worker = Сервисный работник
+
+# Station-specific
+
 # Goob start
-# Central Command
-# Command
-highlights-captain = Капитан, "Диск", Казн, "Кеп", "КЗ", Код, Командование, "Кэп", Мостик, "ОПРС", "СРП", "УДО", Факс, Цели, Цель, "ЦК", Щикьюрити, Щиткур
 highlights-hop = Глава Персонала, "ГП", Доступ, Командование, Мостик, Расшир, Сервис, "ХОП"
 # Goob end
 
