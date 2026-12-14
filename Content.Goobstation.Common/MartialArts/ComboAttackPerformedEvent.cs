@@ -60,4 +60,14 @@ public record struct ComboWeaponStepEvent(EntityUid Performer, EntityUid Target,
     /// <summary>The art already counted this swing (another victim of the same wide swing): no step, the series stays.</summary>
     public bool Skip;
 }
+
+/// <summary>
+/// Raised on the performer when a hit goes into the combo history: how long the series waits for the next hit before it resets.
+/// An art that wants a longer (or shorter) window sets <see cref="Delay"/>; left empty, the usual wait stays.
+/// </summary>
+[ByRefEvent]
+public record struct ComboResetDelayEvent(EntityUid Performer)
+{
+    public TimeSpan? Delay;
+}
 // Corvinella-end

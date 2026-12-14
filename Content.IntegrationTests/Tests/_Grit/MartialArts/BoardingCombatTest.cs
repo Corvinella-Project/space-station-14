@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Content.Goobstation.Common.Grab;
@@ -16,7 +17,12 @@ using Content.Grit.Shared.MartialArts.BoardingCombat;
 using Content.IntegrationTests.Pair;
 using Content.Server.Gravity;
 using Content.Shared._Grit.Combat;
+using Content.Shared._Trauma.Throwing;
 using Content.Shared.Gravity;
+using Content.Shared.Input;
+using Robust.Client.GameObjects;
+using Robust.Client.Input;
+using Robust.Shared.Input;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared.Body.Components;
 using Content.Shared.Chemistry.EntitySystems;
@@ -251,6 +257,186 @@ public sealed class BoardingCombatTest
             var plain = new SprintKeyPressedEvent(true);
             entMan.EventBus.RaiseLocalEvent(s.Victim, ref plain);
             Assert.That(plain.Handled, Is.False);
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>
+    /// «Игра ног» is a visible lunge, not a teleport: the move is spread over several ticks, ends within a fraction of a second,
+    /// and the flight is a predicted throw so the client starts it at once.
+    /// </summary>
+    [Test]
+    public async Task FootworkDashIsAVisibleLungeNotATeleport()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var s = await Setup(pair, weapons: false, victimOffset: 5f);
+        var entMan = pair.Server.EntMan;
+        var timing = pair.Server.Resolve<IGameTiming>();
+        await pair.Server.WaitPost(() => LayFloor(entMan, s.Captain));
+        await pair.RunTicksSync(5);
+
+        var start = Vector2.Zero;
+        var trail = new List<float>();
+        await pair.Server.WaitAssertion(() =>
+        {
+            var xform = entMan.System<SharedTransformSystem>();
+            start = xform.GetWorldPosition(s.Captain);
+            var key = new SprintKeyPressedEvent(true);
+            entMan.EventBus.RaiseLocalEvent(s.Captain, ref key);
+            Assert.That(key.Handled);
+            Assert.That(entMan.HasComponent<PredictedThrownItemComponent>(s.Captain), "the lunge is a predicted throw");
+        });
+
+        // One reading per tick for a second.
+        var ticks = (int) timing.TickRate;
+        for (var i = 0; i < ticks; i++)
+        {
+            await pair.RunTicksSync(1);
+            await pair.Server.WaitPost(() => trail.Add((entMan.System<SharedTransformSystem>().GetWorldPosition(s.Captain) - start).Length()));
+        }
+
+        var total = trail[^1];
+        var tickLen = 1f / timing.TickRate;
+        // First tick at which he has covered nine tenths of the way.
+        var arrived = trail.FindIndex(d => d >= total * 0.9f) + 1;
+        var firstTick = trail[0] / total;
+        TestContext.Out.WriteLine($"footwork dash: tick rate {timing.TickRate}, total {total:F2} tiles, 90% by tick {arrived} ({arrived * tickLen:F2}s), first tick {firstTick:P0}");
+
+        Assert.That(total, Is.GreaterThan(0.9f), "a real lunge");
+        Assert.That(firstTick, Is.LessThan(0.5f), "not there on the first tick");
+        Assert.That(arrived * tickLen, Is.InRange(0.15f, 0.35f), "lands in about a quarter of a second");
+        await pair.Server.WaitAssertion(() => Assert.That(entMan.HasComponent<PredictedThrownItemComponent>(s.Captain), Is.False, "the flight is over"));
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>A wall in the way stops the lunge: it does not pass through.</summary>
+    [Test]
+    public async Task FootworkDashStopsAtAWall()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var s = await Setup(pair, weapons: false, victimOffset: 5f);
+        var entMan = pair.Server.EntMan;
+        await pair.Server.WaitPost(() => LayFloor(entMan, s.Captain));
+        await pair.RunTicksSync(5);
+
+        var start = Vector2.Zero;
+        var back = Vector2.Zero;
+        await pair.Server.WaitAssertion(() =>
+        {
+            var xform = entMan.System<SharedTransformSystem>();
+            start = xform.GetWorldPosition(s.Captain);
+            // Standing still he lunges straight back from where he faces.
+            back = Vector2.Normalize(-xform.GetWorldRotation(s.Captain).ToWorldVec());
+            entMan.Spawn("WallSolid", new MapCoordinates(start + back, s.Coords.MapId));
+            var key = new SprintKeyPressedEvent(true);
+            entMan.EventBus.RaiseLocalEvent(s.Captain, ref key);
+            Assert.That(key.Handled);
+        });
+        await pair.RunSeconds(1f);
+        await pair.Server.WaitAssertion(() =>
+        {
+            var moved = Vector2.Dot(entMan.System<SharedTransformSystem>().GetWorldPosition(s.Captain) - start, back);
+            // The wall's face is a tile away and he is about a third of a tile wide; unhindered he would go one and a half.
+            Assert.That(moved, Is.LessThan(0.8f), "stopped at the wall, not through it");
+            Assert.That(moved, Is.GreaterThan(-0.1f));
+        });
+        await pair.CleanReturnAsync();
+    }
+
+    /// <summary>The player's own client starts the lunge at once, without waiting for the server.</summary>
+    [Test]
+    public async Task FootworkDashIsPredictedOnTheClient()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
+        var s = await Setup(pair, weapons: false, victimOffset: 5f);
+        var sEnt = pair.Server.EntMan;
+        var cEnt = pair.Client.EntMan;
+        await pair.Server.WaitPost(() =>
+        {
+            LayFloor(sEnt, s.Captain);
+            pair.Server.PlayerMan.SetAttachedEntity(pair.Player, s.Captain);
+        });
+        await pair.RunTicksSync(30);
+
+        var captain = EntityUid.Invalid;
+        var start = Vector2.Zero;
+        // A real key press on the client: it is predicted there and sent to the server like any other input.
+        await pair.Client.WaitPost(() =>
+        {
+            captain = cEnt.GetEntity(sEnt.GetNetEntity(s.Captain));
+            Assert.That(cEnt.EntityExists(captain), "the client sees the captain");
+            start = cEnt.System<SharedTransformSystem>().GetWorldPosition(captain);
+            var timing = pair.Client.Resolve<IGameTiming>();
+            var id = pair.Client.Resolve<IInputManager>().NetworkBindMap.KeyFunctionID(ContentKeyFunctions.Sprint);
+            var press = new ClientFullInputCmdMessage(timing.CurTick, timing.TickFraction, id,
+                EntityCoordinates.Invalid, default, BoundKeyState.Down, EntityUid.Invalid);
+            cEnt.System<InputSystem>().HandleInputCommand(pair.Client.Session, ContentKeyFunctions.Sprint, press);
+            Assert.That(cEnt.HasComponent<PredictedThrownItemComponent>(captain), "the client starts the throw itself");
+        });
+
+        var clientTrail = new List<float>();
+        var serverTrail = new List<float>();
+        for (var i = 0; i < 12; i++)
+        {
+            await pair.RunTicksSync(1);
+            await pair.Client.WaitPost(() => clientTrail.Add((cEnt.System<SharedTransformSystem>().GetWorldPosition(captain) - start).Length()));
+            await pair.Server.WaitPost(() => serverTrail.Add((sEnt.System<SharedTransformSystem>().GetWorldPosition(s.Captain) - start).Length()));
+        }
+        TestContext.Out.WriteLine("client: " + string.Join(" ", clientTrail.Select(d => d.ToString("F2"))));
+        TestContext.Out.WriteLine("server: " + string.Join(" ", serverTrail.Select(d => d.ToString("F2"))));
+
+        Assert.That(clientTrail[1], Is.GreaterThan(0.2f), "on his way within a couple of ticks");
+        for (var i = 1; i < clientTrail.Count; i++)
+            Assert.That(clientTrail[i], Is.GreaterThanOrEqualTo(clientTrail[i - 1] - 0.02f), $"no jerk back at tick {i}");
+        Assert.That(clientTrail[^1], Is.EqualTo(serverTrail[^1]).Within(0.1f), "ends where the server says");
+        await pair.CleanReturnAsync();
+    }
+
+    private static void LayFloor(IEntityManager entMan, EntityUid uid)
+    {
+        // The test map is a single tile: lay a floor so the dash ends on the ground, not weightless off the grid.
+        var mapSys = entMan.System<SharedMapSystem>();
+        var xform = entMan.GetComponent<TransformComponent>(uid);
+        var grid = xform.GridUid!.Value;
+        var gridComp = entMan.GetComponent<MapGridComponent>(grid);
+        var tile = mapSys.GetTileRef(grid, gridComp, xform.Coordinates).Tile;
+        for (var x = -4; x <= 4; x++)
+        for (var y = -4; y <= 4; y++)
+            mapSys.SetTile(grid, gridComp, new Vector2i(x, y), tile);
+    }
+
+    /// <summary>The captain's series waits eight seconds for the next hit (others five): it survives seven, is gone after eight.</summary>
+    [Test]
+    public async Task ComboSeriesSurvivesSevenSecondsAndResetsAfterEight()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var s = await Setup(pair);
+        var entMan = pair.Server.EntMan;
+
+        await pair.Server.WaitAssertion(() => Step(entMan, s, s.Sabre, ComboAttackType.Harm));
+        await pair.RunSeconds(7f);
+        await pair.Server.WaitAssertion(() =>
+        {
+            var combo = entMan.GetComponent<CanPerformComboComponent>(s.Captain);
+            Assert.That(combo.LastAttacks, Is.EqualTo(new[] { ComboAttackType.Sword }), "still there after seven seconds");
+            Step(entMan, s, s.Sabre, ComboAttackType.Harm);
+            Assert.That(combo.LastAttacks, Has.Count.EqualTo(2), "the next hit continues the series");
+        });
+
+        // The window starts over with every hit: seven seconds later it still stands, after eight with no hit it is gone.
+        await pair.RunSeconds(7f);
+        await pair.Server.WaitAssertion(() =>
+            Assert.That(entMan.GetComponent<CanPerformComboComponent>(s.Captain).LastAttacks, Has.Count.EqualTo(2)));
+        await pair.RunSeconds(1.5f);
+        await pair.Server.WaitAssertion(() =>
+            Assert.That(entMan.GetComponent<CanPerformComboComponent>(s.Captain).LastAttacks, Is.Empty, "reset after eight seconds"));
+
+        // Someone with another art keeps the usual five.
+        await pair.Server.WaitAssertion(() =>
+        {
+            var plain = new ComboResetDelayEvent(s.Victim);
+            entMan.EventBus.RaiseLocalEvent(s.Victim, ref plain);
+            Assert.That(plain.Delay, Is.Null, "the usual wait stays");
         });
         await pair.CleanReturnAsync();
     }

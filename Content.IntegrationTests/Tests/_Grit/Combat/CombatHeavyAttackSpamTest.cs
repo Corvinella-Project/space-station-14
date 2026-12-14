@@ -20,7 +20,8 @@ using Robust.Shared.Input;
 namespace Content.IntegrationTests.Tests._Grit.Combat;
 
 /// <summary>
-/// Spam-clicking «Тяжёлая атака» (Shift+RMB) through the real client input manager must land a single hit.
+/// Spam-clicking «Тяжёлая атака» (Shift+RMB) through the real client input manager must start a single swing
+/// (the test client has no sprites to click, so nothing is aimed at: the swings are counted, not their damage).
 /// </summary>
 public sealed class CombatHeavyAttackSpamTest : InteractionTest
 {
@@ -36,12 +37,6 @@ public sealed class CombatHeavyAttackSpamTest : InteractionTest
             else
                 InputManager.KeyUp(args);
         });
-    }
-
-    private float Blunt(EntityUid uid)
-    {
-        // Brute only: the vacuum-free test map still may tick tiny other damage.
-        return SEntMan.GetComponent<DamageableComponent>(uid).DamagePerGroup.TryGetValue("Brute", out var v) ? v.Float() : 0f;
     }
 
     [Test]
@@ -76,9 +71,7 @@ public sealed class CombatHeavyAttackSpamTest : InteractionTest
         });
         await RunTicks(10);
 
-        var hits = new List<(int Click, float Total)>();
-        var last = 0f;
-        var starts = 0;
+        var swings = new HashSet<TimeSpan>();
         // ~2.4 s of frantic clicking (the first heavy attack lands at 0.6 s, the next may start only 2 s later), with sloppy key order (Shift released before / after the button).
         for (var i = 0; i < 24; i++)
         {
@@ -100,24 +93,16 @@ public sealed class CombatHeavyAttackSpamTest : InteractionTest
 
             await Server.WaitPost(() =>
             {
-                var total = Blunt(target);
-                if (total > last + 0.01f)
-                    hits.Add((i, total - last));
-                last = total;
                 if (SEntMan.System<CombatWindupSystem>().TryGetPendingWindup(SPlayer, out _, out var pending) && pending.PendingKind == MeleeWindupKind.Power)
-                    starts++;
+                    swings.Add(pending.WindupStart);
             });
         }
 
         await RunSeconds(0.5f);
         await Server.WaitAssertion(() =>
         {
-            var total = Blunt(target);
-            if (total > last + 0.01f)
-                hits.Add((99, total - last));
-
-            TestContext.Out.WriteLine($"hits: {string.Join(", ", hits.Select(h => $"click {h.Click}: {h.Total:0.0}"))}; pending samples {starts}");
-            Assert.That(hits, Has.Count.EqualTo(1), "spammed heavy attack landed more than once within its cooldown");
+            TestContext.Out.WriteLine($"swings started: {swings.Count}");
+            Assert.That(swings, Has.Count.EqualTo(1), "spammed heavy attack started more than one swing within its cooldown");
         });
     }
 }

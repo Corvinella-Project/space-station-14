@@ -432,4 +432,103 @@ public sealed class CombatKickTest
         });
         await ctx.Pair.CleanReturnAsync();
     }
+
+    /// <summary>
+    /// A kick with nothing under the cursor goes for the single nearest mob in a narrow cone towards the click:
+    /// not the farther one in it and not the one out of it.
+    /// </summary>
+    [Test]
+    public async Task KickWithoutTargetHitsNearestMobInCone()
+    {
+        var ctx = await Setup();
+        EntityUid kicker = default, near = default, farther = default, outside = default;
+        await ctx.Pair.Server.WaitPost(() =>
+        {
+            kicker = SpawnMob(ctx, new Vector2(0.5f, 0.5f));
+            near = SpawnMob(ctx, new Vector2(1.4f, 0.8f));      // ~18 degrees off the aim, closest
+            farther = SpawnMob(ctx, new Vector2(1.8f, 0.1f));   // ~-17 degrees off the aim, a bit farther
+            outside = SpawnMob(ctx, new Vector2(0.4f, 1.8f));   // ~95 degrees off the aim, outside of the cone
+        });
+        await ctx.Pair.Server.WaitRunTicks(5);
+
+        await ctx.Pair.Server.WaitPost(() =>
+        {
+            // Aimed at the empty floor straight ahead, no entity under the cursor.
+            var aim = ctx.EntMan.GetComponent<TransformComponent>(kicker).Coordinates.Offset(new Vector2(2f, 0f));
+            Assert.That(ctx.Windup.TryStartKick(kicker, aim, null), Is.True, "could not kick");
+        });
+        await ctx.Pair.Server.WaitRunTicks(Ticks(ctx, 0.6));
+        await ctx.Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(Dmg(ctx, near), Is.GreaterThan(FixedPoint2.Zero), "the kick did not hit the mob in its cone that was not under the cursor");
+            Assert.That(Dmg(ctx, farther), Is.EqualTo(FixedPoint2.Zero), "a kick hit two mobs");
+            Assert.That(Dmg(ctx, outside), Is.EqualTo(FixedPoint2.Zero), "a kick hit a mob outside of its cone");
+        });
+        await ctx.Pair.CleanReturnAsync();
+    }
+
+    /// <summary>A kick misses whoever stands outside of the narrow cone, however close.</summary>
+    [Test]
+    public async Task KickWithoutTargetMissesOutsideTheCone()
+    {
+        var ctx = await Setup();
+        EntityUid kicker = default, beside = default, behind = default;
+        await ctx.Pair.Server.WaitPost(() =>
+        {
+            kicker = SpawnMob(ctx, new Vector2(0.5f, 0.5f));
+            beside = SpawnMob(ctx, new Vector2(0.5f, 1.4f));
+            behind = SpawnMob(ctx, new Vector2(-0.4f, 0.5f));
+        });
+        await ctx.Pair.Server.WaitRunTicks(5);
+
+        await ctx.Pair.Server.WaitPost(() =>
+        {
+            var aim = ctx.EntMan.GetComponent<TransformComponent>(kicker).Coordinates.Offset(new Vector2(2f, 0f));
+            Assert.That(ctx.Windup.TryStartKick(kicker, aim, null), Is.True, "could not kick");
+        });
+        await ctx.Pair.Server.WaitRunTicks(Ticks(ctx, 0.6));
+        await ctx.Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(Dmg(ctx, beside), Is.EqualTo(FixedPoint2.Zero), "a kick hit a mob beside it, out of the cone");
+            Assert.That(Dmg(ctx, behind), Is.EqualTo(FixedPoint2.Zero), "a kick hit a mob behind it");
+        });
+        await ctx.Pair.CleanReturnAsync();
+    }
+
+    /// <summary>
+    /// A «Тяжёлая атака» (a wound-up punch) with nothing under the cursor does not pick the mob standing next to
+    /// the aim line, it whiffs. Aimed at the mob itself it still lands.
+    /// </summary>
+    [Test]
+    public async Task WoundUpPunchWithoutTargetDoesNotPickSomeoneNearby()
+    {
+        var ctx = await Setup();
+        EntityUid attacker = default, nearby = default;
+        await ctx.Pair.Server.WaitPost(() =>
+        {
+            attacker = SpawnMob(ctx, new Vector2(0.5f, 0.5f));
+            nearby = SpawnMob(ctx, new Vector2(1.3f, 0.7f)); // ~14 degrees off the aim and in reach: a kick would take it, a punch must not
+        });
+        await ctx.Pair.Server.WaitRunTicks(5);
+
+        await ctx.Pair.Server.WaitPost(() =>
+        {
+            var aim = ctx.EntMan.GetComponent<TransformComponent>(attacker).Coordinates.Offset(new Vector2(2f, 0f));
+            Assert.That(ctx.Windup.TryStartPowerAttack(attacker, aim, null), Is.True, "could not start the attack");
+        });
+        await ctx.Pair.Server.WaitRunTicks(Ticks(ctx, 2.5));
+        await ctx.Pair.Server.WaitAssertion(() =>
+            Assert.That(Dmg(ctx, nearby), Is.EqualTo(FixedPoint2.Zero), "an attack with no target under the cursor picked a mob nearby"));
+
+        // The same swing aimed at the mob itself lands.
+        await ctx.Pair.Server.WaitRunTicks(Ticks(ctx, 2.5));
+        await ctx.Pair.Server.WaitPost(() =>
+        {
+            Assert.That(ctx.Windup.TryStartPowerAttack(attacker, ctx.EntMan.GetComponent<TransformComponent>(nearby).Coordinates, nearby), Is.True, "could not start the second attack");
+        });
+        await ctx.Pair.Server.WaitRunTicks(Ticks(ctx, 2.5));
+        await ctx.Pair.Server.WaitAssertion(() =>
+            Assert.That(Dmg(ctx, nearby), Is.GreaterThan(FixedPoint2.Zero), "an attack aimed at the mob missed"));
+        await ctx.Pair.CleanReturnAsync();
+    }
 }

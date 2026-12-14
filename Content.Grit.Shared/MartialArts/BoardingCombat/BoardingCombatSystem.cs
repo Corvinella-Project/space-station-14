@@ -103,6 +103,7 @@ public sealed partial class BoardingCombatSystem : EntitySystem
 
         SubscribeLocalEvent<GritBoardingCombatComponent, ComboWeaponStepEvent>(OnWeaponStep);
         SubscribeLocalEvent<GritBoardingCombatComponent, ComboAttackPerformedEvent>(OnAttackPerformed);
+        SubscribeLocalEvent<GritBoardingCombatComponent, ComboResetDelayEvent>(OnComboResetDelay);
         SubscribeLocalEvent<GritBoardingCombatComponent, CombatCounterLandedEvent>(OnCounterLanded);
         SubscribeLocalEvent<GritBoardingCombatComponent, SprintKeyPressedEvent>(OnSprintKey);
         SubscribeLocalEvent<GritBoardingCombatComponent, HandSwapDelayAttemptEvent>(OnSwapDelay);
@@ -299,6 +300,13 @@ public sealed partial class BoardingCombatSystem : EntitySystem
         ent.Comp.LastWideTarget = args.Target;
     }
 
+    /// <summary>The series lasts longer than with other arts.</summary>
+    private void OnComboResetDelay(Entity<GritBoardingCombatComponent> ent, ref ComboResetDelayEvent args)
+    {
+        if (IsBoarder(ent))
+            args.Delay = ent.Comp.ComboResetDelay;
+    }
+
     private void OnAttackPerformed(Entity<GritBoardingCombatComponent> ent, ref ComboAttackPerformedEvent args)
     {
         // Only a grab that the series can count (a mob, not yourself).
@@ -335,7 +343,9 @@ public sealed partial class BoardingCombatSystem : EntitySystem
         if (TryComp<SprinterComponent>(ent, out var sprinter) && sprinter.IsSprinting)
             _sprinting.ToggleSprint(ent, sprinter, false);
 
-        if (args.Down && _net.IsServer)
+        // Corvinella - predicted: the client starts the lunge itself and the server's state corrects it. No first-time guard:
+        // the client re-runs the pending key press after every server state, and the lunge has to be started again then.
+        if (args.Down)
             TryDash(ent);
     }
 
@@ -387,7 +397,7 @@ public sealed partial class BoardingCombatSystem : EntitySystem
             animated: false,
             playSound: false,
             doSpin: false,
-            predicted: false);
+            predicted: true);
         return true;
     }
 
