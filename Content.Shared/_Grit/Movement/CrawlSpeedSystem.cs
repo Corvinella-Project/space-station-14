@@ -8,12 +8,14 @@ using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Systems;
 using Content.Shared.Standing;
 using Content.Shared.Stunnable;
+using Robust.Shared.GameObjects;
 
 namespace Content.Shared._Grit.Movement;
 
 /// <summary>
-/// Corvinella - a lying (crawling) body moves at the fixed <see cref="LegSpeedRules.CrawlSpeed"/> whatever its
-/// fractures, pain, missing legs or free hands are. A body with no legs and no arms doesn't move at all.
+/// Corvinella - the crawl speed is the normal dynamic speed (base speed times every modifier, the knockdown modifier
+/// included). While crawling it never drops below <see cref="LegSpeedRules.MinCrawlSpeed"/> (walk and sprint).
+/// A body with no legs and no arms doesn't move at all: one limb is enough to crawl.
 /// </summary>
 public sealed class CrawlSpeedSystem : EntitySystem
 {
@@ -25,10 +27,12 @@ public sealed class CrawlSpeedSystem : EntitySystem
     {
         base.Initialize();
 
-        SubscribeLocalEvent<BodyComponent, CrawlSpeedOverrideEvent>(OnOverride);
+        SubscribeLocalEvent<BodyComponent, CrawlSpeedLimitEvent>(OnLimit);
         // (not BodyComponent: its part events already have a subscriber)
         SubscribeLocalEvent<MovementSpeedModifierComponent, BodyPartAddedEvent>(OnPartAdded);
         SubscribeLocalEvent<MovementSpeedModifierComponent, BodyPartRemovedEvent>(OnPartRemoved);
+        // The knockdown stands the body up while its component is still shutting down; recount once it is gone.
+        SubscribeLocalEvent<KnockedDownComponent, ComponentRemove>(OnKnockedRemoved);
     }
 
     /// <summary>
@@ -43,10 +47,15 @@ public sealed class CrawlSpeedSystem : EntitySystem
 
     public bool IsCrawling(EntityUid uid)
     {
-        return _standing.IsDown(uid) || HasComp<KnockedDownComponent>(uid);
+        if (_standing.IsDown(uid))
+            return true;
+
+        // A knockdown that is being removed doesn't count any more.
+        return TryComp<KnockedDownComponent>(uid, out var knocked)
+               && knocked.LifeStage <= ComponentLifeStage.Running;
     }
 
-    private void OnOverride(Entity<BodyComponent> ent, ref CrawlSpeedOverrideEvent args)
+    private void OnLimit(Entity<BodyComponent> ent, ref CrawlSpeedLimitEvent args)
     {
         if (ent.Comp.RequiredLegs <= 0)
             return;
@@ -55,16 +64,25 @@ public sealed class CrawlSpeedSystem : EntitySystem
         {
             args.WalkModifier = 0f;
             args.SprintModifier = 0f;
-            args.Overridden = true;
+            args.Adjusted = true;
             return;
         }
 
-        if (!IsCrawling(ent) || args.BaseWalk <= 0f || args.BaseSprint <= 0f)
+        if (!IsCrawling(ent))
             return;
 
-        args.WalkModifier = LegSpeedRules.CrawlSpeed / args.BaseWalk;
-        args.SprintModifier = LegSpeedRules.CrawlSpeed / args.BaseSprint;
-        args.Overridden = true;
+        // Corvinella - the floor of the crawl speed, after all the dynamic modifiers.
+        if (args.BaseWalk > 0f && args.BaseWalk * args.WalkModifier < LegSpeedRules.MinCrawlSpeed)
+        {
+            args.WalkModifier = LegSpeedRules.MinCrawlSpeed / args.BaseWalk;
+            args.Adjusted = true;
+        }
+
+        if (args.BaseSprint > 0f && args.BaseSprint * args.SprintModifier < LegSpeedRules.MinCrawlSpeed)
+        {
+            args.SprintModifier = LegSpeedRules.MinCrawlSpeed / args.BaseSprint;
+            args.Adjusted = true;
+        }
     }
 
     private void OnPartAdded(Entity<MovementSpeedModifierComponent> ent, ref BodyPartAddedEvent args)
@@ -75,5 +93,13 @@ public sealed class CrawlSpeedSystem : EntitySystem
     private void OnPartRemoved(Entity<MovementSpeedModifierComponent> ent, ref BodyPartRemovedEvent args)
     {
         _movement.RefreshMovementSpeedModifiers(ent);
+    }
+
+    private void OnKnockedRemoved(Entity<KnockedDownComponent> ent, ref ComponentRemove args)
+    {
+        if (TerminatingOrDeleted(ent) || !HasComp<MovementSpeedModifierComponent>(ent))
+            return;
+
+        _movement.RefreshMovementSpeedModifiers(ent.Owner);
     }
 }
