@@ -43,6 +43,7 @@
       soundGunshot: /Audio/Weapons/plasma_cutter.ogg
       fireRate: 1
       useKey: false
+      projectileSpeed: 25 # Corvinella - same speed as the proto-kinetic accelerator (was the default 40, too fast to see)
     - type: MapRestricted
       mapWhitelist:
         components:
