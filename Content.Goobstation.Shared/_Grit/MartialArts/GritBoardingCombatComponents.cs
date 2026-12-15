@@ -56,7 +56,7 @@ public sealed partial class GritBoardingCombatComponent : Component
     public float DashStamina = 10f;
 
     [DataField]
-    public TimeSpan DashCooldown = TimeSpan.FromSeconds(0.5);
+    public TimeSpan DashCooldown = TimeSpan.FromSeconds(1);
 
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoNetworkedField, AutoPausedField]
     public TimeSpan NextDash;

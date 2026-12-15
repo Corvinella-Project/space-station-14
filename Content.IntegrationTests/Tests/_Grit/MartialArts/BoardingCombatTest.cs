@@ -234,14 +234,14 @@ public sealed class BoardingCombatTest
             var key = new SprintKeyPressedEvent(true);
             entMan.EventBus.RaiseLocalEvent(s.Captain, ref key);
             Assert.That(key.Handled, "the sprint key is taken by the dash");
-            Assert.That(entMan.GetComponent<StaminaComponent>(s.Captain).StaminaDamage, Is.EqualTo(5f).Within(0.01f));
+            Assert.That(entMan.GetComponent<StaminaComponent>(s.Captain).StaminaDamage, Is.EqualTo(10f).Within(0.01f));
             Assert.That(entMan.GetComponent<SprinterComponent>(s.Captain).IsSprinting, Is.False);
 
             var again = new SprintKeyPressedEvent(true);
             entMan.EventBus.RaiseLocalEvent(s.Captain, ref again);
-            Assert.That(entMan.GetComponent<StaminaComponent>(s.Captain).StaminaDamage, Is.EqualTo(5f).Within(0.01f), "cooldown");
+            Assert.That(entMan.GetComponent<StaminaComponent>(s.Captain).StaminaDamage, Is.EqualTo(10f).Within(0.01f), "cooldown");
         });
-        await pair.RunSeconds(0.6f);
+        await pair.RunSeconds(1.1f);
         await pair.Server.WaitAssertion(() =>
         {
             var moved = (entMan.System<SharedTransformSystem>().GetWorldPosition(s.Captain) - start).Length();
@@ -251,7 +251,7 @@ public sealed class BoardingCombatTest
             var stamina = entMan.GetComponent<StaminaComponent>(s.Captain).StaminaDamage;
             var key = new SprintKeyPressedEvent(true);
             entMan.EventBus.RaiseLocalEvent(s.Captain, ref key);
-            Assert.That(entMan.GetComponent<StaminaComponent>(s.Captain).StaminaDamage, Is.GreaterThan(stamina + 4f), "dash again after the cooldown");
+            Assert.That(entMan.GetComponent<StaminaComponent>(s.Captain).StaminaDamage, Is.GreaterThan(stamina + 9f), "dash again after the cooldown");
 
             // Someone without the art just sprints.
             var plain = new SprintKeyPressedEvent(true);
