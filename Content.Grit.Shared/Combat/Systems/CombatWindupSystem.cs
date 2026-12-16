@@ -427,7 +427,9 @@ public sealed partial class CombatWindupSystem : CommonCombatSystem
         windup.WindupStart = now;
         windup.WindupEnd = now + duration;
         Dirty(weaponUid, windup);
-        _pendingWindups.Add(weaponUid);
+        // Corvinella - only the server walks this set; the client never cleaned it, so it grew with every predicted wind-up.
+        if (_net.IsServer)
+            _pendingWindups.Add(weaponUid);
 
         var ev = new CombatWindupStartedEvent(user, weaponUid, duration);
         RaiseLocalEvent(user, ref ev);

@@ -826,7 +826,8 @@ public sealed class KravMagaFirearmTest : InteractionTest
 
     private static void RaiseShove(IEntityManager entMan, EntityUid user, EntityUid target)
     {
-        var shove = new CombatShoveCheckEvent(user, target, user, 0f);
+        // Corvinella - «Отведение» is applied when the shove really lands.
+        var shove = new CombatShoveLandedEvent(user, target, user);
         entMan.EventBus.RaiseEvent(EventSource.Local, ref shove);
     }
 

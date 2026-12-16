@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using Content.Shared._Grit.Combat;
 using Content.Shared._Grit.Pain;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared._Shitmed.Damage;
@@ -50,6 +51,12 @@ public sealed class StormHammerSystem : EntitySystem
     private readonly List<(EntityUid Hammer, EntityUid User, TargetBodyPart Part)> _pendingShocks = new();
 
     private static readonly TimeSpan VisualsPeriod = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// The defense of every target of the melee hit being resolved now: <c>MeleeHitEvent</c> comes after the defense
+    /// checks and before the damage, and doesn't say which targets were blocked.
+    /// </summary>
+    private readonly Dictionary<EntityUid, (bool Blocked, float Multiplier)> _hitDefense = new();
     private TimeSpan _nextVisuals;
 
     public override void Initialize()
@@ -61,6 +68,7 @@ public sealed class StormHammerSystem : EntitySystem
         SubscribeLocalEvent<StormHammerComponent, ExaminedEvent>(OnExamined);
         SubscribeLocalEvent<StormHammerComponent, GetVerbsEvent<AlternativeVerb>>(OnGetVerbs);
         SubscribeLocalEvent<StormHammerComponent, GotEquippedHandEvent>(OnEquippedHand);
+        SubscribeLocalEvent<CombatMeleeDefenseCheckEvent>(OnDefenseCheck);
     }
 
     /// <summary>
@@ -251,6 +259,11 @@ public sealed class StormHammerSystem : EntitySystem
         args.PushMarkup(Loc.GetString(key, ("percent", percent)));
     }
 
+    private void OnDefenseCheck(ref CombatMeleeDefenseCheckEvent args)
+    {
+        _hitDefense[args.Target] = (args.Blocked, args.Multiplier);
+    }
+
     private void OnMeleeHit(Entity<StormHammerComponent> ent, ref MeleeHitEvent args)
     {
         // Examining a melee weapon raises this with IsHit = false; a miss has no targets.
@@ -269,53 +282,63 @@ public sealed class StormHammerSystem : EntitySystem
             if (target == args.User)
                 continue;
 
-            if (!HasComp<HumanoidAppearanceComponent>(target) && !ent.Comp.NonHumanoidShockDamage.Empty)
+            // A hit on a guard: the shock, the knockdown and the throw are scaled by the share that got through,
+            // like the hit's damage and the combat knockback. A fully absorbed hit never gets here (it is stopped before).
+            var share = 1f;
+            if (_hitDefense.TryGetValue(target, out var defense) && defense.Blocked)
+                share = Math.Clamp(defense.Multiplier, 0f, 1f);
+
+            // Corvinella - the shock damage is the server's, like the melee damage itself.
+            if (_net.IsServer && share > 0f)
             {
-                // Not a humanoid (animals, borgs, constructs, machines): no limbs to count, one big jolt to the whole thing.
-                _damageable.TryChangeDamage(target,
-                    ent.Comp.NonHumanoidShockDamage,
-                    origin: args.User,
-                    splitDamage: SplitDamageBehavior.None,
-                    canMiss: false);
-            }
-            else
-            {
-                // The full amount to each part, not split over them.
-                if (!ent.Comp.ShockDamage.Empty)
+                if (!HasComp<HumanoidAppearanceComponent>(target) && !ent.Comp.NonHumanoidShockDamage.Empty)
                 {
+                    // Not a humanoid (animals, borgs, constructs, machines): no limbs to count, one big jolt to the whole thing.
                     _damageable.TryChangeDamage(target,
-                        ent.Comp.ShockDamage,
+                        ent.Comp.NonHumanoidShockDamage * share,
                         origin: args.User,
-                        targetPart: ent.Comp.ShockParts,
                         splitDamage: SplitDamageBehavior.None,
                         canMiss: false);
                 }
-
-                if (!ent.Comp.HeadShockDamage.Empty)
+                else
                 {
-                    _damageable.TryChangeDamage(target,
-                        ent.Comp.HeadShockDamage,
-                        origin: args.User,
-                        targetPart: ent.Comp.HeadShockParts,
-                        splitDamage: SplitDamageBehavior.None,
-                        canMiss: false);
+                    // The full amount to each part, not split over them.
+                    if (!ent.Comp.ShockDamage.Empty)
+                    {
+                        _damageable.TryChangeDamage(target,
+                            ent.Comp.ShockDamage * share,
+                            origin: args.User,
+                            targetPart: ent.Comp.ShockParts,
+                            splitDamage: SplitDamageBehavior.None,
+                            canMiss: false);
+                    }
+
+                    if (!ent.Comp.HeadShockDamage.Empty)
+                    {
+                        _damageable.TryChangeDamage(target,
+                            ent.Comp.HeadShockDamage * share,
+                            origin: args.User,
+                            targetPart: ent.Comp.HeadShockParts,
+                            splitDamage: SplitDamageBehavior.None,
+                            canMiss: false);
+                    }
                 }
             }
 
             // Victims are mobs; walls and machines only take the damage.
             // Knockdown and throw are server-only, like the combat module's knockdowns and shoves:
             // the attacker's client must not predict someone else's body.
-            if (_net.IsClient || !HasComp<MobStateComponent>(target))
+            if (_net.IsClient || !HasComp<MobStateComponent>(target) || share <= 0f)
                 continue;
 
-            _stun.TryKnockdown(target, ent.Comp.KnockdownTime, refresh: true, autoStand: true, drop: true, force: true);
+            _stun.TryKnockdown(target, ent.Comp.KnockdownTime * share, refresh: true, autoStand: true, drop: true, force: true);
 
             var direction = _transform.GetWorldPosition(target) - userPos;
             if (direction.LengthSquared() < 0.0001f)
                 direction = args.Direction ?? System.Numerics.Vector2.UnitX;
 
             _throwing.TryThrow(target,
-                System.Numerics.Vector2.Normalize(direction) * ent.Comp.ThrowDistance,
+                System.Numerics.Vector2.Normalize(direction) * ent.Comp.ThrowDistance * share,
                 ent.Comp.ThrowSpeed,
                 args.User,
                 pushbackRatio: 0f,
@@ -325,6 +348,7 @@ public sealed class StormHammerSystem : EntitySystem
         }
 
         SpendCharge(ent);
+        _hitDefense.Clear();
     }
 
     public override void Update(float frameTime)
