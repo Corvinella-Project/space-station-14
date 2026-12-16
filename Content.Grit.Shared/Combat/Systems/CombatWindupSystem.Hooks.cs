@@ -35,6 +35,12 @@ public sealed partial class CombatWindupSystem
     /// <summary>The counter of a swing that was not wound up is taken by its first hit.</summary>
     private bool _lazyCounter;
 
+    /// <summary>
+    /// The first target of this swing that gets the «Контратака»: the first one whose hit is not on a guard and
+    /// carries damage. Every later target of a wide swing takes a normal hit, without the bonus and the counter effects.
+    /// </summary>
+    private EntityUid? _counterTarget;
+
     #region «Контратака»
 
     private float BeginCounterSwing(EntityUid user)
@@ -43,6 +49,7 @@ public sealed partial class CombatWindupSystem
         _counterBonus = 0f;
         _counterDisarmTarget = null;
         _counterDisarmWeapon = null;
+        _counterTarget = null; // Corvinella
 
         if (!TryComp<CombatCounterComponent>(user, out var counter))
             return 0f;
@@ -66,6 +73,7 @@ public sealed partial class CombatWindupSystem
         _counterDisarmTarget = null;
         _counterDisarmWeapon = null;
         _lazyCounter = false;
+        _counterTarget = null; // Corvinella
     }
 
     public bool HasCounter(EntityUid user)
@@ -247,7 +255,22 @@ public sealed partial class CombatWindupSystem
         if (args.Multiplier < 1f)
             damage = damage * args.Multiplier;
 
+        // Corvinella - a wide swing gives the «Контратака» to its first target whose hit is not on a guard and carries damage.
+        if (_counterTarget == null
+            && !args.Blocked
+            && args.User != args.Target
+            && _counterUser == args.User
+            && _counterBonus > 0f
+            && damage.GetTotal() > FixedPoint2.Zero)
+        {
+            _counterTarget = args.Target;
+        }
+
         args.Damage = ApplyCombatMomentum(args.User, args.Target, damage);
+
+        // Remember the damage this target takes, to tell whether the hit really deals some (see OnMeleeLanded).
+        _pendingHitDamage = args.Target;
+        _pendingHitDamageTotal = args.Damage.GetTotal();
 
         if (args.Blocked)
             args.TargetPart = GetBlockLeakPart(args.Target);
@@ -275,7 +298,14 @@ public sealed partial class CombatWindupSystem
     {
         _shield.EndGuardedHit();
 
-        var counter = args.Dealt && !args.Blocked && args.User != args.Target && _counterUser == args.User && _counterBonus > 0f;
+        // Corvinella - the counter goes to the first target of the swing that takes damage, once.
+        var counter = TakesDamage(args) && !args.Blocked && args.User != args.Target && _counterUser == args.User && _counterBonus > 0f
+            && _counterTarget == args.Target;
+        if (counter)
+        {
+            // Used up: the rest of the swing hits normally. The disarm fields stay for TryCounterDisarm.
+            _counterBonus = 0f;
+        }
         var kind = IsResolvingPowerAttack(args.User) ? CombatCounterKind.Heavy : CombatCounterKind.Light;
         var overridden = counter && IsCounterOverridden(args.User, args.Target, kind);
         if (counter)
@@ -315,6 +345,22 @@ public sealed partial class CombatWindupSystem
             args.CounterShove = true;
     }
 
+    private EntityUid? _pendingHitDamage;
+    private FixedPoint2 _pendingHitDamageTotal;
+
+    /// <summary>
+    /// Whether this landed hit deals damage. The server knows it from the damage it dealt. The client never deals
+    /// melee damage itself, so it goes by the damage the hit carries; otherwise its prediction would hand the counter
+    /// bonus of a wide swing to every target.
+    /// </summary>
+    private bool TakesDamage(CombatMeleeLandedEvent args)
+    {
+        if (_net.IsServer)
+            return args.Dealt;
+
+        return _pendingHitDamage == args.Target && _pendingHitDamageTotal > FixedPoint2.Zero;
+    }
+
     /// <summary>Momentum, then the «Тяжёлая атака» and «Контратака» multipliers.</summary>
     private DamageSpecifier ApplyCombatMomentum(EntityUid user, EntityUid target, DamageSpecifier damage)
     {
@@ -322,6 +368,10 @@ public sealed partial class CombatWindupSystem
 
         var factor = PowerFactor(user);
         var counter = _counterUser == user && _counterBonus > 0f && user != target;
+        // Corvinella - a wide swing gives the counter bonus to its first damaged target only
+        // (a kick or a shield bash is a single target and never picks one before this).
+        if (counter && _counterTarget != null && _counterTarget != target)
+            counter = false;
         if (counter)
             factor *= 1f + _counterBonus;
 
