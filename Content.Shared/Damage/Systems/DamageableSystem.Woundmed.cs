@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Shared._Grit.Armor; // Corvinella
 using Content.Shared.FixedPoint;
 using Content.Shared._Shitmed.Body;
 using Content.Shared._Shitmed.Body.Part;
@@ -281,6 +282,11 @@ public sealed partial class DamageableSystem
 
             // Apply split damage behavior to get all the parts and the damage we must do to them
             var partDamageDict = ApplySplitDamageBehaviors(splitDamageBehavior, adjustedDamage, targettedParts);
+            // Corvinella-start: damage divided between N parts meets 1/N of the static armor on every part.
+            // ApplySplitDamageBehaviors filters targettedParts in place, so its count is the real divisor.
+            using var splitArmorScope = StaticArmorContext.WithSplitParts(
+                splitDamageBehavior == SplitDamageBehavior.None ? 1 : targettedParts.Count);
+            // Corvinella-end
             var appliedDamage = new DamageSpecifier();
             var surplusHealing = new DamageSpecifier();
             TargetBodyPart hitParts = 0; // CorvaxGoob-LogHitPart

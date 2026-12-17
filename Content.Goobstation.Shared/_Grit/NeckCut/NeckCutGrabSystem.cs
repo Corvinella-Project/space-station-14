@@ -15,6 +15,7 @@ using Content.Shared.Inventory.VirtualItem;
 using Content.Shared.Movement.Pulling.Components;
 using Content.Shared.Movement.Pulling.Systems;
 using Content.Shared.Popups;
+using Content.Shared.Stacks; // Corvinella
 using Content.Shared.Tag;
 using Robust.Shared.Containers;
 using Robust.Shared.Network;
@@ -42,6 +43,7 @@ public sealed partial class NeckCutGrabSystem : EntitySystem
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private SpecialTraumaSystem _traumas = default!;
     [Dependency] private InventorySystem _inventory = default!;
+    [Dependency] private IPrototypeManager _proto = default!; // Corvinella
 
     /// <summary>
     /// Slash coefficient of the head armor at or below which the throat can't be cut (0.8 = 20% Slash protection).
@@ -75,7 +77,7 @@ public sealed partial class NeckCutGrabSystem : EntitySystem
             if (TryComp<LockedKnifeComponent>(held, out var locked) && locked.Victim != pullable)
                 continue;
 
-            if (stage == GrabStage.Suffocate && knife == null && _tag.HasTag(held, KnifeTag))
+            if (stage == GrabStage.Suffocate && knife == null && IsKnife(held)) // Corvinella - not material stacks
             {
                 knife = held;
                 continue;
@@ -94,6 +96,76 @@ public sealed partial class NeckCutGrabSystem : EntitySystem
         Dirty(knife.Value, comp);
         return true;
     }
+
+    // Corvinella-start
+    /// <summary>
+    /// A knife for the throat cut: an item with the <c>Knife</c> tag that is not a material stack. The sharkminnow tooth
+    /// (<c>MaterialToothSharkminnow</c>, <c>MaterialToothSharkminnow1</c>) inherits <c>BaseKnife</c> and so has the tag,
+    /// but it is a crafting material stack, not a knife.
+    /// </summary>
+    public bool IsKnife(EntityUid item)
+    {
+        return _tag.HasTag(item, KnifeTag) && !HasComp<StackComponent>(item);
+    }
+
+    /// <summary>
+    /// Prototype bases (the prototype itself or any of its ancestors) whose head-slot descendants are helmets:
+    /// combat / riot / SWAT helmets, hardsuit and EVA helmets, modsuit helmets, envirosuit helmets, templar helmets
+    /// and hard hats. Armored caps, berets, fedoras, ushankas, soft caps and hoods are not descendants of these.
+    /// </summary>
+    private static readonly string[] HelmetPrototypeBases =
+    {
+        "ClothingHeadHelmetBase",
+        "ClothingHeadHardsuitBase",
+        "ClothingHeadHardsuitWithLightBase",
+        "ClothingHeadEVAHelmetBase",
+        "BaseClothingModsuitHelmet",
+        "ClothingHeadEnvirohelmBase",
+        "ClothingHeadHatHelmetTemplar",
+        "ClothingHeadHatHardhatBase",
+    };
+
+    /// <summary>
+    /// Helmets whose prototype is not a descendant of <see cref="HelmetPrototypeBases"/>.
+    /// </summary>
+    private static readonly string[] StandaloneHelmetPrototypes =
+    {
+        "ChangelingClothingHeadHelmet", // chitinous helmet, parent ClothingHeadBase
+        "ClothingHeadHelmetScaf", // scaf helmet, parent ClothingHeadBase
+    };
+
+    private bool IsHelmetPrototype(string? id)
+    {
+        if (id == null)
+            return false;
+
+        if (IsHelmetBaseId(id))
+            return true;
+
+        // Abstract prototypes (most helmet bases) can't be indexed with TryIndex, so walk the ancestry
+        // with EnumerateAllParents, which also yields the abstract parents.
+        foreach (var (parentId, _) in _proto.EnumerateAllParents<EntityPrototype>(id))
+        {
+            if (IsHelmetBaseId(parentId))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsHelmetBaseId(string id)
+    {
+        return StandaloneHelmetPrototypes.Contains(id) || HelmetPrototypeBases.Contains(id);
+    }
+
+    /// <summary>
+    /// True if <paramref name="item"/> is a helmet: its prototype is one of the helmet prototypes.
+    /// </summary>
+    public bool IsHelmet(EntityUid item)
+    {
+        return IsHelmetPrototype(MetaData(item).EntityPrototype?.ID);
+    }
+    // Corvinella-end
 
     /// <summary>
     /// True while the knife still holds the throat: its holder keeps the suffocating grab on the victim.
@@ -133,17 +205,38 @@ public sealed partial class NeckCutGrabSystem : EntitySystem
     }
 
     /// <summary>
-    /// True if the head slot of the victim holds armor (a helmet) with at least 20% Slash protection: the neck is
-    /// covered and the throat can't be cut.
+    /// True if the head slot of the victim holds a helmet that covers the head and has at least 20% Slash protection:
+    /// the neck is covered and the throat can't be cut. Only helmets count (<see cref="IsHelmet"/>): armored caps, berets,
+    /// ushankas and other hats in the head slot do not protect the neck, even with the same Slash protection.
+    /// Each helmet is checked on its own (no summing over several items).
     /// </summary>
     public bool IsNeckProtected(EntityUid victim)
     {
         if (!TryComp<InventoryComponent>(victim, out var inventory))
             return false;
 
-        var ev = new CoefficientQueryEvent(SlotFlags.HEAD);
-        _inventory.RelayEvent((victim, inventory), ev);
-        return ev.DamageModifiers.Coefficients.TryGetValue("Slash", out var slash) && slash <= HelmetSlashCoefficient;
+        // Corvinella-start: only helmets protect the neck, not every armored hat in the head slot
+        var enumerator = _inventory.GetSlotEnumerator((victim, inventory), SlotFlags.HEAD);
+        while (enumerator.NextItem(out var item))
+        {
+            if (!IsHelmet(item) || !TryComp<ArmorComponent>(item, out var armor))
+                continue;
+
+            // Corvinella - combat hardsuit helmets (CombatStandard / CombatRiot) don't cover the head, so they don't protect the neck
+            if (!armor.ArmorCoverage.Contains(BodyPartType.Head))
+                continue;
+
+            // ArmorComponent.Modifiers is only readable by SharedArmorSystem, so ask the helmet through the inventory relay
+            var query = new CoefficientQueryEvent(SlotFlags.HEAD);
+            var relayed = new InventoryRelayedEvent<CoefficientQueryEvent>(query, victim);
+            RaiseLocalEvent(item, relayed);
+
+            if (query.DamageModifiers.Coefficients.TryGetValue("Slash", out var slash) && slash <= HelmetSlashCoefficient)
+                return true;
+        }
+
+        return false;
+        // Corvinella-end
     }
 
     /// <summary>

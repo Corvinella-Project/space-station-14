@@ -1,4 +1,5 @@
 using Content.Server.Administration.Logs;
+using Content.Shared._Grit.Armor; // Corvinella
 using Content.Server.Atmos.Components;
 using Content.Server.Stunnable;
 using Content.Server.Temperature.Systems;
@@ -524,7 +525,11 @@ namespace Content.Server.Atmos.EntitySystems
                     // </Goob>
 
                     if (multiplier > 0f && !_spellblade.IsHoldingItemWithComponent<FireSpellbladeEnchantmentComponent>(uid)) // Goob check
+                    {
+                        // Corvinella: burning uses the original percentage Heat armor instead of static Heat armor.
+                        using var _ = StaticArmorContext.WithPercentageHeat();
                         _damageableSystem.TryChangeDamage(uid, flammable.Damage * flammable.FireStacks * multiplier, interruptsDoAfters: false, targetPart: TargetBodyPart.All, partMultiplier: 2f); // Goob - shitmed targeting, nerf fire delimbing cuz Lavaland
+                    }
 
                     AdjustFireStacks(uid, flammable.FirestackFade * (flammable.Resisting ? 10f : 1f), flammable, flammable.OnFire);
                 }
