@@ -13,6 +13,7 @@ namespace Content.Tests.Shared._Grit.Armor;
 /// Corvinella - automatic static armor and static armor penetration.
 /// </summary>
 [TestFixture]
+[NonParallelizable] // Corvinella - StaticArmorContext uses plain static fields (client sandbox forbids [ThreadStatic])
 [TestOf(typeof(StaticArmor))]
 public sealed class StaticArmorTest
 {

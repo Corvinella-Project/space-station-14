@@ -391,9 +391,11 @@ public static class StaticArmor
 /// </summary>
 public static class StaticArmorContext
 {
-    [ThreadStatic] private static int _percentageHeatDepth;
-    [ThreadStatic] private static int _pelletCount;
-    [ThreadStatic] private static int _splitPartCount;
+    // Corvinella - plain static, not [ThreadStatic]: System.ThreadStaticAttribute is not allowed by the client sandbox.
+    // The simulation runs on a single thread, so plain static fields are enough.
+    private static int _percentageHeatDepth;
+    private static int _pelletCount;
+    private static int _splitPartCount;
 
     public static bool UsePercentageHeat => _percentageHeatDepth > 0;
 
