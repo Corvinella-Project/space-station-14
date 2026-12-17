@@ -15,11 +15,13 @@ namespace Content.Shared._Grit.Armor;
 /// A coefficient <c>c</c> with <c>0 &lt; c &lt; 1</c> becomes <c>(1 - c) * 20</c> flat reduction (0.20 flat per 1%),
 /// plus any flat reduction the armor already had for that type; the percentage is not applied on top.
 /// Vulnerabilities (<c>c &gt; 1</c>) and immunities (<c>c &lt;= 0</c>) stay percentage based.
-/// Armor penetration is converted the same way (<c>penetration * 20</c>) and subtracted from the flat armor.
-/// Hybrid: the damage left after the flat reduction is additionally multiplied by <c>(1 - pEff) ^ 0.20</c>, where
-/// <c>pEff = clamp(p - penetration, 0, 1)</c>.
-/// Negative penetration uses the old power law instead: <c>cEff = c ^ (1 - penetration)</c>, <c>pEff = 1 - cEff</c>, so
-/// it makes the armor stronger without ever turning it into an immunity.
+/// Hybrid: the damage left after the flat reduction is additionally multiplied by <c>(1 - pEff) ^ 0.20</c>.
+/// Armor penetration uses the old power law for every <c>penetration &lt; 1</c>:
+/// <c>cEff = c ^ (1 - penetration)</c>, <c>pEff = 1 - cEff</c>; the flat reduction is <c>20 * pEff</c> plus any flat
+/// reduction the armor already had for that type, and the residual multiplier is <c>cEff ^ 0.20</c>.
+/// At <c>penetration = 0</c> this is the plain armor (<c>cEff = c</c>); positive penetration weakens it, negative
+/// penetration makes it stronger without ever turning it into an immunity.
+/// <c>penetration &gt;= 1</c> bypasses the armor completely, same as <see cref="DamageSpecifier.PenetrateArmor"/>.
 /// Several armor pieces on one body part: per damage type only the strongest piece uses static armor, the others
 /// only apply their percentage (see <see cref="ApplyArmorStack(DamageSpecifier, IReadOnlyList{DamageModifierSet})"/>).
 /// </remarks>
@@ -256,7 +258,7 @@ public static class StaticArmor
             if (!TryGetBaseFlat(modifiers, type, out var baseFlat) || baseFlat <= 0f)
                 continue;
 
-            GetEffectiveArmor(modifiers, type, baseFlat, ap, out var effectiveFlat, out var residualCoef);
+            GetEffectiveArmor(modifiers, type, ap, out var effectiveFlat, out var residualCoef);
             var weight = totalConverted > 0f ? value.Float() / totalConverted : 1f;
             effectiveFlat *= weight * spreadScale * splitScale;
 
@@ -275,36 +277,33 @@ public static class StaticArmor
     /// Static armor after armor penetration (before mixed-damage weighting and spread / split scaling) and the residual
     /// percentage multiplier for one converted damage type.
     /// </summary>
-    private static void GetEffectiveArmor(DamageModifierSet modifiers, string type, float baseFlat, float ap,
+    private static void GetEffectiveArmor(DamageModifierSet modifiers, string type, float ap,
         out float effectiveFlat, out float residualCoef)
     {
         var hasCoef = modifiers.Coefficients.TryGetValue(type, out var coef) && coef > 0f && coef < 1f;
+        var existingFlat = modifiers.FlatReduction.TryGetValue(type, out var flat) && flat > 0f ? flat : 0f;
 
-        if (ap >= 0f)
+        // Full penetration (>= 100%) bypasses the armor, same as DamageSpecifier.PenetrateArmor.
+        if (ap >= 1f)
         {
-            // Hybrid: after the flat reduction, the remaining damage gets a residual percentage (1 - pEff) ^ 0.20,
-            // where pEff is the armor's protection share reduced by armor penetration.
-            effectiveFlat = MathF.Max(0f, baseFlat - ap * FlatPerUnit);
-            var p = hasCoef ? 1f - coef : 0f;
-            var pEff = Math.Clamp(p - ap, 0f, 1f);
-            var residualBase = Math.Clamp(1f - pEff, 0f, 1f);
-            residualCoef = residualBase <= 0f ? 0f : MathF.Pow(residualBase, ResidualPercentExponent);
+            effectiveFlat = 0f;
+            residualCoef = 1f;
             return;
         }
 
-        // Negative penetration: the old power law c ^ (1 - ap) makes the armor stronger but never an immunity.
-        var existingFlat = modifiers.FlatReduction.TryGetValue(type, out var flat) && flat > 0f ? flat : 0f;
+        // Any ap < 1 (positive, zero or negative): the old power law cEff = c ^ (1 - ap), pEff = 1 - cEff.
+        // Positive ap weakens the armor, negative ap makes it stronger but never an immunity.
         if (hasCoef)
         {
             var cEff = MathF.Pow(coef, 1f - ap);
-            var pEffNegative = Math.Clamp(1f - cEff, 0f, 1f);
-            effectiveFlat = pEffNegative * FlatPerUnit + existingFlat;
+            var pEff = Math.Clamp(1f - cEff, 0f, 1f);
+            effectiveFlat = pEff * FlatPerUnit + existingFlat;
             residualCoef = cEff <= 0f ? 0f : MathF.Pow(cEff, ResidualPercentExponent);
             return;
         }
 
-        // Only a pre-existing flat reduction: scaled like DamageSpecifier.PenetrateArmor scales flat reductions.
-        effectiveFlat = existingFlat * (1f - ap);
+        // Only a pre-existing flat reduction: scaled by (1 - ap) like DamageSpecifier.PenetrateArmor scales flat reductions.
+        effectiveFlat = MathF.Max(0f, existingFlat * (1f - ap));
         residualCoef = 1f;
     }
 

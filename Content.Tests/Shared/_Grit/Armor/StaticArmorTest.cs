@@ -104,11 +104,14 @@ public sealed class StaticArmorTest
     {
         var vest = SecVest();
 
-        // 25% AP -> 5 flat pen: 9 - 5 = 4, 20 -> 16; pEff 0.45 - 0.25 = 0.2, residual 0.8^0.2 -> 15.3.
-        Assert.That(Get(Apply(Damage(0.25f, ("Piercing", 20f)), vest), "Piercing"), Is.EqualTo(15.3f).Within(Tolerance));
+        // 25% AP: cEff 0.55^0.75 = 0.639 -> flat 7.23, 20 -> 12.77; residual 0.639^0.2 -> 11.68.
+        Assert.That(Get(Apply(Damage(0.25f, ("Piercing", 20f)), vest), "Piercing"), Is.EqualTo(11.68f).Within(Tolerance));
 
-        // 50% AP -> 10 flat pen: 9 - 10 -> 0, full damage.
-        Assert.That(Get(Apply(Damage(0.50f, ("Piercing", 20f)), vest), "Piercing"), Is.EqualTo(20f).Within(Tolerance));
+        // 50% AP: cEff 0.55^0.5 = 0.742 -> flat 5.17, 20 -> 14.83; residual 0.742^0.2 -> 13.97 (no longer fully pierced).
+        Assert.That(Get(Apply(Damage(0.50f, ("Piercing", 20f)), vest), "Piercing"), Is.EqualTo(13.97f).Within(Tolerance));
+
+        // 100% AP bypasses the armor completely.
+        Assert.That(Get(Apply(Damage(1f, ("Piercing", 20f)), vest), "Piercing"), Is.EqualTo(20f).Within(Tolerance));
 
         // Negative AP -20%: cEff 0.55^1.2 = 0.488 -> flat 10.24, 20 -> 9.76; residual 0.488^0.2 -> 8.46.
         Assert.That(Get(Apply(Damage(-0.20f, ("Piercing", 20f)), vest), "Piercing"), Is.EqualTo(8.46f).Within(Tolerance));
@@ -122,7 +125,7 @@ public sealed class StaticArmorTest
         var ignoreNegative = SecVest();
         ignoreNegative.IgnoreArmorPierceFlags = (int) PartialArmorPierceFlags.Negative;
         Assert.That(Get(Apply(Damage(-0.20f, ("Piercing", 20f)), ignoreNegative), "Piercing"), Is.EqualTo(9.76f).Within(Tolerance));
-        Assert.That(Get(Apply(Damage(0.25f, ("Piercing", 20f)), ignoreNegative), "Piercing"), Is.EqualTo(15.3f).Within(Tolerance));
+        Assert.That(Get(Apply(Damage(0.25f, ("Piercing", 20f)), ignoreNegative), "Piercing"), Is.EqualTo(11.68f).Within(Tolerance));
 
         var ignoreAll = SecVest();
         ignoreAll.IgnoreArmorPierceFlags = (int) PartialArmorPierceFlags.All;
@@ -308,10 +311,10 @@ public sealed class StaticArmorTest
     [Test]
     public void HybridMagnumAp()
     {
-        // Magnum AP: 28 Piercing, AP 0.75. Blood-red p = 0.55 < 0.75 -> fully pierced.
-        Assert.That(Get(Apply(Damage(0.75f, ("Piercing", 28f)), BloodRed()), "Piercing"), Is.EqualTo(28f).Within(Tolerance));
-        // Death squad p = 0.9: flat 18 - 15 = 3, pEff 0.15, residual 0.85^0.2.
-        Assert.That(Get(Apply(Damage(0.75f, ("Piercing", 28f)), DeathSquad()), "Piercing"), Is.EqualTo(24.2f).Within(Tolerance));
+        // Magnum AP: 28 Piercing, AP 0.75. Power law: blood-red cEff 0.45^0.25 = 0.819 -> 23.43 (no longer fully pierced).
+        Assert.That(Get(Apply(Damage(0.75f, ("Piercing", 28f)), BloodRed()), "Piercing"), Is.EqualTo(23.43f).Within(Tolerance));
+        // Death squad cEff 0.1^0.25 = 0.562 -> flat 8.75, residual 0.562^0.2 -> 17.15.
+        Assert.That(Get(Apply(Damage(0.75f, ("Piercing", 28f)), DeathSquad()), "Piercing"), Is.EqualTo(17.15f).Within(Tolerance));
     }
 
     // Fix 1: negative armor penetration uses c ^ (1 - ap), never a full immunity.
@@ -332,6 +335,36 @@ public sealed class StaticArmorTest
         // Only a pre-existing flat reduction: scaled by (1 - ap) like PenetrateArmor.
         var flatOnly = Armor(new[] { ("Slash", 1f) }, new[] { ("Slash", 2f) });
         Assert.That(Get(Apply(Damage(-0.5f, ("Slash", 10f)), flatOnly), "Slash"), Is.EqualTo(7f).Within(Tolerance));
+    }
+
+    // Patch 9: positive AP uses the same power law cEff = c ^ (1 - ap) as negative AP.
+    [Test]
+    public void PositivePenetrationPowerLaw()
+    {
+        var captain = Armor(new[] { ("Piercing", 0.4f) });
+
+        // AKMS .30: 19 Piercing, AP 0.40. Captain cEff 0.4^0.6 = 0.577 -> 9.44 (9.45 after FixedPoint2 rounding); Juggernaut cEff 0.2^0.6 = 0.381 -> 5.45.
+        Assert.That(Get(Apply(Damage(0.40f, ("Piercing", 19f)), captain), "Piercing"), Is.EqualTo(9.45f).Within(Tolerance));
+        Assert.That(Get(Apply(Damage(0.40f, ("Piercing", 19f)), Juggernaut()), "Piercing"), Is.EqualTo(5.45f).Within(Tolerance));
+        Assert.That(Get(Apply(Damage(0.40f, ("Piercing", 19f)), SecVest()), "Piercing"), Is.EqualTo(12.08f).Within(Tolerance));
+        Assert.That(Get(Apply(Damage(0.40f, ("Piercing", 19f)), DeathSquad()), "Piercing"), Is.EqualTo(3.05f).Within(Tolerance));
+
+        // Hristov .60: 75 Piercing, AP 0.50. Juggernaut cEff sqrt(0.2) = 0.447 -> flat 11.06, residual 0.447^0.2 -> 54.44.
+        Assert.That(Get(Apply(Damage(0.50f, ("Piercing", 75f)), Juggernaut()), "Piercing"), Is.EqualTo(54.44f).Within(Tolerance));
+        Assert.That(Get(Apply(Damage(0.50f, ("Piercing", 75f)), captain), "Piercing"), Is.EqualTo(61.73f).Within(Tolerance));
+
+        // ap = 0 is unchanged by the power law.
+        Assert.That(Get(Apply(Damage(0f, ("Piercing", 19f)), captain), "Piercing"),
+            Is.EqualTo((19f - 12f) * MathF.Pow(0.4f, StaticArmor.ResidualPercentExponent)).Within(Tolerance));
+
+        // A flat-only converted type is scaled by (1 - ap), like PenetrateArmor scales flat reductions.
+        var flatOnly = Armor(System.Array.Empty<(string, float)>(), new[] { ("Piercing", 3f) });
+        Assert.That(Get(Apply(Damage(0.25f, ("Piercing", 10f)), flatOnly), "Piercing"), Is.EqualTo(7.75f).Within(Tolerance));
+
+        // Pre-existing flat next to a coefficient is added unscaled (as for negative AP), so it still helps under AP.
+        var bioSlash = Get(Apply(Damage(0.25f, ("Slash", 20f)), BioSecurity()), "Slash");
+        var noExtra = Get(Apply(Damage(0.25f, ("Slash", 20f)), Armor(new[] { ("Slash", 0.7f) })), "Slash");
+        Assert.That(bioSlash, Is.LessThan(noExtra));
     }
 
     // Fix 2: damage split between N body parts meets 1/N of the static armor on every part.
@@ -374,8 +407,8 @@ public sealed class StaticArmorTest
         // Mk58 16 Piercing: helmet 16 - 10 = 6 * 0.5^0.2 = 5.22, mask * 0.9 -> 4.7.
         Assert.That(Get(Stack(Damage(0f, ("Piercing", 16f)), pieces), "Piercing"), Is.EqualTo(4.7f).Within(Tolerance));
         Assert.That(Get(Stack(Damage(0f, ("Piercing", 16f)), reversed), "Piercing"), Is.EqualTo(4.7f).Within(Tolerance));
-        // Lecter 17 Piercing AP 0.15: helmet -> 9.17, mask 0.9^0.85 -> 8.38.
-        Assert.That(Get(Stack(Damage(0.15f, ("Piercing", 17f)), pieces), "Piercing"), Is.EqualTo(8.38f).Within(Tolerance));
+        // Lecter 17 Piercing AP 0.15: helmet cEff 0.5^0.85 -> 7.20, mask 0.9^0.85 -> 6.58.
+        Assert.That(Get(Stack(Damage(0.15f, ("Piercing", 17f)), pieces), "Piercing"), Is.EqualTo(6.58f).Within(Tolerance));
         // Magnum 35 Piercing: helmet -> 21.76, mask -> 19.58.
         Assert.That(Get(Stack(Damage(0f, ("Piercing", 35f)), pieces), "Piercing"), Is.EqualTo(19.58f).Within(Tolerance));
 
