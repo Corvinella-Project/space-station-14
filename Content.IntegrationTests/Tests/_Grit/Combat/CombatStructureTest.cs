@@ -29,7 +29,7 @@ using Robust.Shared.Timing;
 namespace Content.IntegrationTests.Tests._Grit.Combat;
 
 /// <summary>
-/// Combat stage 3: «Стойкость» (the block's resource), the guard break (3 s stun + daze),
+/// Combat stage 3: «Стойкость» (the block's resource), the guard break (5 s stun + daze),
 /// bare hands against weapons, and martial arts.
 /// </summary>
 [TestFixture]
@@ -296,7 +296,7 @@ public sealed class CombatStructureTest
     }
 
     [Test]
-    public async Task ZeroBreaksGuardStunsThreeSeconds()
+    public async Task ZeroBreaksGuardStunsFiveSeconds()
     {
         var ctx = await Setup();
         EntityUid att = default, def = default;
@@ -320,21 +320,21 @@ public sealed class CombatStructureTest
             Assert.That(ctx.Block.IsBlocking(def), Is.False, "guard still up");
             Assert.That(AlertSeverity(ctx, def), Is.EqualTo(0), "empty alert");
             var daze = ctx.EntMan.GetComponent<CombatDazedComponent>(def);
-            Assert.That((daze.EndTime - daze.StartTime).TotalSeconds, Is.EqualTo(3).Within(0.01));
+            Assert.That((daze.EndTime - daze.StartTime).TotalSeconds, Is.EqualTo(5).Within(0.01));
         });
 
-        await ctx.Pair.Server.WaitRunTicks(Ticks(ctx, 2.6));
+        await ctx.Pair.Server.WaitRunTicks(Ticks(ctx, 4.6));
         await ctx.Pair.Server.WaitAssertion(() =>
         {
-            Assert.That(ctx.EntMan.HasComponent<StunnedComponent>(def), Is.True, "stun shorter than 3 s");
+            Assert.That(ctx.EntMan.HasComponent<StunnedComponent>(def), Is.True, "stun shorter than 5 s");
             Assert.That(ctx.Structure.GetStructure(def), Is.EqualTo(0f).Within(0.01f), "regenerated while stunned");
         });
 
         await ctx.Pair.Server.WaitRunTicks(Ticks(ctx, 0.6));
         await ctx.Pair.Server.WaitAssertion(() =>
         {
-            Assert.That(ctx.EntMan.HasComponent<StunnedComponent>(def), Is.False, "stun longer than 3 s");
-            Assert.That(ctx.EntMan.HasComponent<CombatDazedComponent>(def), Is.False, "daze longer than 3 s");
+            Assert.That(ctx.EntMan.HasComponent<StunnedComponent>(def), Is.False, "stun longer than 5 s");
+            Assert.That(ctx.EntMan.HasComponent<CombatDazedComponent>(def), Is.False, "daze longer than 5 s");
             Assert.That(ctx.Block.TryStartBlock(def), Is.False, "broken guard raised before recovering 25 %");
         });
 
@@ -457,7 +457,7 @@ public sealed class CombatStructureTest
             mob = SpawnMob(ctx, new Vector2(0.5f, 0.5f));
             comp = ctx.EntMan.GetComponent<CombatStructureComponent>(mob);
             Assert.That(comp.BrokenFastRegenThreshold, Is.EqualTo(0.5f));
-            Assert.That(comp.BreakStun, Is.EqualTo(TimeSpan.FromSeconds(3)));
+            Assert.That(comp.BreakStun, Is.EqualTo(TimeSpan.FromSeconds(5)));
             ctx.Structure.Drain(mob, 1000f, null, out var broken);
             Assert.That(broken, Is.True, "drain to zero did not break");
         });
@@ -474,12 +474,12 @@ public sealed class CombatStructureTest
                 await ctx.Pair.Server.WaitRunTicks(Ticks(ctx, left));
         }
 
-        // 3 s: the stun ends, structure still 0.
+        // 5 s: the stun ends, structure still 0.
         await WaitSinceRegen(-0.1);
         await ctx.Pair.Server.WaitAssertion(() =>
             Assert.That(ctx.Structure.GetFraction(mob), Is.EqualTo(0f).Within(0.001f), "regenerated during the stun"));
 
-        // 3 + 2.5 s: 25 %, the guard can be raised again.
+        // 5 + 2.5 s: 25 %, the guard can be raised again.
         await WaitSinceRegen(2.5);
         await ctx.Pair.Server.WaitAssertion(() =>
         {
@@ -488,7 +488,7 @@ public sealed class CombatStructureTest
             Assert.That(ctx.Structure.CanRaiseGuard(mob), Is.True, "guard can't be raised at 25 %");
         });
 
-        // 3 + 5 s: 50 %.
+        // 5 + 5 s: 50 %.
         await WaitSinceRegen(5.0);
         await ctx.Pair.Server.WaitAssertion(() =>
         {
@@ -501,7 +501,7 @@ public sealed class CombatStructureTest
         await ctx.Pair.Server.WaitAssertion(() =>
             Assert.That(comp.Broken, Is.False, "Broken not cleared past 50 %"));
 
-        // 3 + 10 s: 75 %, not 100 % (normal 5 %/s above 50 %).
+        // 5 + 10 s: 75 %, not 100 % (normal 5 %/s above 50 %).
         await WaitSinceRegen(10.0);
         await ctx.Pair.Server.WaitAssertion(() =>
         {
@@ -509,12 +509,12 @@ public sealed class CombatStructureTest
             Assert.That(ctx.Structure.GetFraction(mob), Is.EqualTo(0.75f).Within(0.01f), "normal regen above 50 %");
         });
 
-        // 3 + 15 s: 100 %.
+        // 5 + 15 s: 100 %.
         await WaitSinceRegen(15.0);
         await ctx.Pair.Server.WaitAssertion(() =>
         {
             Assert.That(SinceBreakRegen(), Is.EqualTo(15.0).Within(0.05));
-            Assert.That(ctx.Structure.GetFraction(mob), Is.EqualTo(1f).Within(0.001f), "not full at 18 s");
+            Assert.That(ctx.Structure.GetFraction(mob), Is.EqualTo(1f).Within(0.001f), "not full at 20 s");
         });
         await ctx.Pair.CleanReturnAsync();
     }
@@ -533,8 +533,8 @@ public sealed class CombatStructureTest
             Assert.That(broken, Is.True);
         });
 
-        // Recover to about 60 %: 3 s stun + 5 s fast (to 50 %) + 2 s normal.
-        await ctx.Pair.Server.WaitRunTicks(Ticks(ctx, 10.0));
+        // Recover to about 60 %: 5 s stun + 5 s fast (to 50 %) + 2 s normal.
+        await ctx.Pair.Server.WaitRunTicks(Ticks(ctx, 12.0));
         var before = 0f;
         await ctx.Pair.Server.WaitPost(() =>
         {

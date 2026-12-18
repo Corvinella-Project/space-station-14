@@ -71,7 +71,7 @@ public sealed partial class CombatStructureComponent : Component
 
     /// <summary>Stun when the structure runs out.</summary>
     [DataField, AutoNetworkedField]
-    public TimeSpan BreakStun = TimeSpan.FromSeconds(3);
+    public TimeSpan BreakStun = TimeSpan.FromSeconds(5);
 
     [DataField]
     public ProtoId<AlertPrototype> Alert = "CombatPoise";
