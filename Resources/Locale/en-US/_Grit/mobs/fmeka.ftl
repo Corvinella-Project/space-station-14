@@ -8,3 +8,12 @@ ent-SpawnMobFmeka = Fmeka Spawner
 
 ghost-role-information-fmeka-name = Fmeka
 ghost-role-information-fmeka-description = A service android helping the bartenders and lending a hand wherever needed on the station.
+
+ent-ActionFmekaMeow = Meow
+    .desc = Meow like a cat.
+
+ent-ActionFmekaNyaa = Nyaa
+    .desc = Let out a soft little "nyaa".
+
+fmeka-action-meow-popup = Meow!
+fmeka-action-nyaa-popup = Nyaa~

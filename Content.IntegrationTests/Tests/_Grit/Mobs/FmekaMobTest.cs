@@ -140,6 +140,10 @@ public sealed class FmekaMobTest
 
         await server.WaitPost(() =>
         {
+            // Corvinella - a real player mind (with a user id): only then are fmeka's eyes lit.
+            var minds = server.System<Content.Shared.Mind.SharedMindSystem>();
+            var mind = minds.CreateMind(pair.Player!.UserId, "fmeka test");
+            minds.TransferTo(mind, fmeka);
             var playerMan = server.ResolveDependency<IPlayerManager>();
             playerMan.SetAttachedEntity(pair.Player!, fmeka);
         });
@@ -170,7 +174,8 @@ public sealed class FmekaMobTest
         await server.WaitAssertion(() =>
         {
             var dmgSys = server.System<DamageableSystem>();
-            dmgSys.TryChangeDamage(fmeka, new DamageSpecifier(server.ProtoMan.Index(BluntDamage), 110), ignoreResistances: true);
+            // With a player inside, the soft crit band (100-150) keeps her alive, so go past 150 into the full crit.
+            dmgSys.TryChangeDamage(fmeka, new DamageSpecifier(server.ProtoMan.Index(BluntDamage), 160), ignoreResistances: true);
             Assert.That(server.EntMan.GetComponent<MobStateComponent>(fmeka).CurrentState, Is.EqualTo(MobState.Critical));
         });
 
@@ -308,4 +313,136 @@ public sealed class FmekaMobTest
 
         await pair.CleanReturnAsync();
     }
+
+    [Test]
+    public async Task EyesFollowPlayerEmpStunsAndSoundActionsGranted()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
+        var server = pair.Server;
+        var client = pair.Client;
+        var map = await pair.CreateTestMap();
+        var entMan = server.EntMan;
+        // The generated test grid has no gravity, and knockdowns are cancelled while weightless.
+        await server.WaitPost(() =>
+        {
+            var gravity = entMan.EnsureComponent<Content.Shared.Gravity.GravityComponent>(map.Grid.Owner);
+            server.System<Content.Server.Gravity.GravitySystem>().EnableGravity(map.Grid.Owner, gravity);
+        });
+        await pair.RunTicksSync(5);
+
+        EntityUid fmeka = default;
+        await server.WaitPost(() =>
+        {
+            fmeka = entMan.SpawnEntity(FmekaProto, map.MapCoords);
+        });
+        await pair.RunTicksSync(10);
+        var netFmeka = entMan.GetNetEntity(fmeka);
+
+        bool EyesVisible()
+        {
+            var cEnt = client.EntMan.GetEntity(netFmeka);
+            var sprite = client.EntMan.GetComponent<SpriteComponent>(cEnt);
+            return sprite[sprite.LayerMapGet(DamageStateVisualLayers.BaseUnshaded)].Visible;
+        }
+
+        // Freshly spawned, nobody inside: eyes off.
+        await client.WaitAssertion(() =>
+        {
+            Assert.That(EyesVisible(), Is.False, "eyes are off when fmeka has no player");
+        });
+
+        // A player takes over (mind with a user id): eyes on.
+        EntityUid mind = default;
+        await server.WaitPost(() =>
+        {
+            var minds = server.System<Content.Shared.Mind.SharedMindSystem>();
+            var m = minds.CreateMind(pair.Player!.UserId, "fmeka test");
+            mind = m.Owner;
+            minds.TransferTo(mind, fmeka);
+            server.ResolveDependency<IPlayerManager>().SetAttachedEntity(pair.Player!, fmeka);
+        });
+        await pair.RunTicksSync(10);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(server.System<Content.Shared.Mind.SharedMindSystem>().TryGetMind(fmeka, out _, out var mc) && mc!.UserId != null,
+                Is.True, "fmeka has a player mind");
+        });
+        await client.WaitAssertion(() =>
+        {
+            Assert.That(EyesVisible(), Is.True, "eyes light up when a player takes control");
+        });
+
+        // Both sound actions are granted.
+        EntityUid meow = default;
+        EntityUid nyaa = default;
+        await server.WaitAssertion(() =>
+        {
+            var actions = server.System<Content.Shared.Actions.SharedActionsSystem>();
+            Assert.That(actions.TryGetActionById(fmeka, "ActionFmekaMeow", out var meowAction), Is.True, "Meow action granted");
+            Assert.That(actions.TryGetActionById(fmeka, "ActionFmekaNyaa", out var nyaaAction), Is.True, "Nyaa action granted");
+            meow = meowAction!.Value.Owner;
+            nyaa = nyaaAction!.Value.Owner;
+            Assert.That(entMan.GetComponent<Content.Shared.Actions.Components.ActionComponent>(meow).UseDelay,
+                Is.EqualTo(TimeSpan.FromSeconds(2.5)));
+        });
+
+        // Using the actions works (sound + popup) and does not throw.
+        await server.WaitPost(() =>
+        {
+            var actions = server.System<Content.Shared.Actions.SharedActionsSystem>();
+            actions.PerformAction(fmeka, (meow, entMan.GetComponent<Content.Shared.Actions.Components.ActionComponent>(meow)));
+            actions.PerformAction(fmeka, (nyaa, entMan.GetComponent<Content.Shared.Actions.Components.ActionComponent>(nyaa)));
+        });
+        await pair.RunTicksSync(5);
+
+        // EMP: knocked down and stunned for about 5 s.
+        var timing = server.ResolveDependency<Robust.Shared.Timing.IGameTiming>();
+        await server.WaitAssertion(() =>
+        {
+            var standing = server.System<Content.Shared.Standing.StandingStateSystem>();
+            Assert.That(standing.IsDown(fmeka), Is.False, "standing before EMP");
+            server.System<Content.Server.Emp.EmpSystem>().DoEmpEffects(fmeka, 1000f, TimeSpan.FromSeconds(10));
+        });
+        await pair.RunTicksSync(2);
+
+        await server.WaitAssertion(() =>
+        {
+            var standing = server.System<Content.Shared.Standing.StandingStateSystem>();
+            var status = server.System<Content.Shared.StatusEffectNew.StatusEffectsSystem>();
+            Assert.That(standing.IsDown(fmeka), Is.True, "EMP knocks fmeka down");
+            Assert.That(entMan.HasComponent<Content.Shared.Stunnable.KnockedDownComponent>(fmeka), Is.True);
+            Assert.That(status.HasStatusEffect(fmeka, Content.Shared.Stunnable.SharedStunSystem.StunId), Is.True, "EMP stuns fmeka");
+            Assert.That(status.TryGetTime(fmeka, Content.Shared.Stunnable.SharedStunSystem.StunId, out var stunTime), Is.True);
+            var stunLeft = (stunTime.EndEffectTime!.Value - timing.CurTime).TotalSeconds;
+            Assert.That(stunLeft, Is.EqualTo(5.0).Within(0.5), "stun lasts about 5 s");
+            var knocked = entMan.GetComponent<Content.Shared.Stunnable.KnockedDownComponent>(fmeka);
+            var downLeft = (knocked.NextUpdate - timing.CurTime).TotalSeconds;
+            Assert.That(downLeft, Is.EqualTo(5.0).Within(0.5), "knockdown lasts about 5 s");
+        });
+
+        // After ~5 s she is up and no longer stunned.
+        await pair.RunTicksSync(30 * 6);
+        await server.WaitAssertion(() =>
+        {
+            var status = server.System<Content.Shared.StatusEffectNew.StatusEffectsSystem>();
+            Assert.That(status.HasStatusEffect(fmeka, Content.Shared.Stunnable.SharedStunSystem.StunId), Is.False, "stun over after 5 s");
+            var kd = entMan.GetComponentOrNull<Content.Shared.Stunnable.KnockedDownComponent>(fmeka);
+            Assert.That(kd == null || kd.NextUpdate <= timing.CurTime, Is.True,
+                "knockdown timer is over after about 5 s");
+        });
+
+        // The player leaves: eyes off again.
+        await server.WaitPost(() =>
+        {
+            server.System<Content.Shared.Mind.SharedMindSystem>().TransferTo(mind, null, createGhost: false);
+        });
+        await pair.RunTicksSync(10);
+        await client.WaitAssertion(() =>
+        {
+            Assert.That(EyesVisible(), Is.False, "eyes go off when the player leaves");
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
 }

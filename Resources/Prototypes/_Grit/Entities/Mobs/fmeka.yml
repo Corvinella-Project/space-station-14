@@ -194,6 +194,15 @@
     soundsId: GeneralBodyEmotes
   - type: TypingIndicator
   - type: SSDIndicator
+  # Corvinella - eyes are lit only while a player is inside; EMP knocks her down and stuns her for 5 s;
+  # "Meow" and "Nyaa" actions.
+  - type: PlayerEyes
+  - type: EmpStun
+    duration: 5
+  - type: ActionGrant
+    actions:
+    - ActionFmekaMeow
+    - ActionFmekaNyaa
   - type: InteractionPopup
     successChance: 1
     interactSuccessString: hugging-success-generic
@@ -227,3 +236,36 @@
   - type: ConditionalSpawner
     prototypes:
     - MobFmeka
+
+# Corvinella - Fmeka's sound actions
+- type: entity
+  parent: BaseAction
+  id: ActionFmekaMeow
+  name: Meow
+  description: Meow like a cat.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Action
+    icon: _Goobstation/Interface/Emotes/meow.png
+    useDelay: 2.5
+  - type: InstantAction
+    event: !type:SoundEmoteActionEvent
+      sound:
+        path: /Audio/Nyanotrasen/Voice/Felinid/cat_meow1.ogg
+      popup: fmeka-action-meow-popup
+
+- type: entity
+  parent: BaseAction
+  id: ActionFmekaNyaa
+  name: Nyaa
+  description: Let out a soft little "nyaa".
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Action
+    icon: _Goobstation/Interface/Emotes/mew.png
+    useDelay: 2.5
+  - type: InstantAction
+    event: !type:SoundEmoteActionEvent
+      sound:
+        path: /Audio/Nyanotrasen/Voice/Felinid/cat_mew1.ogg
+      popup: fmeka-action-nyaa-popup
