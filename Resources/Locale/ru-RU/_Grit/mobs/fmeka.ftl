@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+ent-MobFmeka = Фмека
+    .desc = Высокий голубой сервисный андроид с кошачьими ушками, созданный помогать в баре и выполнять мелкие поручения на станции.
+
+ent-SpawnMobFmeka = Спавнер Фмеки
+    .desc = { ent-MarkerBase.desc }
+
+ghost-role-information-fmeka-name = Фмека
+ghost-role-information-fmeka-description = Сервисный андроид, помогающий барменам и подсобляющий экипажу в самых разных делах на станции.

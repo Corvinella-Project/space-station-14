@@ -1,0 +1,205 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+- type: entity
+  parent:
+  - BaseMob
+  - MobDamageable
+  - MobCombat
+  id: MobFmeka
+  name: Fmeka
+  suffix: GUardantivoid
+  description: A tall blue cat-eared service android built to help out around the bar and handle odd jobs around the station.
+  components:
+  - type: SoftCrit # Corvinella
+  - type: Sprite
+    drawdepth: Mobs
+    sprite: _Grit/Mobs/fmeka.rsi
+    layers:
+    - map: [ "enum.DamageStateVisualLayers.Base" ]
+      state: alive
+      offset: 0, 0.5
+    - map: [ "enum.DamageStateVisualLayers.BaseUnshaded" ]
+      state: alive_e
+      shader: unshaded
+      offset: 0, 0.5
+    - map: [ "enum.HumanoidVisualLayers.Handcuffs" ]
+      color: "#ffffff"
+      sprite: Objects/Misc/handcuffs.rsi
+      state: body-overlay-2
+      visible: false
+  - type: Icon
+    sprite: _Grit/Mobs/fmeka.rsi
+    state: alive
+  - type: DamageStateVisuals
+    states:
+      Alive:
+        Base: alive
+        BaseUnshaded: alive_e
+      Critical:
+        Base: crit
+      Dead:
+        Base: dead
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeCircle
+          radius: 0.35
+        density: 185
+        restitution: 0.0
+        mask:
+        - MobMask
+        layer:
+        - MobLayer
+  - type: FloorOcclusion
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 2.5
+    baseSprintSpeed: 4.5
+  - type: Sprinter
+    staminaDrainRate: 8
+  - type: SlowOnDamage
+    speedModifierThresholds:
+      60: 0.7
+      80: 0.5
+  - type: CombatMode
+    canDisarm: true
+  - type: MeleeWeapon
+    soundHit:
+      collection: Punch
+    angle: 30
+    animation: WeaponArcFist
+    attackRate: 1
+    damage:
+      types:
+        Blunt: 5
+  # Corvinella - human Grit combat components
+  - type: CombatBlock
+  - type: CombatStructure
+  - type: MeleeWindup
+    lightWindup: 0.4
+    heavyWindup: 0.55
+  - type: CombatKick
+  - type: CombatDodge
+  - type: CombatMomentum
+  - type: RangedDamageSound
+    soundGroups:
+      Brute:
+        collection:
+          MetalThud
+    soundTypes:
+      Heat:
+        collection:
+          MeatLaserImpact
+  - type: Hands
+    hands:
+      hand_right:
+        location: Right
+      hand_left:
+        location: Left
+    sortedHands:
+    - hand_right
+    - hand_left
+  - type: ComplexInteraction
+  - type: Puller
+  - type: StandingState
+  - type: Crawler
+  - type: Climbing
+  - type: Cuffable
+  - type: Ensnareable
+    sprite: Objects/Misc/ensnare.rsi
+    state: icon
+  - type: AnimationPlayer
+  - type: Buckle
+  - type: FloatingVisuals
+  - type: StatusEffects
+    allowed:
+    - Electrocution
+    - RatvarianLanguage
+    - PressureImmunity
+    - Muted
+    - TemporaryBlindness
+    - Pacified
+    - Flashed
+    - RadiationProtection
+    - Adrenaline
+  - type: Access
+    groups:
+    - AllAccess
+    tags:
+    - Borg
+  - type: GhostRole
+    prob: 1
+    makeSentient: true
+    allowSpeech: true
+    allowMovement: true
+    name: ghost-role-information-fmeka-name
+    description: ghost-role-information-fmeka-description
+    rules: ghost-role-information-nonantagonist-rules
+    raffle:
+      settings: default
+    mindRoles:
+    - MindRoleGhostRoleNeutral
+    job: Bartender
+  - type: GhostTakeoverAvailable
+  - type: NPCRetaliation
+    attackMemoryLength: 10
+  - type: FactionException
+  - type: NpcFactionMember
+    factions:
+    - Passive
+    - NanoTrasen
+  - type: HTN
+    rootTask:
+      task: SimpleHostileCompound
+  - type: Speech
+    speechSounds: Alto
+  - type: DamageForceSay
+  - type: Vocal
+    sounds:
+      Male: FemaleHuman
+      Female: FemaleHuman
+      Unsexed: FemaleHuman
+  - type: LanguageKnowledge
+    speaks:
+    - TauCetiBasic
+    - SolCommon
+    understands:
+    - TauCetiBasic
+    - SolCommon
+  - type: Emoting
+  - type: BodyEmotes
+    soundsId: GeneralBodyEmotes
+  - type: TypingIndicator
+  - type: SSDIndicator
+  - type: InteractionPopup
+    successChance: 1
+    interactSuccessString: hugging-success-generic
+    interactSuccessSound: /Audio/Effects/thudswoosh.ogg
+    messagePerceivedByOthers: hugging-success-generic-others
+  - type: Grammar
+    attributes:
+      proper: true
+      gender: female
+  - type: Tag
+    tags:
+    - CannotSuicide
+    - DoorBumpOpener
+    - FootstepSound
+    - CanPilot
+    - AnomalyHost
+
+- type: entity
+  parent: MarkerBase
+  id: SpawnMobFmeka
+  name: Fmeka Spawner
+  suffix: GUardantivoid
+  components:
+  - type: Sprite
+    layers:
+    - state: green
+    - state: alive
+      sprite: _Grit/Mobs/fmeka.rsi
+      offset: 0, 0.5
+  - type: ConditionalSpawner
+    prototypes:
+    - MobFmeka
