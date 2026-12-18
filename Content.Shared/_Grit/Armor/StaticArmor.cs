@@ -99,21 +99,24 @@ public static class StaticArmor
     }
 
     /// <summary>
-    /// Applies one armor modifier set to <paramref name="damage"/> using the current <see cref="StaticArmorContext"/>.
+    /// Applies one armor modifier set to <paramref name="damage"/> using the static armor context carried by
+    /// <paramref name="damage"/> itself (<see cref="DamageSpecifier.StaticArmorPelletCount"/>,
+    /// <see cref="DamageSpecifier.StaticArmorPercentageHeat"/>, <see cref="DamageSpecifier.StaticArmorSplitParts"/>).
     /// </summary>
     public static DamageSpecifier ApplyArmor(DamageSpecifier damage, DamageModifierSet modifiers)
     {
-        return ApplyArmor(damage, modifiers, StaticArmorContext.PelletCount, StaticArmorContext.UsePercentageHeat,
-            StaticArmorContext.SplitPartCount);
+        return ApplyArmor(damage, modifiers, damage.StaticArmorPelletCount, damage.StaticArmorPercentageHeat,
+            damage.StaticArmorSplitParts);
     }
 
     /// <summary>
-    /// Applies several armor pieces that cover the same body part using the current <see cref="StaticArmorContext"/>.
+    /// Applies several armor pieces that cover the same body part using the static armor context carried by
+    /// <paramref name="damage"/> itself.
     /// </summary>
     public static DamageSpecifier ApplyArmorStack(DamageSpecifier damage, IReadOnlyList<DamageModifierSet> pieces)
     {
-        return ApplyArmorStack(damage, pieces, StaticArmorContext.PelletCount, StaticArmorContext.UsePercentageHeat,
-            StaticArmorContext.SplitPartCount);
+        return ApplyArmorStack(damage, pieces, damage.StaticArmorPelletCount, damage.StaticArmorPercentageHeat,
+            damage.StaticArmorSplitParts);
     }
 
     /// <summary>
@@ -380,92 +383,6 @@ public static class StaticArmor
     private static bool UsesStatic(DamageModifierSet modifiers, string type, bool percentageHeat)
     {
         return IsStaticCandidate(type, percentageHeat) && TryGetBaseFlat(modifiers, type, out _);
-    }
-}
-
-/// <summary>
-/// Corvinella - per-thread context for static armor. The damage pipeline copies <see cref="DamageSpecifier"/> many times
-/// (part multipliers, body part split) and those copies drop extra flags, so "this Heat is burning" and "this projectile is
-/// one of N pellets" / "this damage was split between N body parts" are carried here for the duration of the synchronous damage call instead.
-/// </summary>
-public static class StaticArmorContext
-{
-    // Corvinella - plain static, not [ThreadStatic]: System.ThreadStaticAttribute is not allowed by the client sandbox.
-    // The simulation runs on a single thread, so plain static fields are enough.
-    private static int _percentageHeatDepth;
-    private static int _pelletCount;
-    private static int _splitPartCount;
-
-    public static bool UsePercentageHeat => _percentageHeatDepth > 0;
-
-    public static int PelletCount => _pelletCount > 1 ? _pelletCount : 1;
-
-    public static int SplitPartCount => _splitPartCount > 1 ? _splitPartCount : 1;
-
-    /// <summary>Damage applied inside the scope is burning: it uses the original percentage <c>Heat</c> armor.</summary>
-    public static PercentageHeatScope WithPercentageHeat()
-    {
-        _percentageHeatDepth++;
-        return default;
-    }
-
-    /// <summary>Damage applied inside the scope comes from one pellet of a spread of <paramref name="count"/>.</summary>
-    public static SpreadScope WithSpreadPellets(int count)
-    {
-        var previous = _pelletCount;
-        // A single projectile inside a spread scope resets to 1 (restored on dispose).
-        _pelletCount = count > 1 ? count : 1;
-        return new SpreadScope(previous);
-    }
-
-    /// <summary>
-    /// Damage applied inside the scope was divided evenly between <paramref name="count"/> body parts: static armor
-    /// on every part is divided by the same count.
-    /// </summary>
-    public static SplitScope WithSplitParts(int count)
-    {
-        var previous = _splitPartCount;
-        _splitPartCount = count > 1 ? count : 1;
-        return new SplitScope(previous);
-    }
-
-    public readonly struct PercentageHeatScope : IDisposable
-    {
-        public void Dispose()
-        {
-            if (_percentageHeatDepth > 0)
-                _percentageHeatDepth--;
-        }
-    }
-
-    public readonly struct SpreadScope : IDisposable
-    {
-        private readonly int _previous;
-
-        public SpreadScope(int previous)
-        {
-            _previous = previous;
-        }
-
-        public void Dispose()
-        {
-            _pelletCount = _previous;
-        }
-    }
-
-    public readonly struct SplitScope : IDisposable
-    {
-        private readonly int _previous;
-
-        public SplitScope(int previous)
-        {
-            _previous = previous;
-        }
-
-        public void Dispose()
-        {
-            _splitPartCount = _previous;
-        }
     }
 }
 

@@ -49,7 +49,7 @@ public abstract partial class SharedArmorSystem : EntitySystem // Goob - partial
         var (partType, _) = _body.ConvertTargetBodyPart(args.TargetPart);
 
         if (component.ArmorCoverage.Contains(partType))
-            args.Damage = StaticArmor.ApplyArmor(args.Damage, component.Modifiers); // Corvinella - static armor
+            args.Damage = StaticArmor.ApplyArmor(args.Damage, component.Modifiers, args.StaticArmorPelletCount, args.StaticArmorPercentageHeat, args.StaticArmorSplitParts); // Corvinella - static armor
     }
 
     /// <summary>
@@ -96,7 +96,7 @@ public abstract partial class SharedArmorSystem : EntitySystem // Goob - partial
     {
         if (!TryComp<InventoryComponent>(args.Owner, out var inventory))
         {
-            args.Args.Damage = StaticArmor.ApplyArmor(args.Args.Damage, component.Modifiers);
+            args.Args.Damage = StaticArmor.ApplyArmor(args.Args.Damage, component.Modifiers, args.Args.StaticArmorPelletCount, args.Args.StaticArmorPercentageHeat, args.Args.StaticArmorSplitParts);
             return;
         }
 
@@ -120,12 +120,12 @@ public abstract partial class SharedArmorSystem : EntitySystem // Goob - partial
         {
             // Not reachable through the slots (shouldn't happen): behave as a single piece.
             _armorStack.Clear();
-            args.Args.Damage = StaticArmor.ApplyArmor(args.Args.Damage, component.Modifiers);
+            args.Args.Damage = StaticArmor.ApplyArmor(args.Args.Damage, component.Modifiers, args.Args.StaticArmorPelletCount, args.Args.StaticArmorPercentageHeat, args.Args.StaticArmorSplitParts);
             return;
         }
 
         if (leader == uid)
-            args.Args.Damage = StaticArmor.ApplyArmorStack(args.Args.Damage, _armorStack);
+            args.Args.Damage = StaticArmor.ApplyArmorStack(args.Args.Damage, _armorStack, args.Args.StaticArmorPelletCount, args.Args.StaticArmorPercentageHeat, args.Args.StaticArmorSplitParts);
 
         _armorStack.Clear();
     }
@@ -137,7 +137,7 @@ public abstract partial class SharedArmorSystem : EntitySystem // Goob - partial
         if (TryComp<MaskComponent>(uid, out var mask) && mask.IsToggled)
             return;
 
-        args.Args.Damage = StaticArmor.ApplyArmor(args.Args.Damage, component.Modifiers); // Goob edit // Corvinella - static armor
+        args.Args.Damage = StaticArmor.ApplyArmor(args.Args.Damage, component.Modifiers, args.Args.StaticArmorPelletCount, args.Args.StaticArmorPercentageHeat, args.Args.StaticArmorSplitParts); // Goob edit // Corvinella - static armor
     }
 
     private void OnArmorVerbExamine(EntityUid uid, ArmorComponent component, GetVerbsEvent<ExamineVerb> args)
@@ -235,6 +235,10 @@ public abstract partial class SharedArmorSystem : EntitySystem // Goob - partial
     private bool AddArmorClassLine(FormattedMessage msg, DamageModifierSet modifiers, string type)
     {
         if (!StaticArmor.TryGetArmorClass(modifiers, type, out var armorClass))
+            return false;
+
+        // Corvinella - no class line for an armor class outside the list
+        if ((uint) armorClass >= (uint) ArmorClassLocIds.Length)
             return false;
 
         msg.AddMarkupOrThrow(Loc.GetString("static-armor-class-value",

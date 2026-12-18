@@ -259,6 +259,10 @@ public sealed partial class CombatWindupSystem : CommonCombatSystem
 
     private void OnAttackSwing(ref CombatAttackSwingEvent args)
     {
+        // Corvinella - a new attack closes a lazy counter swing left open by a target that took no damage.
+        if (_lazyCounter)
+            EndCounterSwing();
+
         var shared = UsesSharedCooldown(args.Attack);
         if (shared)
             StartSharedAttackCooldown(args.User, args.Component.NextAttack);

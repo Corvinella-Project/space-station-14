@@ -13,7 +13,6 @@ namespace Content.Tests.Shared._Grit.Armor;
 /// Corvinella - automatic static armor and static armor penetration.
 /// </summary>
 [TestFixture]
-[NonParallelizable] // Corvinella - StaticArmorContext uses plain static fields (client sandbox forbids [ThreadStatic])
 [TestOf(typeof(StaticArmor))]
 public sealed class StaticArmorTest
 {
@@ -197,21 +196,17 @@ public sealed class StaticArmorTest
         // Direct Heat hit: hybrid static + residual 0.7^0.2.
         Assert.That(Get(Apply(Damage(0f, ("Heat", 10f)), vest), "Heat"), Is.EqualTo(3.72f).Within(Tolerance));
 
-        // Context scopes.
-        Assert.That(StaticArmorContext.UsePercentageHeat, Is.False);
-        using (StaticArmorContext.WithPercentageHeat())
-        {
-            Assert.That(StaticArmorContext.UsePercentageHeat, Is.True);
-            Assert.That(Get(StaticArmor.ApplyArmor(Damage(0f, ("Heat", 10f)), vest), "Heat"), Is.EqualTo(7f).Within(Tolerance));
-        }
-        Assert.That(StaticArmorContext.UsePercentageHeat, Is.False);
+        // Context carried by the damage itself.
+        var burning = Damage(0f, ("Heat", 10f));
+        Assert.That(burning.StaticArmorPercentageHeat, Is.False);
+        burning.StaticArmorPercentageHeat = true;
+        Assert.That(Get(StaticArmor.ApplyArmor(burning, vest), "Heat"), Is.EqualTo(7f).Within(Tolerance));
 
-        using (StaticArmorContext.WithSpreadPellets(5))
-        {
-            Assert.That(StaticArmorContext.PelletCount, Is.EqualTo(5));
-            Assert.That(Get(StaticArmor.ApplyArmor(Damage(0f, ("Heat", 13f)), vest), "Heat") * 5f, Is.EqualTo(44.6f).Within(0.1f));
-        }
-        Assert.That(StaticArmorContext.PelletCount, Is.EqualTo(1));
+        var pellet = Damage(0f, ("Heat", 13f));
+        pellet.StaticArmorPelletCount = 5;
+        Assert.That(Get(StaticArmor.ApplyArmor(pellet, vest), "Heat") * 5f, Is.EqualTo(44.6f).Within(0.1f));
+        // Another damage without the context is unaffected.
+        Assert.That(Get(StaticArmor.ApplyArmor(Damage(0f, ("Heat", 10f)), vest), "Heat"), Is.EqualTo(3.72f).Within(Tolerance));
     }
 
     [Test]
@@ -382,14 +377,9 @@ public sealed class StaticArmorTest
         // Without the split divisor every part would eat the whole 9 flat.
         Assert.That(Get(StaticArmor.ApplyArmor(perPart, vest, 1, false), "Piercing"), Is.EqualTo(0f));
 
-        // Through the context.
-        using (StaticArmorContext.WithSplitParts(11))
-        {
-            Assert.That(StaticArmorContext.SplitPartCount, Is.EqualTo(11));
-            Assert.That(Get(StaticArmor.ApplyArmor(perPart, vest), "Piercing") * 11, Is.EqualTo(split).Within(Tolerance));
-        }
-
-        Assert.That(StaticArmorContext.SplitPartCount, Is.EqualTo(1));
+        // Through the context carried by the damage.
+        perPart.StaticArmorSplitParts = 11;
+        Assert.That(Get(StaticArmor.ApplyArmor(perPart, vest), "Piercing") * 11, Is.EqualTo(split).Within(Tolerance));
     }
 
     // Fix 3: several pieces on one body part - the strongest uses static armor, the rest only their percentage.
@@ -461,32 +451,49 @@ public sealed class StaticArmorTest
         Assert.That(StaticArmor.TryGetArmorClass(special, "Radiation", out _), Is.False);
     }
 
-    // Fix 6: nested single projectile inside a spread scope resets to 1 and restores.
+    // The static armor context travels with its own damage: copies keep it, other damage never sees it.
     [Test]
-    public void NestedSpreadScopeResets()
+    public void StaticArmorContextIsPerDamage()
     {
-        using (StaticArmorContext.WithSpreadPellets(6))
+        var spread = Damage(0f, ("Heat", 13f), ("Piercing", 9f));
+        spread.StaticArmorPelletCount = 6;
+        spread.StaticArmorSplitParts = 11;
+        spread.StaticArmorPercentageHeat = true;
+
+        foreach (var copy in new[]
+                 {
+                     new DamageSpecifier(spread),
+                     spread * 1f,
+                     spread * FixedPoint2.New(1),
+                     spread / 1f,
+                     spread / FixedPoint2.New(1),
+                     spread + new DamageSpecifier(),
+                     spread - new DamageSpecifier(),
+                     DamageSpecifier.ApplyModifierSet(spread, new DamageModifierSet()),
+                     DamageSpecifier.GetPositive(spread),
+                 })
         {
-            Assert.That(StaticArmorContext.PelletCount, Is.EqualTo(6));
-            using (StaticArmorContext.WithSpreadPellets(1))
-            {
-                Assert.That(StaticArmorContext.PelletCount, Is.EqualTo(1));
-            }
-
-            Assert.That(StaticArmorContext.PelletCount, Is.EqualTo(6));
-
-            using (StaticArmorContext.WithSplitParts(11))
-            {
-                using (StaticArmorContext.WithSplitParts(1))
-                {
-                    Assert.That(StaticArmorContext.SplitPartCount, Is.EqualTo(1));
-                }
-
-                Assert.That(StaticArmorContext.SplitPartCount, Is.EqualTo(11));
-            }
+            Assert.That(copy.StaticArmorPelletCount, Is.EqualTo(6));
+            Assert.That(copy.StaticArmorSplitParts, Is.EqualTo(11));
+            Assert.That(copy.StaticArmorPercentageHeat, Is.True);
         }
 
-        Assert.That(StaticArmorContext.PelletCount, Is.EqualTo(1));
-        Assert.That(StaticArmorContext.SplitPartCount, Is.EqualTo(1));
+        // A separate, independent damage (e.g. a nested reaction hit) has the default context.
+        var other = Damage(0f, ("Heat", 13f));
+        Assert.That(other.StaticArmorPelletCount, Is.EqualTo(1));
+        Assert.That(other.StaticArmorSplitParts, Is.EqualTo(1));
+        Assert.That(other.StaticArmorPercentageHeat, Is.False);
+
+        // Armor of the independent damage is the plain one, armor of the spread pellet is the spread one.
+        var vest = Armor(new[] { ("Heat", 0.7f) });
+        var plain = Get(StaticArmor.ApplyArmor(other, vest), "Heat");
+        Assert.That(plain, Is.EqualTo(Get(StaticArmor.ApplyArmor(Damage(0f, ("Heat", 13f)), vest, 1, false), "Heat")).Within(Tolerance));
+        Assert.That(Get(StaticArmor.ApplyArmor(spread, vest), "Heat"), Is.Not.EqualTo(plain).Within(Tolerance));
+
+        // The event snapshots the context of its damage.
+        var ev = new Content.Shared.Damage.Systems.DamageModifyEvent(default, spread);
+        Assert.That(ev.StaticArmorPelletCount, Is.EqualTo(6));
+        Assert.That(ev.StaticArmorSplitParts, Is.EqualTo(11));
+        Assert.That(ev.StaticArmorPercentageHeat, Is.True);
     }
 }

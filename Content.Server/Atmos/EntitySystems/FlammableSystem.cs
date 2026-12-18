@@ -527,8 +527,9 @@ namespace Content.Server.Atmos.EntitySystems
                     if (multiplier > 0f && !_spellblade.IsHoldingItemWithComponent<FireSpellbladeEnchantmentComponent>(uid)) // Goob check
                     {
                         // Corvinella: burning uses the original percentage Heat armor instead of static Heat armor.
-                        using var _ = StaticArmorContext.WithPercentageHeat();
-                        _damageableSystem.TryChangeDamage(uid, flammable.Damage * flammable.FireStacks * multiplier, interruptsDoAfters: false, targetPart: TargetBodyPart.All, partMultiplier: 2f); // Goob - shitmed targeting, nerf fire delimbing cuz Lavaland
+                        var fireDamage = flammable.Damage * flammable.FireStacks * multiplier;
+                        fireDamage.StaticArmorPercentageHeat = true; // Corvinella - carried on the damage, not in static fields
+                        _damageableSystem.TryChangeDamage(uid, fireDamage, interruptsDoAfters: false, targetPart: TargetBodyPart.All, partMultiplier: 2f); // Goob - shitmed targeting, nerf fire delimbing cuz Lavaland
                     }
 
                     AdjustFireStacks(uid, flammable.FirestackFade * (flammable.Resisting ? 10f : 1f), flammable, flammable.OnFire);

@@ -41,6 +41,13 @@ public sealed partial class CombatWindupSystem
     /// </summary>
     private EntityUid? _counterTarget;
 
+    /// <summary>
+    /// Corvinella - the picked <see cref="_counterTarget"/> took no damage (invulnerable, fully resisted...): the pick is
+    /// released and the counter stays available for the next target of the same swing. While set, the released target
+    /// itself doesn't get the bonus (see <see cref="ApplyCombatMomentum"/>).
+    /// </summary>
+    private EntityUid? _counterReleased;
+
     #region «Контратака»
 
     private float BeginCounterSwing(EntityUid user)
@@ -50,6 +57,7 @@ public sealed partial class CombatWindupSystem
         _counterDisarmTarget = null;
         _counterDisarmWeapon = null;
         _counterTarget = null; // Corvinella
+        _counterReleased = null; // Corvinella
 
         if (!TryComp<CombatCounterComponent>(user, out var counter))
             return 0f;
@@ -74,6 +82,7 @@ public sealed partial class CombatWindupSystem
         _counterDisarmWeapon = null;
         _lazyCounter = false;
         _counterTarget = null; // Corvinella
+        _counterReleased = null; // Corvinella
     }
 
     public bool HasCounter(EntityUid user)
@@ -301,6 +310,12 @@ public sealed partial class CombatWindupSystem
         // Corvinella - the counter goes to the first target of the swing that takes damage, once.
         var counter = TakesDamage(args) && !args.Blocked && args.User != args.Target && _counterUser == args.User && _counterBonus > 0f
             && _counterTarget == args.Target;
+        // Corvinella - the picked target took no damage: it doesn't use the counter up, the next target of the swing may get it.
+        if (!counter && _counterTarget == args.Target && !TakesDamage(args) && _counterUser == args.User && _counterBonus > 0f)
+        {
+            _counterReleased = _counterTarget;
+            _counterTarget = null;
+        }
         if (counter)
         {
             // Used up: the rest of the swing hits normally. The disarm fields stay for TryCounterDisarm.
@@ -320,7 +335,9 @@ public sealed partial class CombatWindupSystem
             ApplyCombatKnockback(args.User, args.Target, knockback, args.Multiplier);
         }
 
-        if (_lazyCounter)
+        // Corvinella - a lazy counter swing stays open while its picked target took no damage and the counter is unused,
+        // so a later target of the same wide swing can still get it; the next attack closes it (CloseLazyCounter).
+        if (_lazyCounter && !(_counterReleased != null && _counterTarget == null && _counterBonus > 0f))
             EndCounterSwing();
     }
 
@@ -371,6 +388,9 @@ public sealed partial class CombatWindupSystem
         // Corvinella - a wide swing gives the counter bonus to its first damaged target only
         // (a kick or a shield bash is a single target and never picks one before this).
         if (counter && _counterTarget != null && _counterTarget != target)
+            counter = false;
+        // Corvinella - a target that was picked and took no damage doesn't get the bonus again if it is hit again in the swing.
+        if (counter && _counterTarget == null && _counterReleased == target)
             counter = false;
         if (counter)
             factor *= 1f + _counterBonus;

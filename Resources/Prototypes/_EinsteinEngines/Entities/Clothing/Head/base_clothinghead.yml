@@ -4,6 +4,7 @@
   id: ClothingHeadEnvirohelmBase
   name: base envirosuit helmet
   components:
+  - type: NeckCutHelmet # Corvinella - counts as a helmet for the throat cut
   - type: Sprite
     layers:
     - state: icon

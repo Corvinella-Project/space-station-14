@@ -244,6 +244,13 @@ public sealed partial class DamageModifyEvent(EntityUid target, DamageSpecifier 
     ///     Contains the entity which caused the damage, if any was responsible.
     /// </summary>
     public readonly EntityUid? Origin = origin;
+
+    // Corvinella-start - static armor context of this damage, copied from the specifier when the event is created, so a
+    // handler that replaces Damage with a new specifier can't lose it before the armor is applied.
+    public readonly bool StaticArmorPercentageHeat = damage.StaticArmorPercentageHeat;
+    public readonly int StaticArmorPelletCount = damage.StaticArmorPelletCount;
+    public readonly int StaticArmorSplitParts = damage.StaticArmorSplitParts;
+    // Corvinella-end
 }
 
 public sealed partial class DamageChangedEvent : EntityEventArgs // Goob - made partial

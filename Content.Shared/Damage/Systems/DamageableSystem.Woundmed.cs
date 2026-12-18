@@ -284,8 +284,7 @@ public sealed partial class DamageableSystem
             var partDamageDict = ApplySplitDamageBehaviors(splitDamageBehavior, adjustedDamage, targettedParts);
             // Corvinella-start: damage divided between N parts meets 1/N of the static armor on every part.
             // ApplySplitDamageBehaviors filters targettedParts in place, so its count is the real divisor.
-            using var splitArmorScope = StaticArmorContext.WithSplitParts(
-                splitDamageBehavior == SplitDamageBehavior.None ? 1 : targettedParts.Count);
+            var splitArmorParts = splitDamageBehavior == SplitDamageBehavior.None ? 1 : targettedParts.Count;
             // Corvinella-end
             var appliedDamage = new DamageSpecifier();
             var surplusHealing = new DamageSpecifier();
@@ -296,6 +295,7 @@ public sealed partial class DamageableSystem
                 var part = pair.Key;
                 var modifiedDamage = pair.Value;
                 modifiedDamage += surplusHealing;
+                modifiedDamage.StaticArmorSplitParts = splitArmorParts; // Corvinella - carried on the damage, not in static fields
 
                 // Apply damage to this part
                 var partDamageResult = ChangeDamage(
@@ -417,7 +417,9 @@ public sealed partial class DamageableSystem
     )
     {
         var vitalDamage = new DamageSpecifier(damage.ArmorPenetration, damage.PartDamageVariation, damage.WoundSeverityMultipliers);
+        vitalDamage.WithStaticArmorContext(damage); // Corvinella
         var regularDamage = new DamageSpecifier(damage.ArmorPenetration, damage.PartDamageVariation, damage.WoundSeverityMultipliers);
+        regularDamage.WithStaticArmorContext(damage); // Corvinella
 
         // separate the vital damage so we have
         // vitalDamage for damage that must be applied to vital body parts (TargetBodyPart.Vital) &

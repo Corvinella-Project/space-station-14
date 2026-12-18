@@ -66,6 +66,28 @@ namespace Content.Shared.Damage
         // CorvaxGoob-LogHitPart
         public TargetBodyPart? HitPart { get; set; } 
 
+        // Corvinella-start - static armor context of this damage, carried with it through the damage pipeline instead of
+        // static fields, so nested or other damage (reactions, thorns, burning...) never sees the context of another hit.
+        // Runtime only: not serialized, not part of equality.
+        /// <summary>Burning Heat: armor uses the original percentage Heat armor instead of static Heat armor.</summary>
+        public bool StaticArmorPercentageHeat { get; set; }
+
+        /// <summary>This damage is one pellet of a spread of this many pellets (1 = not a spread).</summary>
+        public int StaticArmorPelletCount { get; set; } = 1;
+
+        /// <summary>This damage was divided evenly between this many body parts (1 = not split).</summary>
+        public int StaticArmorSplitParts { get; set; } = 1;
+
+        /// <summary>Copies the static armor context from <paramref name="other"/> (used by every copy of a damage specifier).</summary>
+        public DamageSpecifier WithStaticArmorContext(DamageSpecifier other)
+        {
+            StaticArmorPercentageHeat = other.StaticArmorPercentageHeat;
+            StaticArmorPelletCount = other.StaticArmorPelletCount;
+            StaticArmorSplitParts = other.StaticArmorSplitParts;
+            return this;
+        }
+        // Corvinella-end
+
         /// <summary>
         ///     Returns a sum of the damage values.
         /// </summary>
@@ -136,6 +158,7 @@ namespace Content.Shared.Damage
             PartDamageVariation = damageSpec.PartDamageVariation; // Goobstation
             WoundSeverityMultipliers = new(damageSpec.WoundSeverityMultipliers);
 			BypassFlatReductions = damageSpec.BypassFlatReductions; // CorvaxGoob
+            WithStaticArmorContext(damageSpec); // Corvinella
         }
 
         /// <summary>
@@ -178,6 +201,7 @@ namespace Content.Shared.Damage
             // duller as you hit walls. Neat, but not FixedPoint2ended. And confusing, when you realize your fists don't work no
             // more cause they're just bloody stumps.
             DamageSpecifier newDamage = new(damageSpec.ArmorPenetration, damageSpec.PartDamageVariation, damageSpec.WoundSeverityMultipliers); // Goob edit
+            newDamage.WithStaticArmorContext(damageSpec); // Corvinella
             newDamage.DamageDict.EnsureCapacity(damageSpec.DamageDict.Count);
 
             foreach (var (key, value) in damageSpec.DamageDict)
@@ -226,6 +250,7 @@ namespace Content.Shared.Damage
 
             if (!any)
                 newDamage = new DamageSpecifier(damageSpec);
+                newDamage.WithStaticArmorContext(damageSpec); // Corvinella
 
             return newDamage;
         }
@@ -236,6 +261,7 @@ namespace Content.Shared.Damage
         public static DamageSpecifier GetPositive(DamageSpecifier damageSpec)
         {
             DamageSpecifier newDamage = new();
+            newDamage.WithStaticArmorContext(damageSpec); // Corvinella
 
             foreach (var (key, value) in damageSpec.DamageDict)
             {
@@ -252,6 +278,7 @@ namespace Content.Shared.Damage
         public static DamageSpecifier GetNegative(DamageSpecifier damageSpec)
         {
             DamageSpecifier newDamage = new();
+            newDamage.WithStaticArmorContext(damageSpec); // Corvinella
 
             foreach (var (key, value) in damageSpec.DamageDict)
             {
@@ -433,6 +460,7 @@ namespace Content.Shared.Damage
         public static DamageSpecifier operator *(DamageSpecifier damageSpec, FixedPoint2 factor)
         {
             DamageSpecifier newDamage = new(damageSpec.ArmorPenetration, damageSpec.PartDamageVariation, damageSpec.WoundSeverityMultipliers); // Goob edit
+            newDamage.WithStaticArmorContext(damageSpec); // Corvinella
             foreach (var entry in damageSpec.DamageDict)
             {
                 newDamage.DamageDict.Add(entry.Key, entry.Value * factor);
@@ -443,6 +471,7 @@ namespace Content.Shared.Damage
         public static DamageSpecifier operator *(DamageSpecifier damageSpec, float factor)
         {
             DamageSpecifier newDamage = new(damageSpec.ArmorPenetration, damageSpec.PartDamageVariation, damageSpec.WoundSeverityMultipliers); // Goob edit
+            newDamage.WithStaticArmorContext(damageSpec); // Corvinella
             foreach (var entry in damageSpec.DamageDict)
             {
                 newDamage.DamageDict.Add(entry.Key, entry.Value * factor);
@@ -453,6 +482,7 @@ namespace Content.Shared.Damage
         public static DamageSpecifier operator /(DamageSpecifier damageSpec, FixedPoint2 factor)
         {
             DamageSpecifier newDamage = new(damageSpec.ArmorPenetration, damageSpec.PartDamageVariation, damageSpec.WoundSeverityMultipliers); // Goob edit
+            newDamage.WithStaticArmorContext(damageSpec); // Corvinella
             foreach (var entry in damageSpec.DamageDict)
             {
                 newDamage.DamageDict.Add(entry.Key, entry.Value / factor);
@@ -463,6 +493,7 @@ namespace Content.Shared.Damage
         public static DamageSpecifier operator /(DamageSpecifier damageSpec, float factor)
         {
             DamageSpecifier newDamage = new(damageSpec.ArmorPenetration, damageSpec.PartDamageVariation, damageSpec.WoundSeverityMultipliers); // Goob edit
+            newDamage.WithStaticArmorContext(damageSpec); // Corvinella
 
             foreach (var entry in damageSpec.DamageDict)
             {

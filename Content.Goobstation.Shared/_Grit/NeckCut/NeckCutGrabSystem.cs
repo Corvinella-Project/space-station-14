@@ -2,6 +2,7 @@
 
 using System.Linq;
 using Content.Goobstation.Common.Grab;
+using Content.Shared._Grit.NeckCut; // Corvinella
 using Content.Shared.Armor;
 using Content.Shared.Inventory;
 using Content.Goobstation.Shared.GrabIntent;
@@ -43,7 +44,6 @@ public sealed partial class NeckCutGrabSystem : EntitySystem
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private SpecialTraumaSystem _traumas = default!;
     [Dependency] private InventorySystem _inventory = default!;
-    [Dependency] private IPrototypeManager _proto = default!; // Corvinella
 
     /// <summary>
     /// Slash coefficient of the head armor at or below which the throat can't be cut (0.8 = 20% Slash protection).
@@ -109,61 +109,18 @@ public sealed partial class NeckCutGrabSystem : EntitySystem
     }
 
     /// <summary>
-    /// Prototype bases (the prototype itself or any of its ancestors) whose head-slot descendants are helmets:
-    /// combat / riot / SWAT helmets, hardsuit and EVA helmets, modsuit helmets, envirosuit helmets, templar helmets
-    /// and hard hats. Armored caps, berets, fedoras, ushankas, soft caps and hoods are not descendants of these.
+    /// Helmets are marked in YAML with <see cref="NeckCutHelmetComponent"/>: combat / riot / SWAT helmets, hardsuit and
+    /// EVA helmets, modsuit helmets, envirosuit helmets, templar helmets, hard hats, the changeling chitinous helmet and
+    /// the scaf helmet. The marker sits on their base prototypes, and descendants inherit it. Armored caps, berets,
+    /// fedoras, ushankas, soft caps and hoods don't have it.
     /// </summary>
-    private static readonly string[] HelmetPrototypeBases =
-    {
-        "ClothingHeadHelmetBase",
-        "ClothingHeadHardsuitBase",
-        "ClothingHeadHardsuitWithLightBase",
-        "ClothingHeadEVAHelmetBase",
-        "BaseClothingModsuitHelmet",
-        "ClothingHeadEnvirohelmBase",
-        "ClothingHeadHatHelmetTemplar",
-        "ClothingHeadHatHardhatBase",
-    };
 
     /// <summary>
-    /// Helmets whose prototype is not a descendant of <see cref="HelmetPrototypeBases"/>.
-    /// </summary>
-    private static readonly string[] StandaloneHelmetPrototypes =
-    {
-        "ChangelingClothingHeadHelmet", // chitinous helmet, parent ClothingHeadBase
-        "ClothingHeadHelmetScaf", // scaf helmet, parent ClothingHeadBase
-    };
-
-    private bool IsHelmetPrototype(string? id)
-    {
-        if (id == null)
-            return false;
-
-        if (IsHelmetBaseId(id))
-            return true;
-
-        // Abstract prototypes (most helmet bases) can't be indexed with TryIndex, so walk the ancestry
-        // with EnumerateAllParents, which also yields the abstract parents.
-        foreach (var (parentId, _) in _proto.EnumerateAllParents<EntityPrototype>(id))
-        {
-            if (IsHelmetBaseId(parentId))
-                return true;
-        }
-
-        return false;
-    }
-
-    private static bool IsHelmetBaseId(string id)
-    {
-        return StandaloneHelmetPrototypes.Contains(id) || HelmetPrototypeBases.Contains(id);
-    }
-
-    /// <summary>
-    /// True if <paramref name="item"/> is a helmet: its prototype is one of the helmet prototypes.
+    /// True if <paramref name="item"/> is a helmet: it has <see cref="NeckCutHelmetComponent"/>.
     /// </summary>
     public bool IsHelmet(EntityUid item)
     {
-        return IsHelmetPrototype(MetaData(item).EntityPrototype?.ID);
+        return HasComp<NeckCutHelmetComponent>(item); // Corvinella - helmets are marked with NeckCutHelmet in YAML
     }
     // Corvinella-end
 

@@ -11,6 +11,7 @@ using Content.Shared.IdentityManagement;
 using Content.Shared.Inventory;
 using Content.Shared.Damage.Systems;
 using Content.Shared.Examine;
+using Content.Shared.GameTicking; // Corvinella
 using Content.Shared.Humanoid;
 using Content.Shared.Popups;
 using Content.Shared.Verbs;
@@ -56,7 +57,7 @@ public sealed class StormHammerSystem : EntitySystem
     /// The defense of every target of the melee hit being resolved now: <c>MeleeHitEvent</c> comes after the defense
     /// checks and before the damage, and doesn't say which targets were blocked.
     /// </summary>
-    private readonly Dictionary<EntityUid, (bool Blocked, float Multiplier)> _hitDefense = new();
+    private readonly Dictionary<EntityUid, (bool Blocked, float Multiplier, GameTick Tick)> _hitDefense = new();
     private TimeSpan _nextVisuals;
 
     public override void Initialize()
@@ -69,6 +70,7 @@ public sealed class StormHammerSystem : EntitySystem
         SubscribeLocalEvent<StormHammerComponent, GetVerbsEvent<AlternativeVerb>>(OnGetVerbs);
         SubscribeLocalEvent<StormHammerComponent, GotEquippedHandEvent>(OnEquippedHand);
         SubscribeLocalEvent<CombatMeleeDefenseCheckEvent>(OnDefenseCheck);
+        SubscribeLocalEvent<RoundRestartCleanupEvent>(OnRoundRestartCleanup); // Corvinella
     }
 
     /// <summary>
@@ -261,17 +263,34 @@ public sealed class StormHammerSystem : EntitySystem
 
     private void OnDefenseCheck(ref CombatMeleeDefenseCheckEvent args)
     {
-        _hitDefense[args.Target] = (args.Blocked, args.Multiplier);
+        // Corvinella - only StormHammer hits ever read this, so hits with other weapons are not recorded
+        // (this check runs for every melee hit in the game).
+        if (!HasComp<StormHammerComponent>(args.Weapon))
+            return;
+
+        _hitDefense[args.Target] = (args.Blocked, args.Multiplier, _timing.CurTick);
+    }
+
+    // Corvinella
+    private void OnRoundRestartCleanup(RoundRestartCleanupEvent args)
+    {
+        _hitDefense.Clear();
     }
 
     private void OnMeleeHit(Entity<StormHammerComponent> ent, ref MeleeHitEvent args)
     {
         // Examining a melee weapon raises this with IsHit = false; a miss has no targets.
         if (!args.IsHit || args.Handled || args.HitEntities.Count == 0)
+        {
+            _hitDefense.Clear(); // Corvinella
             return;
+        }
 
         if (!IsActive((ent, ent.Comp)))
+        {
+            _hitDefense.Clear(); // Corvinella
             return;
+        }
 
         // The extra damage rides on the normal hit, so it goes through the same blocks and resistances.
         args.BonusDamage += ent.Comp.ChargedBonusDamage;
@@ -285,7 +304,8 @@ public sealed class StormHammerSystem : EntitySystem
             // A hit on a guard: the shock, the knockdown and the throw are scaled by the share that got through,
             // like the hit's damage and the combat knockback. A fully absorbed hit never gets here (it is stopped before).
             var share = 1f;
-            if (_hitDefense.TryGetValue(target, out var defense) && defense.Blocked)
+            // Corvinella - only a defense check of this very swing (same tick) counts; the entry is used up here.
+            if (_hitDefense.Remove(target, out var defense) && defense.Blocked && defense.Tick == _timing.CurTick)
                 share = Math.Clamp(defense.Multiplier, 0f, 1f);
 
             // Corvinella - the shock damage is the server's, like the melee damage itself.

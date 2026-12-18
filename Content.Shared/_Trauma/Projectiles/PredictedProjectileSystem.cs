@@ -200,10 +200,8 @@ public sealed class PredictedProjectileSystem : EntitySystem
         var pelletCount = TryComp<SpreadPelletComponent>(uid, out var spreadPellet) ? spreadPellet.Count : 1;
         bool damaged;
         DamageSpecifier damage;
-        using (StaticArmorContext.WithSpreadPellets(pelletCount))
-        {
-            damaged = _damageable.TryChangeDamage((target, damageableComponent), ev.Damage, out damage, component.IgnoreResistances, origin: component.Shooter, targetPart: targetPart, canMiss: canMiss); // Goob - add shitmed targeting targetPart // Corvinella - canMiss
-        }
+        ev.Damage.StaticArmorPelletCount = pelletCount; // Corvinella - carried on the damage, not in static fields
+        damaged = _damageable.TryChangeDamage((target, damageableComponent), ev.Damage, out damage, component.IgnoreResistances, origin: component.Shooter, targetPart: targetPart, canMiss: canMiss); // Goob - add shitmed targeting targetPart // Corvinella - canMiss
         // Corvinella-end
         var deleted = Deleted(target);
         DamageSpecifier? modifiedDamage = damaged ? damage : null;
