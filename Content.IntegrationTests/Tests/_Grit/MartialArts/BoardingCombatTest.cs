@@ -602,66 +602,102 @@ public sealed class BoardingCombatTest
     }
 
     [Test]
-    public async Task GutBurstVersusExecution()
+    public async Task GutKnocksBackThreeTilesAndKnocksDown()
     {
         await using var pair = await PoolManager.GetServerClient();
         var s = await Setup(pair, victimOffset: 1f);
         var entMan = pair.Server.EntMan;
-        EntityUid other = default;
-        float charge = 0;
+        await pair.Server.WaitPost(() => LayFloor(entMan, s.Captain));
+        await pair.RunTicksSync(5);
+
+        var xform = entMan.System<SharedTransformSystem>();
+        var pulling = entMan.System<PullingSystem>();
+        var start = Vector2.Zero;
         await pair.Server.WaitAssertion(() =>
         {
-            other = entMan.Spawn("MobHuman", s.Coords.Offset(new Vector2(0, 3)));
-            charge = entMan.System<Content.Shared.Power.EntitySystems.SharedBatterySystem>().GetCharge((s.Pistol, null));
             var boarding = entMan.System<BoardingCombatSystem>();
+            // The grab step took the victim and the captain still holds it: the pull must not cancel the knockback.
+            Assert.That(pulling.TryStartPull(s.Captain, s.Victim), "grabbed");
+            start = xform.GetWorldPosition(s.Victim);
+            var heatBefore = Total(entMan, s.Victim, "Heat");
 
-            // The grab step took someone else: the burst.
-            boarding.OnPistolHit(s.Captain, s.Pistol, s.Victim);
-            Step(entMan, s, s.Captain, ComboAttackType.Kick);
-            boarding.OnPistolHit(s.Captain, s.Pistol, s.Victim);
-            Step(entMan, s, s.Captain, ComboAttackType.Grab, other);
-            boarding.OnPistolHit(s.Captain, s.Pistol, s.Victim);
-            var comp = entMan.GetComponent<GritBoardingCombatComponent>(s.Captain);
-            Assert.That(comp.BurstShotsLeft, Is.EqualTo(2), "the first burst shot fires at once, two to go");
-        });
-        await pair.RunSeconds(1f);
-        await pair.Server.WaitAssertion(() =>
-        {
-            Assert.That(entMan.GetComponent<GritBoardingCombatComponent>(s.Captain).BurstShotsLeft, Is.EqualTo(0), "three shots within a second");
-            Assert.That(entMan.System<Content.Shared.Power.EntitySystems.SharedBatterySystem>().GetCharge((s.Pistol, null)), Is.GreaterThanOrEqualTo(charge), "no charge spent");
-
-            // The grab step took the victim, the last shot hit it: the execution instead.
-            var boarding = entMan.System<BoardingCombatSystem>();
-            Assert.That(entMan.System<PullingSystem>().TryStartPull(s.Captain, s.Victim), "grabbed");
-            var headBefore = PartDamage(entMan, s.Victim, TargetBodyPart.Head, "Heat");
             boarding.OnPistolHit(s.Captain, s.Pistol, s.Victim);
             Step(entMan, s, s.Captain, ComboAttackType.Kick);
             boarding.OnPistolHit(s.Captain, s.Pistol, s.Victim);
             Step(entMan, s, s.Captain, ComboAttackType.Grab);
             boarding.OnPistolHit(s.Captain, s.Pistol, s.Victim);
-            Assert.That(entMan.GetComponent<GritBoardingCombatComponent>(s.Captain).BurstShotsLeft, Is.EqualTo(0), "no burst");
-            Assert.That(PartDamage(entMan, s.Victim, TargetBodyPart.Head, "Heat") - headBefore, Is.GreaterThanOrEqualTo(30f), "the execution shot hits the head");
-            Assert.That(entMan.HasComponent<StunnedComponent>(s.Victim), "stunned");
+
+            Assert.That(Total(entMan, s.Victim, "Heat") - heatBefore, Is.EqualTo(0f), "the combo adds no damage of its own");
+            Assert.That(entMan.HasComponent<KnockedDownComponent>(s.Victim)
+                        || entMan.System<Content.Shared.Standing.StandingStateSystem>().IsDown(s.Victim), "knocked down");
+            Assert.That(pulling.IsPulled(s.Victim), Is.False, "released from the grab");
+            Assert.That(entMan.GetComponent<CanPerformComboComponent>(s.Captain).LastAttacks, Is.Empty, "the series is spent");
+        });
+        await pair.RunSeconds(1.5f);
+        await pair.Server.WaitAssertion(() =>
+        {
+            var moved = (xform.GetWorldPosition(s.Victim) - start).Length();
+            TestContext.Out.WriteLine($"gut knockback: {moved:F2} tiles");
+            Assert.That(moved, Is.InRange(3.2f, 4.3f), "knocked back about 3 tiles (a 3-tile exact knockback lands ~3.9 tiles away)");
+            Assert.That(xform.GetWorldPosition(s.Victim).X, Is.GreaterThan(start.X + 2f), "away from the captain");
         });
         await pair.CleanReturnAsync();
     }
 
     [Test]
-    public async Task ExecutionOnCritPiercesArmor()
+    public async Task GutOnAnotherVictimIsTheSameAndFiresNoExtraShots()
     {
         await using var pair = await PoolManager.GetServerClient();
         var s = await Setup(pair, victimOffset: 1f);
         var entMan = pair.Server.EntMan;
+        await pair.Server.WaitPost(() => LayFloor(entMan, s.Captain));
+        await pair.RunTicksSync(5);
+
+        var xform = entMan.System<SharedTransformSystem>();
+        EntityUid other = default;
+        var start = Vector2.Zero;
+        float charge = 0;
+        int rays = 0;
+        float victimHeat = 0;
         await pair.Server.WaitAssertion(() =>
         {
-            entMan.System<Content.Shared.Inventory.InventorySystem>().SpawnItemInSlot(s.Victim, "head", "ClothingHeadHelmetBasic", force: true);
-            entMan.System<MobStateSystem>().ChangeMobState(s.Victim, MobState.Critical);
-            var headBefore = PartDamage(entMan, s.Victim, TargetBodyPart.Head, "Heat");
-            var comp = entMan.GetComponent<GritBoardingCombatComponent>(s.Captain);
-            entMan.System<BoardingCombatSystem>().Execute((s.Captain, comp), s.Victim, s.Pistol, new GritBoardingGutPerformedEvent());
-            Assert.That(PartDamage(entMan, s.Victim, TargetBodyPart.Head, "Heat") - headBefore, Is.GreaterThanOrEqualTo(99f), "100 through the helmet");
+            other = entMan.Spawn("MobHuman", s.Coords.Offset(new Vector2(0, 3)));
+            var boarding = entMan.System<BoardingCombatSystem>();
+            charge = entMan.System<Content.Shared.Power.EntitySystems.SharedBatterySystem>().GetCharge((s.Pistol, null));
+            rays = CountRays(entMan);
+            start = xform.GetWorldPosition(s.Victim);
+            victimHeat = Total(entMan, s.Victim, "Heat");
+
+            // The grab step took someone else: no burst any more, the same knockback and knockdown.
+            boarding.OnPistolHit(s.Captain, s.Pistol, s.Victim);
+            Step(entMan, s, s.Captain, ComboAttackType.Kick);
+            boarding.OnPistolHit(s.Captain, s.Pistol, s.Victim);
+            Step(entMan, s, s.Captain, ComboAttackType.Grab, other);
+            boarding.OnPistolHit(s.Captain, s.Pistol, s.Victim);
+            Assert.That(entMan.HasComponent<KnockedDownComponent>(s.Victim)
+                        || entMan.System<Content.Shared.Standing.StandingStateSystem>().IsDown(s.Victim), "knocked down");
+        });
+        await pair.RunSeconds(1.5f);
+        await pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(CountRays(entMan), Is.EqualTo(rays), "no extra shots");
+            Assert.That(Total(entMan, s.Victim, "Heat") - victimHeat, Is.EqualTo(0f), "no extra shots: the victim took no heat");
+            Assert.That(entMan.System<Content.Shared.Power.EntitySystems.SharedBatterySystem>().GetCharge((s.Pistol, null)), Is.GreaterThanOrEqualTo(charge), "no charge spent");
+            var moved = (xform.GetWorldPosition(s.Victim) - start).Length();
+            TestContext.Out.WriteLine($"gut knockback (other grabbed): {moved:F2} tiles");
+            Assert.That(moved, Is.InRange(3.2f, 4.3f), "knocked back about 3 tiles (a 3-tile exact knockback lands ~3.9 tiles away)");
+            Assert.That(entMan.System<Content.Shared.Standing.StandingStateSystem>().IsDown(other), Is.False, "the other one is untouched");
         });
         await pair.CleanReturnAsync();
+    }
+
+    private static int CountRays(IEntityManager entMan)
+    {
+        var count = 0;
+        var query = entMan.EntityQueryEnumerator<Content.Shared.Weapons.Hitscan.Components.HitscanBasicRaycastComponent>();
+        while (query.MoveNext(out _, out _))
+            count++;
+        return count;
     }
 
     // Corvinella - captain-art-bugfix-1
@@ -704,36 +740,6 @@ public sealed class BoardingCombatTest
     }
 
     [Test]
-    public async Task BurstStopsWhenShooterIsStunned()
-    {
-        await using var pair = await PoolManager.GetServerClient();
-        var s = await Setup(pair, victimOffset: 1f);
-        var entMan = pair.Server.EntMan;
-        await pair.Server.WaitAssertion(() =>
-        {
-            var other = entMan.Spawn("MobHuman", s.Coords.Offset(new Vector2(0, 3)));
-            var boarding = entMan.System<BoardingCombatSystem>();
-            boarding.OnPistolHit(s.Captain, s.Pistol, s.Victim);
-            Step(entMan, s, s.Captain, ComboAttackType.Kick);
-            boarding.OnPistolHit(s.Captain, s.Pistol, s.Victim);
-            Step(entMan, s, s.Captain, ComboAttackType.Grab, other);
-            boarding.OnPistolHit(s.Captain, s.Pistol, s.Victim);
-            Assert.That(entMan.GetComponent<GritBoardingCombatComponent>(s.Captain).BurstShotsLeft, Is.EqualTo(2));
-
-            entMan.System<CombatWindupSystem>().CombatStunKeepHands(s.Captain, TimeSpan.FromSeconds(3));
-        });
-        await pair.RunSeconds(0.5f);
-        await pair.Server.WaitAssertion(() =>
-        {
-            var comp = entMan.GetComponent<GritBoardingCombatComponent>(s.Captain);
-            Assert.That(entMan.System<SharedHandsSystem>().IsHolding(s.Captain, s.Pistol), "still holds the gun");
-            Assert.That(comp.BurstShotsLeft, Is.EqualTo(0), "a stunned shooter's burst stops");
-            Assert.That(comp.BurstGun, Is.Null);
-        });
-        await pair.CleanReturnAsync();
-    }
-
-    [Test]
     public async Task WideSwingOverSeveralVictimsIsOneStep()
     {
         await using var pair = await PoolManager.GetServerClient();
@@ -771,22 +777,6 @@ public sealed class BoardingCombatTest
             Assert.That(entMan.HasComponent<GritBoardingDisarmedComponent>(s.Victim), Is.False, "no disarm on a corpse");
             Assert.That(entMan.GetComponent<GritBoardingCombatComponent>(s.Captain).DisarmFollowupTarget, Is.Null);
             Assert.That(entMan.GetComponent<CanPerformComboComponent>(s.Captain).LastAttacks, Is.Empty, "the series is spent");
-        });
-        await pair.CleanReturnAsync();
-    }
-
-    [Test]
-    public async Task GrabOfAnObjectIsNotTheGrabStep()
-    {
-        await using var pair = await PoolManager.GetServerClient();
-        var s = await Setup(pair);
-        var entMan = pair.Server.EntMan;
-        await pair.Server.WaitAssertion(() =>
-        {
-            var crate = entMan.Spawn("CrateGenericSteel", s.Coords.Offset(new Vector2(0, 1)));
-            Step(entMan, s, s.Captain, ComboAttackType.Grab);
-            Step(entMan, s, s.Captain, ComboAttackType.Grab, crate);
-            Assert.That(entMan.GetComponent<GritBoardingCombatComponent>(s.Captain).GrabStepTarget, Is.EqualTo(s.Victim));
         });
         await pair.CleanReturnAsync();
     }
