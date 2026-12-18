@@ -558,6 +558,8 @@
   id: CBURNAgentNoReq
   parent: EventHumanoidCentcomm
   components:
+    - type: AutoImplant # Corvinella - painkiller 50% (keeps the parent MindShield + DeathRattle)
+      implants: [ MindShieldImplant, DeathRattleImplantCentcomm, PainkillerImplant ]
     - type: GhostRole
       name: ghost-role-information-cburn-agent-name
       description: ghost-role-information-cburn-agent-description

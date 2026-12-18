@@ -2,6 +2,7 @@
 
 using System.Linq;
 using Content.Server._Grit.Pain;
+using Content.Server.Humanoid.Systems;
 using Content.Server.Jobs;
 using Content.Shared._Grit.Pain;
 using Content.Shared._Shitmed.Targeting;
@@ -199,6 +200,57 @@ public sealed class PainkillerImplantTest
 
             Assert.That(protoMan.Index<EntityPrototype>("PainkillerImplanter"), Is.Not.Null);
             Assert.That(protoMan.Index<EntityPrototype>("PainkillerImplanterSyndicate"), Is.Not.Null);
+        });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task CburnGetsPainkillerChip()
+    {
+        await using var pair = await PoolManager.GetServerClient();
+        var server = pair.Server;
+        var protoMan = server.ProtoMan;
+        var entMan = server.EntMan;
+        var map = await pair.CreateTestMap();
+        EntityUid agent = default, cadet = default, ert = default;
+
+        await server.WaitAssertion(() =>
+        {
+            // Job role (admin/ghost spawn through station spawning).
+            var job = protoMan.Index<JobPrototype>("CBURN");
+            Assert.That(job.Special.OfType<AddImplantSpecial>()
+                .Any(s => s.Implants.Contains(new EntProtoId(Chip))), Is.True, "CBURN job has no painkiller chip");
+        });
+
+        await server.WaitPost(() =>
+        {
+            // Ghost role spawners.
+            var random = server.System<RandomHumanoidSystem>();
+            agent = random.SpawnRandomHumanoid("CBURNAgent", map.GridCoords, string.Empty);
+            cadet = random.SpawnRandomHumanoid("CBURNAgentNoReq", map.GridCoords, string.Empty);
+            ert = random.SpawnRandomHumanoid("ERTLeader", map.GridCoords, string.Empty);
+        });
+
+        await server.WaitRunTicks(5);
+
+        await server.WaitAssertion(() =>
+        {
+            var painkiller = entMan.System<PainkillerImplantSystem>();
+            Assert.Multiple(() =>
+            {
+                foreach (var (uid, name) in new[] { (agent, "CBURNAgent"), (cadet, "CBURNAgentNoReq"), (ert, "ERTLeader") })
+                {
+                    Assert.That(painkiller.HasImplant(uid, Chip), Is.True, $"{name} has no painkiller chip");
+                    Assert.That(entMan.GetComponent<PainResistanceComponent>(uid).Multiplier, Is.EqualTo(0.5f), name);
+                    Assert.That(entMan.GetComponent<ImplantedComponent>(uid).ImplantContainer.ContainedEntities
+                        .Count(e => entMan.GetComponent<MetaDataComponent>(e).EntityPrototype?.ID == Chip), Is.EqualTo(1), name);
+                }
+
+                // The cadet keeps its parent's implants.
+                Assert.That(painkiller.HasImplant(cadet, "MindShieldImplant"), Is.True, "cadet lost MindShield");
+                Assert.That(painkiller.HasImplant(cadet, "DeathRattleImplantCentcomm"), Is.True, "cadet lost DeathRattle");
+            });
         });
 
         await pair.CleanReturnAsync();
