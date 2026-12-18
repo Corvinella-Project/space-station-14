@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using System.Linq;
 using System.Numerics;
+using Content.Shared.Actions;
+using Content.Shared.Movement.Components;
+using Content.Shared.Speech.Components;
+using Content.Server.Radiation.Components;
+using Content.Server._EinsteinEngines.Language;
 using Content.Client.DamageState;
 using Content.Grit.Shared.Combat.Components;
 using Content.Grit.Shared.Combat.Systems;
@@ -122,6 +128,37 @@ public sealed class FmekaMobTest
             Assert.That(hands!.Hands.Count, Is.EqualTo(2));
             Assert.That(entMan.TryGetComponent<InhandOffsetComponent>(fmeka, out var inhandOffset), Is.True);
             Assert.That(inhandOffset!.Offset.Y, Is.GreaterThan(0.15f));
+            // Held items: +6 px up, 3 px outward per hand in the south/north views
+            Assert.That(inhandOffset.Offset.X, Is.EqualTo(0f).Within(0.0001f));
+            Assert.That(inhandOffset.Offset.Y, Is.EqualTo(0.1875f).Within(0.0001f));
+            Assert.That(inhandOffset.Outward, Is.EqualTo(0.09375f).Within(0.0001f));
+
+            // No scream action button
+            var actionsSys = server.System<SharedActionsSystem>();
+            var actionProtos = actionsSys.GetActions(fmeka)
+                .Select(a => entMan.GetComponent<MetaDataComponent>(a.Owner).EntityPrototype?.ID)
+                .ToList();
+            Assert.That(actionProtos, Does.Not.Contain("ActionScream"), "no scream action");
+            Assert.That(entMan.TryGetComponent<VocalComponent>(fmeka, out var vocal), Is.True);
+            Assert.That(vocal!.ScreamActionEntity, Is.Null, "no scream action entity");
+
+            // Receives radiation
+            Assert.That(entMan.HasComponent<RadiationReceiverComponent>(fmeka), Is.True, "radiation receiver");
+
+            // Languages: Tau Ceti Basic + Robot Talk, no Sol Common
+            Assert.That(entMan.TryGetComponent<LanguageKnowledgeComponent>(fmeka, out var langs), Is.True);
+            var spoken = langs!.SpokenLanguages.Select(l => l.Id).ToList();
+            var understood = langs.UnderstoodLanguages.Select(l => l.Id).ToList();
+            Assert.That(spoken, Does.Contain("TauCetiBasic").And.Contain("RobotTalk"));
+            Assert.That(understood, Does.Contain("TauCetiBasic").And.Contain("RobotTalk"));
+            Assert.That(spoken, Does.Not.Contain("SolCommon"));
+            Assert.That(understood, Does.Not.Contain("SolCommon"));
+
+            // Mechanical footsteps like the exoskeleton
+            Assert.That(entMan.TryGetComponent<FootstepModifierComponent>(fmeka, out var steps), Is.True);
+            Assert.That(steps!.FootstepSoundCollection, Is.TypeOf<Robust.Shared.Audio.SoundCollectionSpecifier>());
+            Assert.That(((Robust.Shared.Audio.SoundCollectionSpecifier) steps.FootstepSoundCollection!).Collection?.Id,
+                Is.EqualTo("GritFootstepExoskeleton"));
             glass = entMan.SpawnEntity(GlassProto, map.MapCoords);
             Assert.That(handsSys.TryPickupAnyHand(fmeka, glass, checkActionBlocker: false), Is.True);
             Assert.That(handsSys.IsHolding(fmeka, glass, out _), Is.True);

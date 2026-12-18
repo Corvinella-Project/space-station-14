@@ -7,7 +7,7 @@
   id: MobFmeka
   name: Anathema
   suffix: GUardantivoid
-  description: "A tall blue cat-eared service unit built to help out around the bar and handle odd jobs around the station. Built without a battery and with human-like hands; repaired with a welder and cable coils, not with medkits."
+  description: "A tall blue cat-eared service unit built to tend the bar and handle odd jobs around the station."
   components:
   # Corvinella - Silicon unit base (without battery, inventory slots, or borg modules)
   - type: VoiceChatEffect
@@ -36,6 +36,7 @@
   - type: Damageable
     damageContainer: SiliconRadiation
     damageModifierSet: IPC
+  - type: RadiationReceiver # Corvinella
   - type: MobState
     allowedStates:
     - Alive
@@ -134,6 +135,13 @@
         layer:
         - MobLayer
   - type: FloorOcclusion
+  # Corvinella - mechanical footsteps, same sound as the «Шкуродёр» exoskeleton
+  - type: FootstepModifier
+    footstepSoundCollection:
+      collection: GritFootstepExoskeleton
+      params:
+        volume: 2
+        variation: 0.06
   - type: MovementSpeedModifier
     baseWalkSpeed: 2.5
     baseSprintSpeed: 4.5
@@ -181,8 +189,10 @@
     sortedHands:
     - hand_right
     - hand_left
+  # Corvinella - held items: +6 px up, and 3 px outward for each hand in the south/north views
   - type: InhandOffset
-    offset: 0, 0.21875
+    offset: 0, 0.1875
+    outward: 0.09375
   - type: ComplexInteraction
   - type: Puller
   - type: StandingState
@@ -258,14 +268,13 @@
       Male: FemaleHuman
       Female: FemaleHuman
       Unsexed: FemaleHuman
+    screamAction: null # Corvinella - no scream button
   - type: LanguageKnowledge
     speaks:
     - TauCetiBasic
-    - SolCommon
     - RobotTalk
     understands:
     - TauCetiBasic
-    - SolCommon
     - RobotTalk
   - type: Emoting
   - type: BodyEmotes

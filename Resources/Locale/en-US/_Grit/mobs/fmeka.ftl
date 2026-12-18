@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 ent-MobFmeka = Anathema
-    .desc = A tall blue cat-eared service unit built to help out around the bar and handle odd jobs around the station. Built without a battery and with human-like hands; repaired with a welder and cable coils, not with medkits.
+    .desc = A tall blue cat-eared service unit built to tend the bar and handle odd jobs around the station.
 
 ent-SpawnMobFmeka = Anathema Spawner
     .desc = { ent-MarkerBase.desc }
