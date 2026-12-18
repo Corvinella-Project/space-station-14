@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 # Corvinella - Orion security weapon cases (ported from Orion-Station-14, _Orion/Entities/Objects/Storage/case.yml
-# and _Orion/Catalog/Fills/Boxes/sec_case.yml). Two random cases from FillWardenHeavyRifleCases spawn in the Warden's locker.
+# and _Orion/Catalog/Fills/Boxes/sec_case.yml). Two random cases from FillWardenHeavyRifleCases spawn in the Warden's locker (Mosin cases excluded at the user's request).
 
 # BASE
 
@@ -160,8 +160,6 @@
         weight: 23
       - id: CaseSecurityBR64
         weight: 23
-      - id: CaseSecurityMosins
-        weight: 4
       - id: CaseSecurityEnergyRifle
         weight: 4
     - !type:GroupSelector
@@ -174,7 +172,5 @@
         weight: 23
       - id: CaseSecurityBR64
         weight: 23
-      - id: CaseSecurityMosins
-        weight: 4
       - id: CaseSecurityEnergyRifle
         weight: 4

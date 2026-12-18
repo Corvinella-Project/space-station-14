@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Linq;
 using Content.IntegrationTests.Tests.Interaction;
 using Content.Shared.Containers.ItemSlots;
+using Content.Shared.EntityTable;
+using Content.Shared.EntityTable.EntitySelectors;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Projectiles;
@@ -48,6 +50,13 @@ public sealed class OrionHeavyWeaponCasesTest : InteractionTest
         ["CaseSecurityEnergyRifle"] = new() { ["WeaponEnergyRifle"] = 1, ["EnergyMagRifleDisabler"] = 1, ["EnergyMagRifleLethal"] = 2, ["EnergyMagRifleIon"] = 1 },
     };
 
+    // Corvinella - Mosin cases were removed from the Warden locker spawn table at the user's request.
+    private static readonly string[] WardenCases =
+    {
+        "CaseSecurityBR64", "CaseSecurityM28", "CaseSecurityDragunov",
+        "CaseSecurityRemington", "CaseSecurityEnergyRifle",
+    };
+
     private string Proto(EntityUid uid) => SEntMan.GetComponent<MetaDataComponent>(uid).EntityPrototype?.ID ?? string.Empty;
 
     private List<EntityUid> LookupNear(EntityUid center)
@@ -83,6 +92,8 @@ public sealed class OrionHeavyWeaponCasesTest : InteractionTest
                 var storage = SEntMan.GetComponent<EntityStorageComponent>(l);
                 var contents = storage.Contents.ContainedEntities.Select(Proto).ToList();
                 var cases = contents.Where(c => Cases.Contains(c)).ToList();
+                Assert.That(contents, Does.Not.Contain("CaseSecurityMosins"), lockerId + ": Mosin case spawned in the Warden locker");
+                Assert.That(cases.All(WardenCases.Contains), Is.True, lockerId + ": unexpected case " + string.Join(", ", cases));
                 Assert.That(cases, Has.Count.EqualTo(2), lockerId + ": expected exactly 2 heavy-rifle cases, got " + string.Join(", ", contents));
 
                 var expectedOriginal = new Dictionary<string, int>
@@ -116,6 +127,77 @@ public sealed class OrionHeavyWeaponCasesTest : InteractionTest
             });
             await RunTicks(2);
         }
+    }
+
+    private static void CollectEntries(EntityTableSelector selector, List<EntSelector> entries)
+    {
+        switch (selector)
+        {
+            case EntSelector ent:
+                entries.Add(ent);
+                break;
+            case GroupSelector group:
+                foreach (var child in group.Children)
+                    CollectEntries(child, entries);
+                break;
+            case AllSelector all:
+                foreach (var child in all.Children)
+                    CollectEntries(child, entries);
+                break;
+            default:
+                Assert.Fail("Unexpected selector type " + selector.GetType().Name + " in FillWardenHeavyRifleCases");
+                break;
+        }
+    }
+
+    [Test]
+    public async Task WardenCaseTableHasNoMosinCase()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var table = ProtoMan.Index<EntityTablePrototype>("FillWardenHeavyRifleCases");
+            var all = table.Table as AllSelector;
+            Assert.That(all, Is.Not.Null, "FillWardenHeavyRifleCases should be an AllSelector");
+            Assert.That(all!.Children, Has.Count.EqualTo(2), "expected two case rolls");
+            foreach (var roll in all.Children)
+            {
+                var group = roll as GroupSelector;
+                Assert.That(group, Is.Not.Null, "each roll should be a GroupSelector");
+                var entries = new List<EntSelector>();
+                CollectEntries(group!, entries);
+                var ids = entries.Select(e => e.Id.Id).ToList();
+                Assert.That(ids, Does.Not.Contain("CaseSecurityMosins"), "Mosin case is still in the Warden table");
+                Assert.That(ids, Is.EquivalentTo(WardenCases), "Warden table pool: " + string.Join(", ", ids));
+                var weights = entries.ToDictionary(e => e.Id.Id, e => e.Weight);
+                foreach (var id in new[] { "CaseSecurityM28", "CaseSecurityDragunov", "CaseSecurityRemington", "CaseSecurityBR64" })
+                    Assert.That(weights[id], Is.EqualTo(23f), id + " weight");
+                Assert.That(weights["CaseSecurityEnergyRifle"], Is.EqualTo(4f), "CaseSecurityEnergyRifle weight");
+            }
+            Assert.That(ProtoMan.HasIndex<Robust.Shared.Prototypes.EntityPrototype>("CaseSecurityMosins"), Is.True, "Mosin case prototype should still exist for admins");
+        });
+
+        // Sample many lockers so a random Mosin case would show up.
+        var seen = new HashSet<string>();
+        for (var i = 0; i < 60; i++)
+        {
+            var lockerId = i % 2 == 0 ? "LockerWardenFilled" : "LockerWardenFilledHardsuit";
+            var locker = await Spawn(lockerId, PlayerCoords);
+            await RunTicks(2);
+            await Server.WaitAssertion(() =>
+            {
+                var l = ToServer(locker);
+                var contents = SEntMan.GetComponent<EntityStorageComponent>(l).Contents.ContainedEntities.Select(Proto).ToList();
+                var cases = contents.Where(c => Cases.Contains(c)).ToList();
+                Assert.That(cases, Has.Count.EqualTo(2), lockerId + ": expected 2 cases, got " + string.Join(", ", contents));
+                Assert.That(cases.All(WardenCases.Contains), Is.True, lockerId + ": unexpected case " + string.Join(", ", cases));
+                Assert.That(LookupNear(l).Select(Proto), Is.Empty, lockerId + ": spilled");
+                foreach (var c in cases)
+                    seen.Add(c);
+                SEntMan.DeleteEntity(l);
+            });
+        }
+        Assert.That(seen, Does.Not.Contain("CaseSecurityMosins"));
+        TestContext.Progress.WriteLine("Warden cases seen: " + string.Join(", ", seen.OrderBy(x => x)));
     }
 
     [Test]
@@ -466,6 +548,61 @@ public sealed class OrionHeavyWeaponCasesTest : InteractionTest
             }
             SEntMan.DeleteEntity(lathe);
         });
+    }
+
+    [Test]
+    public async Task PortedGunsHaveHalvedScreenShake()
+    {
+        await Server.WaitAssertion(() =>
+        {
+            var expected = new Dictionary<string, float>
+            {
+                ["WeaponRifleBR64"] = 2f, ["WeaponRifleM28"] = 2.5f,
+                ["WeaponRifleDragunov"] = 1.5f, ["WeaponSniperRemington700"] = 0.5f,
+            };
+            foreach (var (id, value) in expected)
+            {
+                var gun = SEntMan.Spawn(id);
+                Assert.That(SEntMan.GetComponent<GunComponent>(gun).CameraRecoilScalar, Is.EqualTo(value).Within(0.001f), id + " cameraRecoilScalar");
+                SEntMan.DeleteEntity(gun);
+            }
+        });
+    }
+
+    [Test]
+    public async Task M28SpreadIsHalvedUnwieldedAndWielded()
+    {
+        var gun = await Spawn("WeaponRifleM28");
+        await Server.WaitAssertion(() =>
+        {
+            var g = ToServer(gun);
+            var comp = SEntMan.GetComponent<GunComponent>(g);
+            Assert.That(comp.MinAngle.Degrees, Is.EqualTo(15).Within(0.01), "M-28 minAngle");
+            Assert.That(comp.MaxAngle.Degrees, Is.EqualTo(35).Within(0.01), "M-28 maxAngle");
+            Assert.That(comp.AngleIncrease.Degrees, Is.EqualTo(4.25).Within(0.01), "M-28 angleIncrease");
+            Assert.That(comp.AngleDecay.Degrees, Is.EqualTo(40).Within(0.01), "M-28 angleDecay unchanged");
+            // Unwielded: refresh modifiers without wield bonus.
+            SEntMan.System<SharedGunSystem>().RefreshModifiers((g, comp));
+            Assert.That(comp.MinAngleModified.Degrees, Is.EqualTo(15).Within(0.01), "unwielded min");
+            Assert.That(comp.MaxAngleModified.Degrees, Is.EqualTo(35).Within(0.01), "unwielded max");
+            Assert.That(comp.AngleIncreaseModified.Degrees, Is.EqualTo(4.25).Within(0.01), "unwielded increase");
+        });
+        // Wield it and check the effective wielded spread.
+        await Pickup(gun);
+        await WieldIfPossible(gun);
+        await RunTicks(5);
+        await Server.WaitAssertion(() =>
+        {
+            var g = ToServer(gun);
+            var wield = SEntMan.GetComponent<WieldableComponent>(g);
+            Assert.That(wield.Wielded, Is.True, "M-28 should be wielded");
+            var comp = SEntMan.GetComponent<GunComponent>(g);
+            SEntMan.System<SharedGunSystem>().RefreshModifiers((g, comp));
+            Assert.That(comp.MinAngleModified.Degrees, Is.EqualTo(1.5).Within(0.01), "wielded min (was 3)");
+            Assert.That(comp.MaxAngleModified.Degrees, Is.EqualTo(20).Within(0.01), "wielded max (was 40)");
+            Assert.That(comp.AngleIncreaseModified.Degrees, Is.EqualTo(2.25).Within(0.01), "wielded increase (was 4.5)");
+        });
+        await Drop();
     }
 
     [Test]

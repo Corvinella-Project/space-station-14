@@ -46,7 +46,7 @@
   - type: Gun
     fireRate: 2
     minAngle: 24
-    cameraRecoilScalar: 4
+    cameraRecoilScalar: 2 # Corvinella - halved screen shake (was 4)
     maxAngle: 45
     soundGunshot:
       path: /Audio/_Grit/Weapons/Guns/Snipers/tl127.ogg
@@ -91,15 +91,15 @@
   - type: Item
     sprite: _Grit/Objects/Weapons/Guns/Rifles/m28/tiny.rsi
   - type: GunWieldBonus
-    minAngle: -27
-    maxAngle: -30
-    angleIncrease: -4
+    minAngle: -13.5 # Corvinella - halved M-28 spread (was -27)
+    maxAngle: -15 # Corvinella - halved M-28 spread (was -30)
+    angleIncrease: -2 # Corvinella - halved M-28 spread (was -4)
   - type: Gun
     angleDecay: 40
-    angleIncrease: 8.5
-    cameraRecoilScalar: 5
-    minAngle: 30
-    maxAngle: 70
+    angleIncrease: 4.25 # Corvinella - halved M-28 spread (was 8.5)
+    cameraRecoilScalar: 2.5 # Corvinella - halved screen shake (was 5)
+    minAngle: 15 # Corvinella - halved M-28 spread (was 30)
+    maxAngle: 35 # Corvinella - halved M-28 spread (was 70)
     fireRate: 4.5
     soundGunshot:
       path: /Audio/_Grit/Weapons/Guns/Snipers/svd.ogg
@@ -151,7 +151,7 @@
     - SemiAuto
     minAngle: 24
     maxAngle: 45
-    cameraRecoilScalar: 3
+    cameraRecoilScalar: 1.5 # Corvinella - halved screen shake (was 3)
     fireRate: 3
     soundGunshot:
       path: /Audio/_Grit/Weapons/Guns/Snipers/svd.ogg
@@ -194,6 +194,7 @@
     sprite: _Grit/Objects/Weapons/Guns/Snipers/remington700/tiny.rsi
   - type: Gun
     fireRate: 1.1
+    cameraRecoilScalar: 0.5 # Corvinella - halved screen shake (default was 1)
     soundGunshot:
       path: /Audio/_Grit/Weapons/Guns/Snipers/tl127.ogg
     soundEmpty:
