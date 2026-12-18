@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 ent-MobFmeka = Fmeka
-    .desc = A tall blue cat-eared service android built to help out around the bar and handle odd jobs around the station.
+    .desc = A tall blue cat-eared service android built to help out around the bar and handle odd jobs around the station. Built like an IPC: it is repaired with a welder and cable coils, not with medkits.
 
 ent-SpawnMobFmeka = Fmeka Spawner
     .desc = { ent-MarkerBase.desc }

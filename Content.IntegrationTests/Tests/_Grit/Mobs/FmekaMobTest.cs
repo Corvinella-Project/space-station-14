@@ -1,3 +1,7 @@
+using Robust.Shared.Maths;
+using Robust.Shared.Map.Components;
+using Content.Shared.Maps;
+using System.Numerics;
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Content.Client.DamageState;
@@ -8,7 +12,18 @@ using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
 using Content.Shared.Access.Components;
 using Content.Shared.Access.Systems;
+using Content.Server.Body.Components;
+using Content.Shared.Body.Components;
+using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Damage;
+using Content.Shared.FixedPoint;
+using Content.Shared.Interaction;
+using Content.Shared.Interaction.Events;
+using Content.Shared.Item.ItemToggle;
+using Content.Shared.Medical.Healing;
+using Content.Shared.Nutrition.Components;
+using Content.Shared.Repairable;
+using Content.Shared.Stacks;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
@@ -16,12 +31,14 @@ using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Inventory;
 using Content.Shared.Mobs;
+using Content.Shared.Mobs.Systems;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Silicons.Borgs.Components;
 using Content.Shared.Weapons.Melee;
 using Robust.Client.GameObjects;
 using Robust.Client.ResourceManagement;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Map;
 using Robust.Shared.Physics.Components;
 using Robust.Server.Player;
 using Robust.Shared.Prototypes;
@@ -88,12 +105,22 @@ public sealed class FmekaMobTest
             Assert.That(tags, Does.Contain(new ProtoId<Content.Shared.Access.AccessLevelPrototype>("Bar")));
             Assert.That(tags, Does.Contain(new ProtoId<Content.Shared.Access.AccessLevelPrototype>("Command")));
 
-            // Role setup mirroring Pun Pun (GhostRole + GhostTakeoverAvailable + HTN + Retaliation)
+            // Role setup mirroring Pun Pun (GhostRole + GhostTakeoverAvailable), but no NPC AI:
+            // with no player inside she stands inactive.
             Assert.That(entMan.TryGetComponent<GhostRoleComponent>(fmeka, out var ghostRole), Is.True);
             Assert.That(ghostRole!.JobProto?.Id, Is.EqualTo("Bartender"));
             Assert.That(entMan.HasComponent<GhostTakeoverAvailableComponent>(fmeka), Is.True);
-            Assert.That(entMan.HasComponent<HTNComponent>(fmeka), Is.True);
-            Assert.That(entMan.HasComponent<NPCRetaliationComponent>(fmeka), Is.True);
+            Assert.That(entMan.HasComponent<HTNComponent>(fmeka), Is.False, "no HTN AI");
+            Assert.That(entMan.HasComponent<NPCRetaliationComponent>(fmeka), Is.False, "no NPC retaliation");
+
+            // IPC-like body
+            Assert.That(entMan.TryGetComponent<DamageableComponent>(fmeka, out var dmgable), Is.True);
+            Assert.That(dmgable!.DamageContainerID?.Id, Is.EqualTo("SiliconRadiation"));
+            Assert.That(entMan.HasComponent<RepairableComponent>(fmeka), Is.True);
+            Assert.That(entMan.HasComponent<BloodstreamComponent>(fmeka), Is.False, "no blood");
+            Assert.That(entMan.HasComponent<RespiratorComponent>(fmeka), Is.False, "no breathing");
+            Assert.That(entMan.HasComponent<HungerComponent>(fmeka), Is.False, "no hunger");
+            Assert.That(entMan.HasComponent<ThirstComponent>(fmeka), Is.False, "no thirst");
 
             // Human-like combat stats & Grit combat components
             Assert.That(entMan.TryGetComponent<PhysicsComponent>(fmeka, out var physics), Is.True);
@@ -178,6 +205,106 @@ public sealed class FmekaMobTest
             Assert.That(sprite[baseLayer].RsiState.Name, Is.EqualTo("dead"));
             Assert.That(sprite[eyesLayer].Visible, Is.False);
         });
+
+        await pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task IpcRepairWelderAndCableButNotMedkits()
+    {
+        await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
+        var server = pair.Server;
+        // Station floor (not subfloor): on plating a cable coil places a cable under the clicked tile
+        // instead of repairing, which is normal cable behaviour, not specific to fmeka.
+        var map = await pair.CreateTestMap();
+        var entMan = server.EntMan;
+        await server.WaitPost(() =>
+        {
+            var tileDef = (ContentTileDefinition) server.ResolveDependency<ITileDefinitionManager>()["FloorSteel"];
+            var mapSys = server.System<SharedMapSystem>();
+            for (var x = -3; x <= 3; x++)
+            for (var y = -3; y <= 3; y++)
+                mapSys.SetTile(map.Grid.Owner, map.Grid.Comp, new Vector2i(x, y), new Tile(tileDef.TileId));
+        });
+
+        EntityUid fmeka = default;
+        EntityUid user = default;
+        var damageable = server.System<DamageableSystem>();
+        var mobState = server.System<MobStateSystem>();
+
+        FixedPoint2 Total() => entMan.GetComponent<DamageableComponent>(fmeka).TotalDamage;
+        FixedPoint2 Of(string type) => entMan.GetComponent<DamageableComponent>(fmeka).Damage.DamageDict.TryGetValue(type, out var v) ? v : 0;
+
+        async Task UseOn(string itemProto)
+        {
+            EntityUid item = default;
+            await server.WaitPost(() =>
+            {
+                item = entMan.SpawnEntity(itemProto, entMan.GetComponent<TransformComponent>(user).Coordinates);
+                Assert.That(server.System<SharedHandsSystem>().TryPickupAnyHand(user, item, checkActionBlocker: false), Is.True, $"user picks up {itemProto}");
+                if (itemProto == "Welder")
+                    server.System<ItemToggleSystem>().TryActivate(item, user);
+            });
+            await pair.RunTicksSync(2);
+
+            await server.WaitPost(() =>
+            {
+                var coords = entMan.GetComponent<TransformComponent>(fmeka).Coordinates;
+                // Real interaction path (InteractUsing -> BeforeRangedInteract -> AfterInteract on the used item).
+                server.System<SharedInteractionSystem>().InteractUsing(user, item, fmeka, coords);
+            });
+            // Repairs/heals use do-afters (welder 3 s); let them finish.
+            await pair.RunTicksSync(30 * 8);
+            await server.WaitPost(() =>
+            {
+                entMan.DeleteEntity(item);
+            });
+        }
+
+        await server.WaitPost(() =>
+        {
+            fmeka = entMan.SpawnEntity(FmekaProto, map.GridCoords);
+            user = entMan.SpawnEntity("MobHuman", map.GridCoords.Offset(new Vector2(1f, 0f)));
+        });
+        await pair.RunTicksSync(5);
+
+        // Brute damage: medkit (brutepack, Biological only) does nothing, welder repairs.
+        await server.WaitPost(() =>
+        {
+            damageable.TryChangeDamage(fmeka, new DamageSpecifier(server.ProtoMan.Index(BluntDamage), 40), ignoreResistances: true);
+        });
+        FixedPoint2 bruteBefore = FixedPoint2.Zero;
+        await server.WaitPost(() => { bruteBefore = Of("Blunt"); });
+        Assert.That(bruteBefore, Is.GreaterThan(FixedPoint2.Zero));
+
+        await UseOn("Brutepack");
+        FixedPoint2 bruteAfterMedkit = FixedPoint2.Zero;
+        await server.WaitPost(() => { bruteAfterMedkit = Of("Blunt"); });
+        Assert.That(bruteAfterMedkit, Is.EqualTo(bruteBefore), "brutepack must not repair an IPC-like body");
+
+        await UseOn("Welder");
+        FixedPoint2 bruteAfterWelder = FixedPoint2.Zero;
+        await server.WaitPost(() => { bruteAfterWelder = Of("Blunt"); });
+        Assert.That(bruteAfterWelder, Is.LessThan(bruteAfterMedkit), "lit welder repairs Brute");
+
+        // Burn damage: ointment does nothing, cable coil repairs.
+        await server.WaitPost(() =>
+        {
+            damageable.TryChangeDamage(fmeka, new DamageSpecifier(server.ProtoMan.Index<DamageTypePrototype>("Heat"), 20), ignoreResistances: true);
+        });
+        FixedPoint2 burnBefore = FixedPoint2.Zero;
+        await server.WaitPost(() => { burnBefore = Of("Heat"); });
+        Assert.That(burnBefore, Is.GreaterThan(FixedPoint2.Zero));
+
+        await UseOn("Ointment");
+        FixedPoint2 burnAfterOintment = FixedPoint2.Zero;
+        await server.WaitPost(() => { burnAfterOintment = Of("Heat"); });
+        Assert.That(burnAfterOintment, Is.EqualTo(burnBefore), "ointment must not repair an IPC-like body");
+
+        await UseOn("CableApcStack10");
+        FixedPoint2 burnAfterCable = FixedPoint2.Zero;
+        await server.WaitPost(() => { burnAfterCable = Of("Heat"); });
+        Assert.That(burnAfterCable, Is.LessThan(burnAfterOintment), "cable coil repairs Heat");
 
         await pair.CleanReturnAsync();
     }

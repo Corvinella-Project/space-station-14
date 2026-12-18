@@ -8,9 +8,31 @@
   id: MobFmeka
   name: Fmeka
   suffix: GUardantivoid
-  description: A tall blue cat-eared service android built to help out around the bar and handle odd jobs around the station.
+  description: "A tall blue cat-eared service android built to help out around the bar and handle odd jobs around the station. Built like an IPC: it is repaired with a welder and cable coils, not with medkits."
   components:
+  - type: PainImmune # Corvinella - inorganic, like IPCs
   - type: SoftCrit # Corvinella
+  # Corvinella - IPC-like body: silicon damage container (medkits only work on Biological), IPC resistances,
+  # repaired with a welder (Brute) and cable coils (Heat/Shock/Ion/Radiation).
+  - type: Damageable
+    damageContainer: SiliconRadiation
+    damageModifierSet: IPC
+  - type: Repairable
+    fuelCost: 5
+    doAfterDelay: 3
+    selfRepairPenalty: 2.0
+    damage:
+      types:
+        Blunt: -15
+        Piercing: -15
+        Slash: -15
+  - type: HealthExaminable
+    examinableTypes:
+    - Blunt
+    - Slash
+    - Piercing
+    - Heat
+    - Shock
   - type: Sprite
     drawdepth: Mobs
     sprite: _Grit/Mobs/fmeka.rsi
@@ -85,11 +107,11 @@
     soundGroups:
       Brute:
         collection:
-          MetalThud
+          MetalBulletImpact
     soundTypes:
       Heat:
         collection:
-          MeatLaserImpact
+          MetalLaserImpact
   - type: Hands
     hands:
       hand_right:
@@ -111,17 +133,23 @@
   - type: AnimationPlayer
   - type: Buckle
   - type: FloatingVisuals
+  - type: Deathgasp
+    prototype: SiliconDeathgasp
+  # IPC status effects: no drunk, no forced sleep
   - type: StatusEffects
     allowed:
+    - Stun
+    - KnockedDown
+    - SlowedDown
+    - Stutter
+    - SeeingRainbows
     - Electrocution
-    - RatvarianLanguage
+    - SlurredSpeech
     - PressureImmunity
     - Muted
     - TemporaryBlindness
     - Pacified
     - Flashed
-    - RadiationProtection
-    - Adrenaline
   - type: Access
     groups:
     - AllAccess
@@ -141,16 +169,11 @@
     - MindRoleGhostRoleNeutral
     job: Bartender
   - type: GhostTakeoverAvailable
-  - type: NPCRetaliation
-    attackMemoryLength: 10
-  - type: FactionException
+  # No HTN / NPCRetaliation: with no player inside she just stands inactive.
   - type: NpcFactionMember
     factions:
     - Passive
     - NanoTrasen
-  - type: HTN
-    rootTask:
-      task: SimpleHostileCompound
   - type: Speech
     speechSounds: Alto
   - type: DamageForceSay
@@ -184,6 +207,7 @@
     tags:
     - CannotSuicide
     - DoorBumpOpener
+    - SiliconMob
     - FootstepSound
     - CanPilot
     - AnomalyHost
