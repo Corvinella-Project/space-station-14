@@ -125,6 +125,9 @@ public sealed class FmekaMobTest
 
             // Two hands that can hold items, with vertical offset for her taller 32x64 sprite
             Assert.That(entMan.TryGetComponent<HandsComponent>(fmeka, out var hands), Is.True);
+            Assert.That(hands!.ShowInHands, Is.False, "held item sprites are hidden on Anathema for now");
+            Assert.That(entMan.HasComponent<HideHealthBarComponent>(fmeka), Is.True,
+                "no HUD health bar above Anathema (medical/diagnostic HUDs list SiliconRadiation)");
             Assert.That(hands!.Hands.Count, Is.EqualTo(2));
             Assert.That(entMan.TryGetComponent<InhandOffsetComponent>(fmeka, out var inhandOffset), Is.True);
             Assert.That(inhandOffset!.Offset.Y, Is.GreaterThan(0.15f));

@@ -37,6 +37,7 @@
     damageContainer: SiliconRadiation
     damageModifierSet: IPC
   - type: RadiationReceiver # Corvinella
+  - type: HideHealthBar # Corvinella - no health bar above her head on medical/diagnostic HUDs
   - type: MobState
     allowedStates:
     - Alive
@@ -181,6 +182,7 @@
         collection:
           MetalLaserImpact
   - type: Hands
+    showInHands: false # Corvinella - held item sprites hidden for now, until they can be placed properly
     hands:
       hand_right:
         location: Right
