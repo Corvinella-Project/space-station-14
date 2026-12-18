@@ -9,6 +9,7 @@ using Content.Shared.Popups;
 using Content.Shared.Standing;
 using Content.Shared.Stunnable;
 using Robust.Shared.Audio.Systems;
+using Robust.Shared.Physics.Components;
 using Robust.Shared.Timing;
 
 namespace Content.Grit.Shared.Combat.Systems;
@@ -61,6 +62,27 @@ public sealed partial class CombatDodgeSystem : EntitySystem
         return now < until;
     }
 
+    /// <summary>
+    /// Dodge cooldown of this mob: <see cref="CombatDodgeComponent.Cooldown"/> scaled by the physics mass
+    /// relative to the baseline mass, clamped to the min..max multipliers. No physics mass means no scaling.
+    /// </summary>
+    public TimeSpan GetCooldown(EntityUid uid, CombatDodgeComponent? dodge = null)
+    {
+        if (!Resolve(uid, ref dodge, false))
+            return TimeSpan.Zero;
+
+        var scale = 1f;
+        if (TryComp<PhysicsComponent>(uid, out var physics) && physics.Mass > 0f && dodge.BaselineMass > 0f)
+        {
+            scale = Math.Clamp(
+                1f + (physics.Mass / dodge.BaselineMass - 1f) * dodge.MassFactor,
+                dodge.MinCooldownMultiplier,
+                dodge.MaxCooldownMultiplier);
+        }
+
+        return dodge.Cooldown * scale;
+    }
+
     public bool CanDodge(EntityUid uid, CombatDodgeComponent? dodge = null)
     {
         if (!Resolve(uid, ref dodge, false))
@@ -96,7 +118,7 @@ public sealed partial class CombatDodgeSystem : EntitySystem
         var now = _timing.CurTime;
         dodge.DodgeStart = now;
         dodge.ActiveUntil = now + dodge.Duration;
-        dodge.NextDodge = dodge.ActiveUntil + dodge.Cooldown;
+        dodge.NextDodge = dodge.ActiveUntil + GetCooldown(uid, dodge);
         Dirty(uid, dodge);
 
         _stamina.TakeStaminaDamage(uid, dodge.StaminaCost, visual: false, immediate: true);
