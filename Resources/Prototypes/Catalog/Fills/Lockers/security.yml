@@ -5,6 +5,8 @@
   suffix: Filled, Hardsuit
   parent: LockerWarden
   components:
+  - type: EntityStorage # Corvinella - room for the original items plus two heavy-rifle cases
+    capacity: 35
   - type: EntityTableContainerFill
     containers:
       entity_storage: !type:AllSelector
@@ -58,6 +60,8 @@
       amount: 2 # CorvaxGoob: added amount, 1 > 2
     - id: SecurityMegaphone # goob - loudspeakers
     - id: SecApartmentTablet # CorvaxGoob-SecApartment
+    - !type:NestedSelector # Corvinella - two random Orion heavy-rifle security cases
+      tableId: FillWardenHeavyRifleCases
 
 - type: entityTable
   id: FillLockerWardenHarduit

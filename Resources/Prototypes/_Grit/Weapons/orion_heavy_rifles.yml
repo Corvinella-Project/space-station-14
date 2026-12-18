@@ -1,0 +1,506 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Corvinella - heavy rifles from the Orion security cases (ported from Orion-Station-14).
+# BaseWeaponRifle / BaseWeaponSniper already give these guns Corvinella's wielding (BaseGunWieldable).
+
+# TAGS
+
+- type: Tag
+  id: MagazineHeavyRifle45
+
+- type: Tag
+  id: MagazineRifle762
+
+- type: Tag
+  id: MagazineRifle762Sniper
+
+- type: Tag
+  id: CartridgeRifle762
+
+- type: Tag
+  id: Cartridge308win
+
+# WEAPONS
+
+- type: entity
+  parent: [BaseWeaponRifle, BaseSecurityContraband]
+  id: WeaponRifleBR64
+  name: BR-64
+  description: The San Cristo Arms BR-64 is the Marine Corps main battle rifle. It is known for its consistent ability to perform well at most ranges, and close range stopping power. It is mostly used by people who prefer a bigger round than the average.
+  components:
+  - type: Sprite
+    sprite: _Grit/Objects/Weapons/Guns/Rifles/br-64/big.rsi
+    scale: 0.9, 0.9
+    layers:
+    - state: base
+      map: ["enum.GunVisualLayers.Base"]
+    - state: mag-0
+      map: ["enum.GunVisualLayers.Mag"]
+  - type: Clothing
+    sprite: _Grit/Objects/Weapons/Guns/Rifles/br-64/tiny.rsi
+  - type: Item
+    sprite: _Grit/Objects/Weapons/Guns/Rifles/br-64/tiny.rsi
+  - type: GunWieldBonus
+    minAngle: -23
+    maxAngle: -43
+  - type: Gun
+    fireRate: 2
+    minAngle: 24
+    cameraRecoilScalar: 4
+    maxAngle: 45
+    soundGunshot:
+      path: /Audio/_Grit/Weapons/Guns/Snipers/tl127.ogg
+  - type: ItemSlots
+    slots:
+      gun_magazine:
+        startingItem: MagazineHeavyRifleBR64
+        insertSound: /Audio/_Grit/Weapons/Guns/Rifles/762_reload.ogg
+        ejectSound: /Audio/_Grit/Weapons/Guns/Rifles/m28_unload.ogg
+        priority: 2
+        whitelist:
+          tags:
+            - MagazineHeavyRifle45
+      gun_chamber:
+        startingItem: CartridgeMagnum
+        priority: 1
+        whitelist:
+          tags:
+            - CartridgeMagnum
+  - type: MagazineVisuals
+    magState: mag
+    steps: 1
+    zeroVisible: true
+  - type: Appearance
+
+- type: entity
+  parent: [BaseWeaponRifle, BaseSecurityContraband]
+  id: WeaponRifleM28
+  name: M-28
+  description: The M-28 assault rifle used to be the EarthGov army standard issue rifle.
+  components:
+  - type: Sprite
+    sprite: _Grit/Objects/Weapons/Guns/Rifles/m28/big.rsi
+    scale: 0.9, 0.9
+    layers:
+    - state: base
+      map: ["enum.GunVisualLayers.Base"]
+    - state: mag-0
+      map: ["enum.GunVisualLayers.Mag"]
+  - type: Clothing
+    sprite: _Grit/Objects/Weapons/Guns/Rifles/m28/tiny.rsi
+  - type: Item
+    sprite: _Grit/Objects/Weapons/Guns/Rifles/m28/tiny.rsi
+  - type: GunWieldBonus
+    minAngle: -27
+    maxAngle: -30
+    angleIncrease: -4
+  - type: Gun
+    angleDecay: 40
+    angleIncrease: 8.5
+    cameraRecoilScalar: 5
+    minAngle: 30
+    maxAngle: 70
+    fireRate: 4.5
+    soundGunshot:
+      path: /Audio/_Grit/Weapons/Guns/Snipers/svd.ogg
+  - type: ItemSlots
+    slots:
+      gun_magazine:
+        startingItem: MagazineRifle762
+        insertSound: /Audio/_Grit/Weapons/Guns/Rifles/762_reload.ogg
+        ejectSound: /Audio/_Grit/Weapons/Guns/Rifles/762_unload.ogg
+        priority: 2
+        whitelist:
+          tags:
+            - MagazineRifle762
+      gun_chamber:
+        startingItem: CartridgeRifle762
+        priority: 1
+        whitelist:
+          tags:
+            - CartridgeRifle762
+  - type: MagazineVisuals
+    magState: mag
+    steps: 1
+    zeroVisible: true
+  - type: Appearance
+
+- type: entity
+  parent: [ BaseSecurityContraband, BaseWeaponRifle ]
+  id: WeaponRifleDragunov
+  name: Dragunov
+  description: A semiautomatic sniper rifle, famed for its marksmanship, and is built from the ground up for it.
+  components:
+  - type: Sprite
+    sprite: _Grit/Objects/Weapons/Guns/Snipers/dragunov/big.rsi
+    layers:
+    - state: base
+      map: ["enum.GunVisualLayers.Base"]
+    - state: mag-0
+      map: ["enum.GunVisualLayers.Mag"]
+  - type: Clothing
+    sprite: _Grit/Objects/Weapons/Guns/Snipers/dragunov/tiny.rsi
+  - type: Item
+    sprite: _Grit/Objects/Weapons/Guns/Snipers/dragunov/tiny.rsi
+  - type: GunWieldBonus
+    minAngle: -23
+    maxAngle: -44
+  - type: Gun
+    selectedMode: SemiAuto
+    availableModes:
+    - SemiAuto
+    minAngle: 24
+    maxAngle: 45
+    cameraRecoilScalar: 3
+    fireRate: 3
+    soundGunshot:
+      path: /Audio/_Grit/Weapons/Guns/Snipers/svd.ogg
+  - type: ChamberMagazineAmmoProvider
+    soundRack:
+      path: /Audio/_Grit/Weapons/Guns/Snipers/svd_cocked.ogg
+  - type: ItemSlots
+    slots:
+      gun_magazine:
+        startingItem: MagazineRifle762Sniper
+        insertSound: /Audio/_Grit/Weapons/Guns/Snipers/svd_reload.ogg
+        ejectSound: /Audio/_Grit/Weapons/Guns/Snipers/svd_unload.ogg
+        priority: 2
+        whitelist:
+          tags:
+            - MagazineRifle762Sniper
+      gun_chamber:
+        startingItem: CartridgeRifle762
+        priority: 1
+        whitelist:
+          tags:
+            - CartridgeRifle762
+  - type: MagazineVisuals
+    magState: mag
+    steps: 1
+    zeroVisible: true
+  - type: Appearance
+
+- type: entity
+  parent: [ BaseWeaponSniper, BaseGunWieldable, BaseSecurityContraband ]
+  id: WeaponSniperRemington700
+  name: Remington 700
+  description: A .308 Winchester hunting rifle, produced by third parties from Earth Armories replicas. Features a polymer frame.
+  components:
+  - type: Sprite
+    sprite: _Grit/Objects/Weapons/Guns/Snipers/remington700/big.rsi
+  - type: Clothing
+    sprite: _Grit/Objects/Weapons/Guns/Snipers/remington700/tiny.rsi
+  - type: Item
+    sprite: _Grit/Objects/Weapons/Guns/Snipers/remington700/tiny.rsi
+  - type: Gun
+    fireRate: 1.1
+    soundGunshot:
+      path: /Audio/_Grit/Weapons/Guns/Snipers/tl127.ogg
+    soundEmpty:
+      path: /Audio/_Grit/Weapons/Guns/Snipers/sniper_empty.ogg
+  - type: BallisticAmmoProvider
+    autoCycle: false
+    capacity: 4
+    soundRack:
+      path: /Audio/_Grit/Weapons/Guns/Snipers/tl-127_bolt.ogg
+    proto: Cartridge308win
+    whitelist:
+      tags:
+      - Cartridge308win
+  - type: UseDelay
+    delay: 0.7
+  - type: UseDelayBlockShoot
+  - type: GunRequiresWield
+  - type: SpeedModifiedOnWield
+    sprintModifier: 0.9
+  - type: CursorOffsetRequiresWield
+  - type: EyeCursorOffset
+    maxOffset: 6
+    pvsIncrease: 0.6
+
+# MAGAZINES
+
+- type: entity
+  parent: [ BaseItem, BaseSecurityContraband ]
+  id: MagazineHeavyRifleBR64
+  name: magazine (.45 magnum)
+  components:
+  - type: Tag
+    tags:
+      - MagazineHeavyRifle45
+  - type: BallisticAmmoProvider
+    mayTransfer: true
+    capacity: 18
+    proto: CartridgeMagnum
+    whitelist:
+      tags:
+        - CartridgeMagnum
+  - type: ContainerContainer
+    containers:
+      ballistic-ammo: !type:Container
+  - type: Item
+    size: Small
+    sprite: _Grit/Objects/Weapons/Guns/Ammunition/Magazines/big_mag.rsi
+  - type: Sprite
+    netsync: false
+    sprite: _Grit/Objects/Weapons/Guns/Ammunition/Magazines/big_mag.rsi
+    layers:
+    - state: base
+      map: ["enum.GunVisualLayers.Base"]
+    - state: mag-1
+      map: ["enum.GunVisualLayers.Mag"]
+  - type: MagazineVisuals
+    magState: mag
+    steps: 2
+    zeroVisible: false
+  - type: Appearance
+
+# No MagazineRifle tag: 7.62 magazines must not fit .20 rifle guns.
+- type: entity
+  parent: [ BaseMagazineRifle, BaseSecurityContraband ]
+  id: MagazineRifle762
+  name: magazine (7.62mm rifle)
+  components:
+  - type: BallisticAmmoProvider
+    proto: CartridgeRifle762
+    capacity: 30
+    whitelist:
+      tags:
+        - CartridgeRifle762
+  - type: Sprite
+    sprite: _Grit/Objects/Weapons/Guns/Ammunition/Magazines/762_mag.rsi
+    scale: 0.9, 0.9
+    layers:
+    - state: base
+      map: ["enum.GunVisualLayers.Base"]
+    - state: mag-1
+      map: ["enum.GunVisualLayers.Mag"]
+  - type: MagazineVisuals
+    magState: mag
+    steps: 2
+    zeroVisible: false
+  - type: Tag
+    tags:
+      - MagazineRifle762
+
+- type: entity
+  parent: BaseItem
+  id: BaseMagazineHeavyRifle762
+  abstract: true
+  components:
+  - type: Item
+    size: Normal
+  - type: BallisticAmmoProvider
+    mayTransfer: true
+    capacity: 100
+  - type: ContainerContainer
+    containers:
+      ballistic-ammo: !type:Container
+  - type: Sprite
+    layers:
+    - state: base
+      map: ["enum.GunVisualLayers.Base"]
+    - state: mag-1
+      map: ["enum.GunVisualLayers.Mag"]
+  - type: MagazineVisuals
+    magState: mag
+    steps: 3
+    zeroVisible: false
+  - type: Appearance
+
+- type: entity
+  parent: BaseMagazineHeavyRifle762
+  id: MagazineRifle762Sniper
+  name: rifle magazine (7.62mm rifle)
+  description: Standard USSP and EarthGov type of heavy magazines.
+  components:
+  - type: Tag
+    tags:
+      - MagazineRifle762Sniper
+      - MagazineRifle762
+  - type: BallisticAmmoProvider
+    capacity: 20
+    proto: CartridgeRifle762
+    whitelist:
+      tags:
+        - CartridgeRifle762
+  - type: Item
+    size: Small
+  - type: Sprite
+    netsync: false
+    sprite: _Grit/Objects/Weapons/Guns/Ammunition/Magazines/svd_mag.rsi
+  - type: MagazineVisuals
+    steps: 2
+
+# AMMO BOXES (.308)
+
+- type: entity
+  parent: [BaseItem, BaseSecurityContraband]
+  id: BaseMagazineBox308win
+  name: ammunition box (.308 winchester)
+  abstract: true
+  components:
+  - type: EmitSoundOnPickup
+    sound:
+      path: /Audio/_Goobstation/Items/handling/ammobox_pickup.ogg
+  - type: EmitSoundOnDrop
+    sound:
+      path: /Audio/_Goobstation/Items/handling/ammobox_drop.ogg
+  - type: EmitSoundOnLand
+    sound:
+      path: /Audio/_Goobstation/Items/handling/ammobox_drop.ogg
+  - type: BallisticAmmoProvider
+    mayTransfer: true
+    whitelist:
+      tags:
+        - Cartridge308win
+    proto: Cartridge308win
+    capacity: 24
+  - type: Item
+    size: Small
+  - type: ContainerContainer
+    containers:
+      ballistic-ammo: !type:Container
+  - type: Sprite
+    sprite: _Grit/Objects/Weapons/Guns/Ammunition/Boxes/308win.rsi
+  - type: MagazineVisuals
+    magState: mag
+    steps: 13
+    zeroVisible: false
+  - type: Appearance
+
+- type: entity
+  parent: BaseMagazineBox308win
+  id: MagazineBox308win
+  name: ammunition box (.308 winchester)
+  description: A cardboard box of .308 winchester rounds. Intended to hold general-purpose kinetic ammunition.
+  components:
+  - type: Sprite
+    layers:
+    - state: base
+      map: ["enum.GunVisualLayers.Base"]
+    - state: mag-1
+      map: ["enum.GunVisualLayers.Mag"]
+
+- type: entity
+  parent: BaseMagazineBox308win
+  id: MagazineBox308winUranium
+  name: ammunition box (.308 uranium)
+  description: A cardboard box of .308 winchester rounds. Intended to hold exotic uranium-core ammunition.
+  components:
+  - type: BallisticAmmoProvider
+    proto: Cartridge308winUranium
+  - type: Sprite
+    layers:
+    - state: base
+      map: ["enum.GunVisualLayers.Base"]
+    - state: mag-1
+      map: ["enum.GunVisualLayers.Mag"]
+    - state: uranium
+
+# CARTRIDGES
+
+- type: entity
+  parent: [ BaseCartridge, BaseSecurityContraband ]
+  id: BaseCartridgeRifle762
+  name: cartridge (7.62mm rifle)
+  abstract: true
+  components:
+  - type: Tag
+    tags:
+    - Cartridge
+    - CartridgeRifle762
+  - type: CartridgeAmmo
+    proto: BulletRifle762
+  - type: Sprite
+    sprite: _Grit/Objects/Weapons/Guns/Ammunition/Casings/30_casing.rsi
+    scale: 0.9, 0.9
+    layers:
+    - state: base
+      map: ["enum.AmmoVisualLayers.Base"]
+  - type: Appearance
+  - type: SpentAmmoVisuals
+    state: base
+
+- type: entity
+  parent: BaseCartridgeRifle762
+  id: CartridgeRifle762
+  name: cartridge (7.62mm rifle)
+  description: A classic intermediate cartridge used by many combat rifles and LMGs. Standard kinetic ammunition is common and useful in most situations.
+
+- type: entity
+  parent: [ BaseCartridge, BaseSecurityContraband ]
+  id: Cartridge308win
+  name: cartridge (.308 winchester)
+  components:
+  - type: Tag
+    tags:
+    - Cartridge
+    - Cartridge308win
+  - type: CartridgeAmmo
+    proto: Bullet308win
+  - type: Sprite
+    netsync: false
+    sprite: _Grit/Objects/Weapons/Guns/Ammunition/Casings/60_casing.rsi
+    scale: 0.6, 0.6
+    layers:
+    - state: combat
+      map: ["enum.AmmoVisualLayers.Base"]
+  - type: Appearance
+  - type: SpentAmmoVisuals
+    state: combat
+  - type: StaticPrice
+    price: 10
+
+- type: entity
+  parent: Cartridge308win
+  id: Cartridge308winUranium
+  name: cartridge (.308 uranium)
+  components:
+  - type: CartridgeAmmo
+    proto: Bullet308winUranium
+  - type: Sprite
+    layers:
+    - state: uranium
+      map: ["enum.AmmoVisualLayers.Base"]
+  - type: SpentAmmoVisuals
+    state: uranium
+
+# PROJECTILES
+
+- type: entity
+  parent: BaseBullet
+  id: BulletRifle762
+  name: bullet (7.62mm rifle)
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Projectile
+    damage:
+      types:
+        Piercing: 24
+      armorPenetration: 0.25
+
+- type: entity
+  parent: BaseBullet
+  id: Bullet308win
+  name: bullet (.308)
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Projectile
+    damage:
+      types:
+        Piercing: 38
+      armorPenetration: 0.45
+
+- type: entity
+  parent: BaseBulletUranium
+  id: Bullet308winUranium
+  name: bullet (.308 uranium)
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Projectile
+    damage:
+      types:
+        Piercing: 18
+        Radiation: 12
+      armorPenetration: 0.55

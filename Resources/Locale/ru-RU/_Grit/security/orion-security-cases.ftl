@@ -1,0 +1,24 @@
+# Corvinella - охранные оружейные кейсы Ориона
+ent-BaseCase = кейс
+    .desc = Интересно, что там внутри?
+ent-CaseSecurity = охранный кейс
+    .desc = Красно-чёрный кейс с эмблемой СБ, интересно, что же там?
+    .suffix = СБ, Пустой
+ent-CaseSecurityM28 = охранный кейс с M-28
+    .desc = { ent-CaseSecurity.desc }
+    .suffix = Заполненный
+ent-CaseSecurityDragunov = охранный кейс с Драгуновым
+    .desc = { ent-CaseSecurity.desc }
+    .suffix = Заполненный
+ent-CaseSecurityMosins = охранный кейс с винтовками Мосина
+    .desc = { ent-CaseSecurity.desc }
+    .suffix = Заполненный
+ent-CaseSecurityBR64 = охранный кейс с BR-64
+    .desc = { ent-CaseSecurity.desc }
+    .suffix = Заполненный
+ent-CaseSecurityRemington = охранный кейс с Remington 700
+    .desc = { ent-CaseSecurity.desc }
+    .suffix = Заполненный
+ent-CaseSecurityEnergyRifle = охранный кейс с CR-2
+    .desc = { ent-CaseSecurity.desc }
+    .suffix = Заполненный
