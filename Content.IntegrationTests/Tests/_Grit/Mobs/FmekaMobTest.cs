@@ -1,46 +1,49 @@
-using Robust.Shared.Maths;
-using Robust.Shared.Map.Components;
-using Content.Shared.Maps;
-using System.Numerics;
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using System.Numerics;
 using Content.Client.DamageState;
 using Content.Grit.Shared.Combat.Components;
 using Content.Grit.Shared.Combat.Systems;
+using Content.Server.Body.Components;
 using Content.Server.Ghost.Roles.Components;
 using Content.Server.NPC.Components;
 using Content.Server.NPC.HTN;
+using Content.Shared.Power.Components;
+using Content.Shared.Radio.Components;
+using Content.Shared.Speech.Components;
+using Content.Shared._Grit.Mobs;
 using Content.Shared.Access.Components;
 using Content.Shared.Access.Systems;
-using Content.Server.Body.Components;
 using Content.Shared.Body.Components;
-using Content.Shared.Chemistry.EntitySystems;
 using Content.Shared.Damage;
-using Content.Shared.FixedPoint;
-using Content.Shared.Interaction;
-using Content.Shared.Interaction.Events;
-using Content.Shared.Item.ItemToggle;
-using Content.Shared.Medical.Healing;
-using Content.Shared.Nutrition.Components;
-using Content.Shared.Repairable;
-using Content.Shared.Stacks;
 using Content.Shared.Damage.Components;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
+using Content.Shared.FixedPoint;
 using Content.Shared.Hands.Components;
 using Content.Shared.Hands.EntitySystems;
+using Content.Shared.Humanoid;
+using Content.Shared.Interaction;
 using Content.Shared.Inventory;
+using Content.Shared.Item.ItemToggle;
+using Content.Shared.Maps;
 using Content.Shared.Mobs;
-using Content.Shared.Mobs.Systems;
 using Content.Shared.Mobs.Components;
+using Content.Shared.Mobs.Systems;
+using Content.Shared.Nutrition.Components;
+using Content.Shared.PowerCell.Components;
+using Content.Shared.Repairable;
+using Content.Shared.Rotation;
 using Content.Shared.Silicons.Borgs.Components;
+using Content.Shared.Chat.TypingIndicator;
 using Content.Shared.Weapons.Melee;
 using Robust.Client.GameObjects;
 using Robust.Client.ResourceManagement;
+using Robust.Server.Player;
 using Robust.Shared.GameObjects;
 using Robust.Shared.Map;
+using Robust.Shared.Maths;
 using Robust.Shared.Physics.Components;
-using Robust.Server.Player;
 using Robust.Shared.Prototypes;
 
 namespace Content.IntegrationTests.Tests._Grit.Mobs;
@@ -73,37 +76,60 @@ public sealed class FmekaMobTest
             var structureSys = server.System<CombatStructureSystem>();
             var dodgeSys = server.System<CombatDodgeSystem>();
 
-            // Both mob and spawner prototypes exist and are tagged with GUardantivoid in suffix
+            // Both mob and spawner prototypes exist, are named Anathema, and carry the GUardantivoid suffix
             Assert.That(protoMan.TryIndex(FmekaProto, out var fmekaProto), Is.True);
-            Assert.That(fmekaProto!.EditorSuffix, Is.EqualTo("GUardantivoid"));
+            Assert.That(fmekaProto!.Name, Is.EqualTo("Анафема").Or.EqualTo("Anathema"));
+            Assert.That(fmekaProto.EditorSuffix, Is.EqualTo("GUardantivoid"));
             Assert.That(protoMan.TryIndex(SpawnerProto, out var spawnerProto), Is.True);
-            Assert.That(spawnerProto!.EditorSuffix, Is.EqualTo("GUardantivoid"));
+            Assert.That(spawnerProto!.Name, Is.EqualTo("Спавнер Анафемы").Or.EqualTo("Anathema Spawner"));
+            Assert.That(spawnerProto.EditorSuffix, Is.EqualTo("GUardantivoid"));
 
             // Spawning the spawner works without error
             var spawner = entMan.SpawnEntity(SpawnerProto, map.MapCoords);
             Assert.That(entMan.EntityExists(spawner), Is.True);
 
-            // Spawn fmeka directly
+            // Spawn Anathema directly
             fmeka = entMan.SpawnEntity(FmekaProto, map.MapCoords);
             Assert.That(entMan.EntityExists(fmeka), Is.True);
 
-            // Standalone mob: no inventory slots, not a borg
-            Assert.That(entMan.HasComponent<InventoryComponent>(fmeka), Is.False);
-            Assert.That(entMan.HasComponent<BorgChassisComponent>(fmeka), Is.False);
+            // Standalone unit mob: no inventory slots, not a borg, no battery/power cell, no human crit actions
+            Assert.That(entMan.HasComponent<InventoryComponent>(fmeka), Is.False, "no inventory slots");
+            Assert.That(entMan.HasComponent<BorgChassisComponent>(fmeka), Is.False, "not a borg");
+            Assert.That(entMan.HasComponent<PowerCellSlotComponent>(fmeka), Is.False, "no power cell slot");
+            Assert.That(entMan.HasComponent<PowerCellDrawComponent>(fmeka), Is.False, "no power cell draw");
+            Assert.That(entMan.HasComponent<BatteryComponent>(fmeka), Is.False, "no internal battery");
+            Assert.That(entMan.HasComponent<MobStateActionsComponent>(fmeka), Is.False, "no human crit actions");
 
-            // Two hands that can hold items
+            // Lies down horizontally when knocked down / crawling
+            Assert.That(entMan.TryGetComponent<RotationVisualsComponent>(fmeka, out var rotVis), Is.True);
+            Assert.That(rotVis!.DefaultRotation.Degrees, Is.EqualTo(0).Within(0.01));
+            Assert.That(rotVis.HorizontalRotation.Degrees, Is.EqualTo(90).Within(0.01));
+
+            // Silicon speech polish & built-in station radio
+            Assert.That(entMan.TryGetComponent<TypingIndicatorComponent>(fmeka, out var typing), Is.True);
+            Assert.That(typing!.TypingIndicatorPrototype.Id, Is.EqualTo("robot"));
+            Assert.That(entMan.HasComponent<DamagedSiliconAccentComponent>(fmeka), Is.True);
+            Assert.That(entMan.HasComponent<IntrinsicRadioReceiverComponent>(fmeka), Is.True);
+            Assert.That(entMan.TryGetComponent<IntrinsicRadioTransmitterComponent>(fmeka, out var radioTx), Is.True);
+            Assert.That(radioTx!.Channels, Does.Contain("Common"));
+            Assert.That(radioTx.Channels, Does.Contain("Service"));
+            Assert.That(entMan.TryGetComponent<ActiveRadioComponent>(fmeka, out var activeRadio), Is.True);
+            Assert.That(activeRadio!.Channels, Does.Contain("Common"));
+            Assert.That(activeRadio.Channels, Does.Contain("Service"));
+
+            // Two hands that can hold items, with vertical offset for her taller 32x64 sprite
             Assert.That(entMan.TryGetComponent<HandsComponent>(fmeka, out var hands), Is.True);
             Assert.That(hands!.Hands.Count, Is.EqualTo(2));
+            Assert.That(entMan.TryGetComponent<InhandOffsetComponent>(fmeka, out var inhandOffset), Is.True);
+            Assert.That(inhandOffset!.Offset.Y, Is.GreaterThan(0.15f));
             glass = entMan.SpawnEntity(GlassProto, map.MapCoords);
             Assert.That(handsSys.TryPickupAnyHand(fmeka, glass, checkActionBlocker: false), Is.True);
             Assert.That(handsSys.IsHolding(fmeka, glass, out _), Is.True);
 
-            // Station borg access (AllAccess + Borg)
-            Assert.That(entMan.HasComponent<AccessComponent>(fmeka), Is.True);
-            var tags = accessReader.FindAccessTags(fmeka);
-            Assert.That(tags, Does.Contain(new ProtoId<Content.Shared.Access.AccessLevelPrototype>("Borg")));
-            Assert.That(tags, Does.Contain(new ProtoId<Content.Shared.Access.AccessLevelPrototype>("Bar")));
-            Assert.That(tags, Does.Contain(new ProtoId<Content.Shared.Access.AccessLevelPrototype>("Command")));
+            // Station borg access is disabled while unoccupied (like borgs)
+            Assert.That(entMan.TryGetComponent<AccessComponent>(fmeka, out var accessComp), Is.True);
+            Assert.That(accessComp!.Enabled, Is.False, "access disabled without a player");
+            Assert.That(accessReader.FindAccessTags(fmeka), Is.Empty, "no door access without a player");
 
             // Role setup mirroring Pun Pun (GhostRole + GhostTakeoverAvailable), but no NPC AI:
             // with no player inside she stands inactive.
@@ -113,9 +139,11 @@ public sealed class FmekaMobTest
             Assert.That(entMan.HasComponent<HTNComponent>(fmeka), Is.False, "no HTN AI");
             Assert.That(entMan.HasComponent<NPCRetaliationComponent>(fmeka), Is.False, "no NPC retaliation");
 
-            // IPC-like body
+            // Silicon unit body (revivable by repair)
             Assert.That(entMan.TryGetComponent<DamageableComponent>(fmeka, out var dmgable), Is.True);
             Assert.That(dmgable!.DamageContainerID?.Id, Is.EqualTo("SiliconRadiation"));
+            Assert.That(entMan.TryGetComponent<MobThresholdsComponent>(fmeka, out var thresholds), Is.True);
+            Assert.That(thresholds!.AllowRevives, Is.True, "can be revived by repair");
             Assert.That(entMan.HasComponent<RepairableComponent>(fmeka), Is.True);
             Assert.That(entMan.HasComponent<BloodstreamComponent>(fmeka), Is.False, "no blood");
             Assert.That(entMan.HasComponent<RespiratorComponent>(fmeka), Is.False, "no breathing");
@@ -127,7 +155,6 @@ public sealed class FmekaMobTest
             Assert.That(physics!.Mass, Is.EqualTo(71.2f).Within(0.1f));
             Assert.That(entMan.HasComponent<MeleeWeaponComponent>(fmeka), Is.True);
             Assert.That(entMan.HasComponent<StaminaComponent>(fmeka), Is.True);
-            Assert.That(entMan.HasComponent<DamageableComponent>(fmeka), Is.True);
             Assert.That(entMan.HasComponent<CombatBlockComponent>(fmeka), Is.True);
             Assert.That(entMan.HasComponent<CombatKickComponent>(fmeka), Is.True);
             Assert.That(entMan.HasComponent<CombatMomentumComponent>(fmeka), Is.True);
@@ -140,9 +167,8 @@ public sealed class FmekaMobTest
 
         await server.WaitPost(() =>
         {
-            // Corvinella - a real player mind (with a user id): only then are fmeka's eyes lit.
             var minds = server.System<Content.Shared.Mind.SharedMindSystem>();
-            var mind = minds.CreateMind(pair.Player!.UserId, "fmeka test");
+            var mind = minds.CreateMind(pair.Player!.UserId, "anathema test");
             minds.TransferTo(mind, fmeka);
             var playerMan = server.ResolveDependency<IPlayerManager>();
             playerMan.SetAttachedEntity(pair.Player!, fmeka);
@@ -150,7 +176,18 @@ public sealed class FmekaMobTest
 
         await pair.RunTicksSync(10);
 
-        // Verify client RSI states & Alive visual layers
+        // Once a player is attached, borg access turns on
+        await server.WaitAssertion(() =>
+        {
+            var accessReader = server.System<AccessReaderSystem>();
+            Assert.That(server.EntMan.GetComponent<AccessComponent>(fmeka).Enabled, Is.True);
+            var tags = accessReader.FindAccessTags(fmeka);
+            Assert.That(tags, Does.Contain(new ProtoId<Content.Shared.Access.AccessLevelPrototype>("Borg")));
+            Assert.That(tags, Does.Contain(new ProtoId<Content.Shared.Access.AccessLevelPrototype>("Bar")));
+            Assert.That(tags, Does.Contain(new ProtoId<Content.Shared.Access.AccessLevelPrototype>("Command")));
+        });
+
+        // Verify client RSI states, Alive visual layers, and handcuff/in-hand offsets
         var netFmeka = server.EntMan.GetNetEntity(fmeka);
         await client.WaitAssertion(() =>
         {
@@ -165,16 +202,19 @@ public sealed class FmekaMobTest
             var sprite = client.EntMan.GetComponent<SpriteComponent>(cEnt);
             var baseLayer = sprite.LayerMapGet(DamageStateVisualLayers.Base);
             var eyesLayer = sprite.LayerMapGet(DamageStateVisualLayers.BaseUnshaded);
+            var cuffsLayer = sprite.LayerMapGet(HumanoidVisualLayers.Handcuffs);
             Assert.That(sprite[baseLayer].RsiState.Name, Is.EqualTo("alive"));
             Assert.That(sprite[eyesLayer].RsiState.Name, Is.EqualTo("alive_e"));
             Assert.That(sprite[eyesLayer].Visible, Is.True);
+            Assert.That(client.System<SpriteSystem>().TryGetLayer((cEnt, sprite), cuffsLayer, out var cuffsLayerData, false), Is.True);
+            Assert.That(cuffsLayerData!.Offset.Y, Is.EqualTo(0.1875f).Within(0.001f));
         });
 
         // Damage into Critical -> crit state, unshaded eyes hidden
         await server.WaitAssertion(() =>
         {
             var dmgSys = server.System<DamageableSystem>();
-            // With a player inside, the soft crit band (100-150) keeps her alive, so go past 150 into the full crit.
+            // With a player inside, the soft crit band (100-150) keeps her alive, so go past 150 into full crit.
             dmgSys.TryChangeDamage(fmeka, new DamageSpecifier(server.ProtoMan.Index(BluntDamage), 160), ignoreResistances: true);
             Assert.That(server.EntMan.GetComponent<MobStateComponent>(fmeka).CurrentState, Is.EqualTo(MobState.Critical));
         });
@@ -215,12 +255,12 @@ public sealed class FmekaMobTest
     }
 
     [Test]
-    public async Task IpcRepairWelderAndCableButNotMedkits()
+    public async Task IpcRepairWelderAndCableButNotMedkitsAndRevivesFromDead()
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
         var server = pair.Server;
         // Station floor (not subfloor): on plating a cable coil places a cable under the clicked tile
-        // instead of repairing, which is normal cable behaviour, not specific to fmeka.
+        // instead of repairing, which is normal cable behaviour, not specific to Anathema.
         var map = await pair.CreateTestMap();
         var entMan = server.EntMan;
         await server.WaitPost(() =>
@@ -235,9 +275,7 @@ public sealed class FmekaMobTest
         EntityUid fmeka = default;
         EntityUid user = default;
         var damageable = server.System<DamageableSystem>();
-        var mobState = server.System<MobStateSystem>();
 
-        FixedPoint2 Total() => entMan.GetComponent<DamageableComponent>(fmeka).TotalDamage;
         FixedPoint2 Of(string type) => entMan.GetComponent<DamageableComponent>(fmeka).Damage.DamageDict.TryGetValue(type, out var v) ? v : 0;
 
         async Task UseOn(string itemProto)
@@ -255,10 +293,8 @@ public sealed class FmekaMobTest
             await server.WaitPost(() =>
             {
                 var coords = entMan.GetComponent<TransformComponent>(fmeka).Coordinates;
-                // Real interaction path (InteractUsing -> BeforeRangedInteract -> AfterInteract on the used item).
                 server.System<SharedInteractionSystem>().InteractUsing(user, item, fmeka, coords);
             });
-            // Repairs/heals use do-afters (welder 3 s); let them finish.
             await pair.RunTicksSync(30 * 8);
             await server.WaitPost(() =>
             {
@@ -285,7 +321,7 @@ public sealed class FmekaMobTest
         await UseOn("Brutepack");
         FixedPoint2 bruteAfterMedkit = FixedPoint2.Zero;
         await server.WaitPost(() => { bruteAfterMedkit = Of("Blunt"); });
-        Assert.That(bruteAfterMedkit, Is.EqualTo(bruteBefore), "brutepack must not repair an IPC-like body");
+        Assert.That(bruteAfterMedkit, Is.EqualTo(bruteBefore), "brutepack must not repair a silicon unit");
 
         await UseOn("Welder");
         FixedPoint2 bruteAfterWelder = FixedPoint2.Zero;
@@ -304,18 +340,36 @@ public sealed class FmekaMobTest
         await UseOn("Ointment");
         FixedPoint2 burnAfterOintment = FixedPoint2.Zero;
         await server.WaitPost(() => { burnAfterOintment = Of("Heat"); });
-        Assert.That(burnAfterOintment, Is.EqualTo(burnBefore), "ointment must not repair an IPC-like body");
+        Assert.That(burnAfterOintment, Is.EqualTo(burnBefore), "ointment must not repair a silicon unit");
 
         await UseOn("CableApcStack10");
         FixedPoint2 burnAfterCable = FixedPoint2.Zero;
         await server.WaitPost(() => { burnAfterCable = Of("Heat"); });
         Assert.That(burnAfterCable, Is.LessThan(burnAfterOintment), "cable coil repairs Heat");
 
+        // Revive from Dead by repair (allowRevives: true): push into Dead (205 Blunt), then weld back out of Dead
+        // and heal below 100 to Alive.
+        await server.WaitAssertion(() =>
+        {
+            var cur = entMan.GetComponent<DamageableComponent>(fmeka).TotalDamage;
+            var toDeal = FixedPoint2.New(205) - cur;
+            damageable.TryChangeDamage(fmeka, new DamageSpecifier(server.ProtoMan.Index(BluntDamage), toDeal), ignoreResistances: true);
+            Assert.That(entMan.GetComponent<MobStateComponent>(fmeka).CurrentState, Is.EqualTo(MobState.Dead), "Anathema is Dead at 205 damage");
+        });
+
+        await UseOn("Welder");
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(entMan.GetComponent<MobStateComponent>(fmeka).CurrentState, Is.EqualTo(MobState.Critical), "welder revives Dead Anathema into Critical");
+            damageable.TryChangeDamage(fmeka, new DamageSpecifier(server.ProtoMan.Index(BluntDamage), -120), ignoreResistances: true);
+            Assert.That(entMan.GetComponent<MobStateComponent>(fmeka).CurrentState, Is.EqualTo(MobState.Alive), "repairing below 100 brings Anathema back to Alive");
+        });
+
         await pair.CleanReturnAsync();
     }
 
     [Test]
-    public async Task EyesFollowPlayerEmpStunsAndSoundActionsGranted()
+    public async Task EyesAndAccessFollowPlayerEmpStunsAndSoundActionsGranted()
     {
         await using var pair = await PoolManager.GetServerClient(new PoolSettings { Connected = true });
         var server = pair.Server;
@@ -345,18 +399,22 @@ public sealed class FmekaMobTest
             return sprite[sprite.LayerMapGet(DamageStateVisualLayers.BaseUnshaded)].Visible;
         }
 
-        // Freshly spawned, nobody inside: eyes off.
+        // Freshly spawned, nobody inside: eyes and access off.
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(entMan.GetComponent<AccessComponent>(fmeka).Enabled, Is.False, "access off when unoccupied");
+        });
         await client.WaitAssertion(() =>
         {
-            Assert.That(EyesVisible(), Is.False, "eyes are off when fmeka has no player");
+            Assert.That(EyesVisible(), Is.False, "eyes are off when Anathema has no player");
         });
 
-        // A player takes over (mind with a user id): eyes on.
+        // A player attaches: eyes and access turn on.
         EntityUid mind = default;
         await server.WaitPost(() =>
         {
             var minds = server.System<Content.Shared.Mind.SharedMindSystem>();
-            var m = minds.CreateMind(pair.Player!.UserId, "fmeka test");
+            var m = minds.CreateMind(pair.Player!.UserId, "anathema test");
             mind = m.Owner;
             minds.TransferTo(mind, fmeka);
             server.ResolveDependency<IPlayerManager>().SetAttachedEntity(pair.Player!, fmeka);
@@ -364,12 +422,11 @@ public sealed class FmekaMobTest
         await pair.RunTicksSync(10);
         await server.WaitAssertion(() =>
         {
-            Assert.That(server.System<Content.Shared.Mind.SharedMindSystem>().TryGetMind(fmeka, out _, out var mc) && mc!.UserId != null,
-                Is.True, "fmeka has a player mind");
+            Assert.That(entMan.GetComponent<AccessComponent>(fmeka).Enabled, Is.True, "access turns on when a player attaches");
         });
         await client.WaitAssertion(() =>
         {
-            Assert.That(EyesVisible(), Is.True, "eyes light up when a player takes control");
+            Assert.That(EyesVisible(), Is.True, "eyes light up when a player attaches");
         });
 
         // Both sound actions are granted.
@@ -409,9 +466,9 @@ public sealed class FmekaMobTest
         {
             var standing = server.System<Content.Shared.Standing.StandingStateSystem>();
             var status = server.System<Content.Shared.StatusEffectNew.StatusEffectsSystem>();
-            Assert.That(standing.IsDown(fmeka), Is.True, "EMP knocks fmeka down");
+            Assert.That(standing.IsDown(fmeka), Is.True, "EMP knocks Anathema down");
             Assert.That(entMan.HasComponent<Content.Shared.Stunnable.KnockedDownComponent>(fmeka), Is.True);
-            Assert.That(status.HasStatusEffect(fmeka, Content.Shared.Stunnable.SharedStunSystem.StunId), Is.True, "EMP stuns fmeka");
+            Assert.That(status.HasStatusEffect(fmeka, Content.Shared.Stunnable.SharedStunSystem.StunId), Is.True, "EMP stuns Anathema");
             Assert.That(status.TryGetTime(fmeka, Content.Shared.Stunnable.SharedStunSystem.StunId, out var stunTime), Is.True);
             var stunLeft = (stunTime.EndEffectTime!.Value - timing.CurTime).TotalSeconds;
             Assert.That(stunLeft, Is.EqualTo(5.0).Within(0.5), "stun lasts about 5 s");
@@ -420,7 +477,7 @@ public sealed class FmekaMobTest
             Assert.That(downLeft, Is.EqualTo(5.0).Within(0.5), "knockdown lasts about 5 s");
         });
 
-        // After ~5 s she is up and no longer stunned.
+        // After ~5 s she is no longer stunned.
         await pair.RunTicksSync(30 * 6);
         await server.WaitAssertion(() =>
         {
@@ -431,18 +488,21 @@ public sealed class FmekaMobTest
                 "knockdown timer is over after about 5 s");
         });
 
-        // The player leaves: eyes off again.
+        // Player detaches (disconnect / aghost, even while Mind remains): eyes and access turn off immediately.
         await server.WaitPost(() =>
         {
-            server.System<Content.Shared.Mind.SharedMindSystem>().TransferTo(mind, null, createGhost: false);
+            server.ResolveDependency<IPlayerManager>().SetAttachedEntity(pair.Player!, null);
         });
         await pair.RunTicksSync(10);
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(entMan.GetComponent<AccessComponent>(fmeka).Enabled, Is.False, "access turns off when player detaches");
+        });
         await client.WaitAssertion(() =>
         {
-            Assert.That(EyesVisible(), Is.False, "eyes go off when the player leaves");
+            Assert.That(EyesVisible(), Is.False, "eyes turn off when player detaches");
         });
 
         await pair.CleanReturnAsync();
     }
-
 }

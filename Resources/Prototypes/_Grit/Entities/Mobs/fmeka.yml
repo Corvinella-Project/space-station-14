@@ -3,20 +3,75 @@
 - type: entity
   parent:
   - BaseMob
-  - MobDamageable
   - MobCombat
   id: MobFmeka
-  name: Fmeka
+  name: Anathema
   suffix: GUardantivoid
-  description: "A tall blue cat-eared service android built to help out around the bar and handle odd jobs around the station. Built like an IPC: it is repaired with a welder and cable coils, not with medkits."
+  description: "A tall blue cat-eared service unit built to help out around the bar and handle odd jobs around the station. Built without a battery and with human-like hands; repaired with a welder and cable coils, not with medkits."
   components:
-  - type: PainImmune # Corvinella - inorganic, like IPCs
+  # Corvinella - Silicon unit base (without battery, inventory slots, or borg modules)
+  - type: VoiceChatEffect
+    effect: Robot
+  - type: Reactive
+    groups:
+      Acidic: [Touch]
+  - type: DamageOnHighSpeedImpact
+    damage:
+      types:
+        Blunt: 5
+    soundHit:
+      collection: MetalThud
+  - type: ZombieImmune
+  - type: Uncloneable
+  - type: PainImmune # Corvinella - inorganic, like IPCs/units
   - type: SoftCrit # Corvinella
-  # Corvinella - IPC-like body: silicon damage container (medkits only work on Biological), IPC resistances,
-  # repaired with a welder (Brute) and cable coils (Heat/Shock/Ion/Radiation).
+  - type: MovedByPressure
+  - type: ProtectedFromStepTriggers
+  - type: Pullable
+  - type: Grabbable
+  - type: Stamina
+  - type: LightningTarget
+    priority: 2
+    lightningExplode: false
   - type: Damageable
     damageContainer: SiliconRadiation
     damageModifierSet: IPC
+  - type: MobState
+    allowedStates:
+    - Alive
+    - Critical
+    - Dead
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      100: Critical
+      200: Dead
+    stateAlertDict:
+      Alive: BorgHealth
+      Critical: BorgCrit
+      Dead: BorgDead
+    showOverlays: false
+    allowRevives: true
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 75
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          path: /Audio/Machines/warning_buzzer.ogg
+          params:
+            volume: 5
+    - trigger:
+        !type:DamageTrigger
+        damage: 300
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalBreak
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]
   - type: Repairable
     fuelCost: 5
     doAfterDelay: 3
@@ -33,6 +88,7 @@
     - Piercing
     - Heat
     - Shock
+    locPrefix: silicon
   - type: Sprite
     drawdepth: Mobs
     sprite: _Grit/Mobs/fmeka.rsi
@@ -48,7 +104,11 @@
       color: "#ffffff"
       sprite: Objects/Misc/handcuffs.rsi
       state: body-overlay-2
+      offset: 0, 0.1875
       visible: false
+  - type: RotationVisuals
+    defaultRotation: 0
+    horizontalRotation: 90
   - type: Icon
     sprite: _Grit/Mobs/fmeka.rsi
     state: alive
@@ -121,6 +181,8 @@
     sortedHands:
     - hand_right
     - hand_left
+  - type: InhandOffset
+    offset: 0, 0.21875
   - type: ComplexInteraction
   - type: Puller
   - type: StandingState
@@ -135,7 +197,7 @@
   - type: FloatingVisuals
   - type: Deathgasp
     prototype: SiliconDeathgasp
-  # IPC status effects: no drunk, no forced sleep
+  # Silicon unit status effects: no drunk, no forced sleep
   - type: StatusEffects
     allowed:
     - Stun
@@ -151,10 +213,22 @@
     - Pacified
     - Flashed
   - type: Access
+    enabled: false # enabled only while a player is inside, like borgs
     groups:
     - AllAccess
     tags:
     - Borg
+  - type: IntrinsicRadioReceiver
+  - type: IntrinsicRadioTransmitter
+    channels:
+    - Binary
+    - Common
+    - Service
+  - type: ActiveRadio
+    channels:
+    - Binary
+    - Common
+    - Service
   - type: GhostRole
     prob: 1
     makeSentient: true
@@ -175,7 +249,9 @@
     - Passive
     - NanoTrasen
   - type: Speech
+    speechVerb: Robotic
     speechSounds: Alto
+  - type: DamagedSiliconAccent
   - type: DamageForceSay
   - type: Vocal
     sounds:
@@ -186,17 +262,21 @@
     speaks:
     - TauCetiBasic
     - SolCommon
+    - RobotTalk
     understands:
     - TauCetiBasic
     - SolCommon
+    - RobotTalk
   - type: Emoting
   - type: BodyEmotes
     soundsId: GeneralBodyEmotes
   - type: TypingIndicator
+    proto: robot
   - type: SSDIndicator
-  # Corvinella - eyes are lit only while a player is inside; EMP knocks her down and stuns her for 5 s;
-  # "Meow" and "Nyaa" actions.
+  # Corvinella - eyes and door access are active only while a player is attached;
+  # EMP knocks her down and stuns her for 5 s; "Meow" and "Nyaa" actions.
   - type: PlayerEyes
+    toggleAccess: true
   - type: EmpStun
     duration: 5
   - type: ActionGrant
@@ -224,7 +304,7 @@
 - type: entity
   parent: MarkerBase
   id: SpawnMobFmeka
-  name: Fmeka Spawner
+  name: Anathema Spawner
   suffix: GUardantivoid
   components:
   - type: Sprite
@@ -237,7 +317,7 @@
     prototypes:
     - MobFmeka
 
-# Corvinella - Fmeka's sound actions
+# Corvinella - Anathema's sound actions
 - type: entity
   parent: BaseAction
   id: ActionFmekaMeow
