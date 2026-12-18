@@ -440,6 +440,135 @@ public sealed class CombatStructureTest
         await ctx.Pair.CleanReturnAsync();
     }
 
+    /// <summary>Seconds of regeneration since the break stun ended (negative while stunned).</summary>
+    private static double SinceRegenStart(Ctx ctx, EntityUid uid)
+    {
+        return (ctx.Timing.CurTime - ctx.EntMan.GetComponent<CombatStructureComponent>(uid).RegenStart).TotalSeconds;
+    }
+
+    [Test]
+    public async Task BrokenFastRegenStopsAtHalf()
+    {
+        var ctx = await Setup();
+        EntityUid mob = default;
+        var comp = default(CombatStructureComponent)!;
+        await ctx.Pair.Server.WaitPost(() =>
+        {
+            mob = SpawnMob(ctx, new Vector2(0.5f, 0.5f));
+            comp = ctx.EntMan.GetComponent<CombatStructureComponent>(mob);
+            Assert.That(comp.BrokenFastRegenThreshold, Is.EqualTo(0.5f));
+            Assert.That(comp.BreakStun, Is.EqualTo(TimeSpan.FromSeconds(3)));
+            ctx.Structure.Drain(mob, 1000f, null, out var broken);
+            Assert.That(broken, Is.True, "drain to zero did not break");
+        });
+
+        // Past 50 % the server rebases RegenStart, so time is measured from the break's own regen start.
+        var regenStart = TimeSpan.Zero;
+        await ctx.Pair.Server.WaitPost(() => regenStart = comp.RegenStart);
+        double SinceBreakRegen() => (ctx.Timing.CurTime - regenStart).TotalSeconds;
+
+        async Task WaitSinceRegen(double seconds)
+        {
+            var left = seconds - SinceBreakRegen();
+            if (left > 0)
+                await ctx.Pair.Server.WaitRunTicks(Ticks(ctx, left));
+        }
+
+        // 3 s: the stun ends, structure still 0.
+        await WaitSinceRegen(-0.1);
+        await ctx.Pair.Server.WaitAssertion(() =>
+            Assert.That(ctx.Structure.GetFraction(mob), Is.EqualTo(0f).Within(0.001f), "regenerated during the stun"));
+
+        // 3 + 2.5 s: 25 %, the guard can be raised again.
+        await WaitSinceRegen(2.5);
+        await ctx.Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(SinceBreakRegen(), Is.EqualTo(2.5).Within(0.05));
+            Assert.That(ctx.Structure.GetFraction(mob), Is.EqualTo(0.25f).Within(0.01f), "fast regen to 25 %");
+            Assert.That(ctx.Structure.CanRaiseGuard(mob), Is.True, "guard can't be raised at 25 %");
+        });
+
+        // 3 + 5 s: 50 %.
+        await WaitSinceRegen(5.0);
+        await ctx.Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(SinceBreakRegen(), Is.EqualTo(5.0).Within(0.05));
+            Assert.That(ctx.Structure.GetFraction(mob), Is.EqualTo(0.5f).Within(0.01f), "fast regen to 50 %");
+        });
+
+        // Past 50 % the break is over.
+        await ctx.Pair.Server.WaitRunTicks(Ticks(ctx, 0.5));
+        await ctx.Pair.Server.WaitAssertion(() =>
+            Assert.That(comp.Broken, Is.False, "Broken not cleared past 50 %"));
+
+        // 3 + 10 s: 75 %, not 100 % (normal 5 %/s above 50 %).
+        await WaitSinceRegen(10.0);
+        await ctx.Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(SinceBreakRegen(), Is.EqualTo(10.0).Within(0.05));
+            Assert.That(ctx.Structure.GetFraction(mob), Is.EqualTo(0.75f).Within(0.01f), "normal regen above 50 %");
+        });
+
+        // 3 + 15 s: 100 %.
+        await WaitSinceRegen(15.0);
+        await ctx.Pair.Server.WaitAssertion(() =>
+        {
+            Assert.That(SinceBreakRegen(), Is.EqualTo(15.0).Within(0.05));
+            Assert.That(ctx.Structure.GetFraction(mob), Is.EqualTo(1f).Within(0.001f), "not full at 18 s");
+        });
+        await ctx.Pair.CleanReturnAsync();
+    }
+
+    [Test]
+    public async Task DrainAfterBrokenRecoveryRegeneratesNormally()
+    {
+        var ctx = await Setup();
+        EntityUid mob = default;
+        var comp = default(CombatStructureComponent)!;
+        await ctx.Pair.Server.WaitPost(() =>
+        {
+            mob = SpawnMob(ctx, new Vector2(0.5f, 0.5f));
+            comp = ctx.EntMan.GetComponent<CombatStructureComponent>(mob);
+            ctx.Structure.Drain(mob, 1000f, null, out var broken);
+            Assert.That(broken, Is.True);
+        });
+
+        // Recover to about 60 %: 3 s stun + 5 s fast (to 50 %) + 2 s normal.
+        await ctx.Pair.Server.WaitRunTicks(Ticks(ctx, 10.0));
+        var before = 0f;
+        await ctx.Pair.Server.WaitPost(() =>
+        {
+            before = ctx.Structure.GetFraction(mob);
+            Assert.That(before, Is.GreaterThan(0.5f).And.LessThan(0.75f), "not recovered past 50 %");
+            ctx.Structure.Drain(mob, 10f, null, out var broken);
+            Assert.That(broken, Is.False);
+            Assert.That(comp.Broken, Is.False, "a hit after recovering past 50 % kept Broken");
+        });
+
+        var afterHit = 0f;
+        await ctx.Pair.Server.WaitAssertion(() =>
+        {
+            afterHit = ctx.Structure.GetStructure(mob);
+            Assert.That(afterHit, Is.EqualTo(before * 100f - 10f).Within(0.6f), "drain amount");
+        });
+
+        // 5 s pause.
+        await ctx.Pair.Server.WaitRunTicks(Ticks(ctx, 4.5));
+        await ctx.Pair.Server.WaitAssertion(() =>
+            Assert.That(ctx.Structure.GetStructure(mob), Is.EqualTo(afterHit).Within(0.01f), "regenerated during the pause"));
+
+        // Then normal 5 %/s: 2 s -> +10.
+        await ctx.Pair.Server.WaitRunTicks(Ticks(ctx, 2.5));
+        await ctx.Pair.Server.WaitAssertion(() =>
+        {
+            var elapsed = SinceRegenStart(ctx, mob);
+            Assert.That(elapsed, Is.EqualTo(2.0).Within(0.1));
+            Assert.That(ctx.Structure.GetStructure(mob), Is.EqualTo(afterHit + 5f * (float) elapsed).Within(0.3f), "not normal regen after the hit");
+            Assert.That(comp.Broken, Is.False);
+        });
+        await ctx.Pair.CleanReturnAsync();
+    }
+
     private static readonly EntProtoId CqcManual = "CQCManual";
 
     /// <summary>Teaches a combo martial art (CQC) the way a player learns it: reading the manual.</summary>

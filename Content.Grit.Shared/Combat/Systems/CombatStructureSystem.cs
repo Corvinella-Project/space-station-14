@@ -76,8 +76,34 @@ public sealed partial class CombatStructureSystem : EntitySystem
         if (now <= comp.RegenStart)
             return drained;
 
-        var rate = comp.RegenRate * max * (comp.Broken ? comp.BrokenRegenMultiplier : 1f);
-        return MathF.Max(0f, drained - (float) (now - comp.RegenStart).TotalSeconds * rate);
+        var elapsed = (float) (now - comp.RegenStart).TotalSeconds;
+        var normalRate = comp.RegenRate * max;
+        if (normalRate <= 0f)
+            return drained;
+
+        // After a break the doubled rate applies only until the fast-regen threshold; above it the normal rate.
+        if (comp.Broken && comp.BrokenRegenMultiplier > 1f)
+        {
+            var fastFloorDrained = max * (1f - Math.Clamp(comp.BrokenFastRegenThreshold, 0f, 1f));
+            if (drained > fastFloorDrained)
+            {
+                var fastRate = normalRate * comp.BrokenRegenMultiplier;
+                var fastTime = (drained - fastFloorDrained) / fastRate;
+                if (elapsed <= fastTime)
+                    return drained - elapsed * fastRate;
+
+                drained = fastFloorDrained;
+                elapsed -= fastTime;
+            }
+        }
+
+        return MathF.Max(0f, drained - elapsed * normalRate);
+    }
+
+    /// <summary>Drained amount at which a broken guard reaches <see cref="CombatStructureComponent.BrokenFastRegenThreshold"/>.</summary>
+    private static float FastFloorDrained(CombatStructureComponent comp, float max)
+    {
+        return max * (1f - Math.Clamp(comp.BrokenFastRegenThreshold, 0f, 1f));
     }
 
     public float GetStructure(EntityUid uid, CombatStructureComponent? comp = null)
@@ -140,6 +166,11 @@ public sealed partial class CombatStructureSystem : EntitySystem
         var now = _timing.CurTime;
         var max = GetMax(uid, comp);
         var drained = GetDrained(comp, max, now);
+
+        // Recovered past the fast-regen threshold after a break: the break is over, a new drain regenerates normally.
+        if (comp.Broken && drained <= FastFloorDrained(comp, max) + 0.001f)
+            comp.Broken = false;
+
         var left = max - drained;
         var absorbed = MathF.Min(absorb, left);
 
@@ -246,10 +277,19 @@ public sealed partial class CombatStructureSystem : EntitySystem
             if (comp.Drained > 0f && now > comp.RegenStart)
             {
                 var max = GetMax(uid, comp);
-                if (GetDrained(comp, max, now) <= 0f)
+                var currentDrained = GetDrained(comp, max, now);
+                if (currentDrained <= 0f)
                 {
                     // Fully regenerated: normalise the stored state.
                     comp.Drained = 0f;
+                    comp.Broken = false;
+                    Dirty(uid, comp);
+                }
+                else if (comp.Broken && currentDrained <= FastFloorDrained(comp, max) + 0.001f)
+                {
+                    // Past the fast-regen threshold: the break is over. Rebase so the normal rate continues from here.
+                    comp.Drained = currentDrained;
+                    comp.RegenStart = now;
                     comp.Broken = false;
                     Dirty(uid, comp);
                 }

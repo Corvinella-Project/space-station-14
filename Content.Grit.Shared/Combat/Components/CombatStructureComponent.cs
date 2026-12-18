@@ -53,13 +53,17 @@ public sealed partial class CombatStructureComponent : Component
     [DataField, AutoNetworkedField]
     public float RegenRate = 0.05f;
 
-    /// <summary>Was the guard broken: regenerates faster (like stamina after a crit) and can't be raised below <see cref="RaiseThreshold"/>.</summary>
+    /// <summary>Was the guard broken: regenerates faster up to <see cref="BrokenFastRegenThreshold"/> (like stamina after a crit) and can't be raised below <see cref="RaiseThreshold"/>.</summary>
     [DataField, AutoNetworkedField]
     public bool Broken;
 
     /// <summary>Regeneration multiplier after a break.</summary>
     [DataField, AutoNetworkedField]
     public float BrokenRegenMultiplier = 2f;
+
+    /// <summary>After a break the faster regeneration lasts only up to this share of the maximum; above it the normal rate applies.</summary>
+    [DataField, AutoNetworkedField]
+    public float BrokenFastRegenThreshold = 0.5f;
 
     /// <summary>After a break the block can be raised again only from this share of the maximum.</summary>
     [DataField, AutoNetworkedField]
