@@ -114,8 +114,8 @@ namespace Content.Shared.Movement.Systems
             var ev = new RefreshMovementSpeedModifiersEvent(isImmune);
             RaiseLocalEvent(uid, ev);
 
-            // Corvinella-start - a lying body moves at the absolute crawl speed, a body with no legs and no arms doesn't move
-            var crawl = new CrawlSpeedOverrideEvent(move.BaseWalkSpeed, move.BaseSprintSpeed, ev.WalkSpeedModifier, ev.SprintSpeedModifier);
+            // Corvinella-start - the crawl speed is the dynamic one, but never below the crawl floor; no legs and no arms: no movement
+            var crawl = new CrawlSpeedLimitEvent(move.BaseWalkSpeed, move.BaseSprintSpeed, ev.WalkSpeedModifier, ev.SprintSpeedModifier);
             RaiseLocalEvent(uid, ref crawl);
             var walkModifier = crawl.WalkModifier;
             var sprintModifier = crawl.SprintModifier;
@@ -126,9 +126,9 @@ namespace Content.Shared.Movement.Systems
                 return;
 
 
-            // Corvinella - the absolute crawl speed isn't cut by the cap of the modifier (the base speed may be far below 2.5)
-            move.WalkSpeedModifier = crawl.Overridden ? walkModifier : Math.Min(walkModifier, _maxSpeed); // Goobstation Change
-            move.SprintSpeedModifier = crawl.Overridden ? sprintModifier : Math.Min(sprintModifier, _maxSpeed); // Goobstation Change
+            // Corvinella - the crawl floor isn't cut by the cap of the modifier (the base speed may be far below 2.5)
+            move.WalkSpeedModifier = crawl.Adjusted ? walkModifier : Math.Min(walkModifier, _maxSpeed); // Goobstation Change
+            move.SprintSpeedModifier = crawl.Adjusted ? sprintModifier : Math.Min(sprintModifier, _maxSpeed); // Goobstation Change
             Dirty(uid, move);
         }
 
@@ -141,7 +141,7 @@ namespace Content.Shared.Movement.Systems
             move.BaseSprintSpeed = baseSprintSpeed;
             move.Acceleration = acceleration;
             Dirty(uid, move);
-            RefreshMovementSpeedModifiers(uid, move); // Corvinella - the crawl speed is absolute, so it follows the base speed
+            RefreshMovementSpeedModifiers(uid, move); // Corvinella - the crawl floor is absolute, so it follows the base speed
         }
 
         public void RefreshFrictionModifiers(EntityUid uid, MovementSpeedModifierComponent? move = null)

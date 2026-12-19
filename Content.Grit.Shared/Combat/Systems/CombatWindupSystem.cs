@@ -259,6 +259,10 @@ public sealed partial class CombatWindupSystem : CommonCombatSystem
 
     private void OnAttackSwing(ref CombatAttackSwingEvent args)
     {
+        // Corvinella - a new attack closes a lazy counter swing left open by a target that took no damage.
+        if (_lazyCounter)
+            EndCounterSwing();
+
         var shared = UsesSharedCooldown(args.Attack);
         if (shared)
             StartSharedAttackCooldown(args.User, args.Component.NextAttack);
@@ -427,7 +431,9 @@ public sealed partial class CombatWindupSystem : CommonCombatSystem
         windup.WindupStart = now;
         windup.WindupEnd = now + duration;
         Dirty(weaponUid, windup);
-        _pendingWindups.Add(weaponUid);
+        // Corvinella - only the server walks this set; the client never cleaned it, so it grew with every predicted wind-up.
+        if (_net.IsServer)
+            _pendingWindups.Add(weaponUid);
 
         var ev = new CombatWindupStartedEvent(user, weaponUid, duration);
         RaiseLocalEvent(user, ref ev);

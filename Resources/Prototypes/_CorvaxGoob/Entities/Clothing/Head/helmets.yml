@@ -5,6 +5,7 @@
   name: scaf helmet
   description: A robust, strong helmet.
   components:
+  - type: NeckCutHelmet # Corvinella - counts as a helmet for the throat cut
   - type: Item
     size: Normal
   - type: Sprite

@@ -216,6 +216,10 @@ public sealed partial class DamageableSystem
                 var parentEv = new DamageModifyEvent(bodyPart.Body.Value, damage, origin, target);
                 RaiseLocalEvent(bodyPart.Body.Value, parentEv);
                 damage = parentEv.Damage;
+                // Corvinella - keep the static armor context even if a parent handler replaced the specifier.
+                damage.StaticArmorPercentageHeat = parentEv.StaticArmorPercentageHeat;
+                damage.StaticArmorPelletCount = parentEv.StaticArmorPelletCount;
+                damage.StaticArmorSplitParts = parentEv.StaticArmorSplitParts;
                 // Then raise on the part itself for any part-specific modifiers
                 var ev = new DamageModifyEvent(ent, damage, origin, target);
                 RaiseLocalEvent(ent, ev);

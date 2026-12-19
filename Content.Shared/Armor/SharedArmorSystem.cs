@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using Content.Shared._Grit.Armor; // Corvinella
+
 using Content.Shared.Clothing.Components;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Systems;
@@ -26,6 +28,8 @@ public abstract partial class SharedArmorSystem : EntitySystem // Goob - partial
     [Dependency] private readonly ExamineSystemShared _examine = default!;
     [Dependency] private readonly SharedBodySystem _body = default!;
 
+    private readonly List<DamageModifierSet> _armorStack = new(); // Corvinella
+
     /// <inheritdoc />
     public override void Initialize()
     {
@@ -45,8 +49,7 @@ public abstract partial class SharedArmorSystem : EntitySystem // Goob - partial
         var (partType, _) = _body.ConvertTargetBodyPart(args.TargetPart);
 
         if (component.ArmorCoverage.Contains(partType))
-            args.Damage = DamageSpecifier.ApplyModifierSet(args.Damage,
-            DamageSpecifier.PenetrateArmor(component.Modifiers, args.Damage.ArmorPenetration));
+            args.Damage = StaticArmor.ApplyArmor(args.Damage, component.Modifiers, args.StaticArmorPelletCount, args.StaticArmorPercentageHeat, args.StaticArmorSplitParts); // Corvinella - static armor
     }
 
     /// <summary>
@@ -77,10 +80,56 @@ public abstract partial class SharedArmorSystem : EntitySystem // Goob - partial
         var (partType, _) = _body.ConvertTargetBodyPart(args.Args.TargetPart);
 
         if (component.ArmorCoverage.Contains(partType))
-            args.Args.Damage = DamageSpecifier.ApplyModifierSet(args.Args.Damage,
-            DamageSpecifier.PenetrateArmor(component.Modifiers, args.Args.Damage.ArmorPenetration));
+            ApplyRelayedArmor(uid, component, partType, args); // Corvinella - static armor, several pieces on one part
         // Goob-Fix-End
     }
+
+    // Corvinella-start
+    /// <summary>
+    /// Several worn pieces can cover the hit body part (helmet + gas mask). The first of them in the relay order applies
+    /// all of them at once through <see cref="StaticArmor.ApplyArmorStack(DamageSpecifier, IReadOnlyList{DamageModifierSet})"/>
+    /// (per damage type only the strongest piece uses static armor, the rest only their percentage); the others skip.
+    /// Uses the same slot enumeration as the inventory relay, so it is identical on the client and the server.
+    /// </summary>
+    private void ApplyRelayedArmor(EntityUid uid, ArmorComponent component, BodyPartType partType,
+        InventoryRelayedEvent<DamageModifyEvent> args)
+    {
+        if (!TryComp<InventoryComponent>(args.Owner, out var inventory))
+        {
+            args.Args.Damage = StaticArmor.ApplyArmor(args.Args.Damage, component.Modifiers, args.Args.StaticArmorPelletCount, args.Args.StaticArmorPercentageHeat, args.Args.StaticArmorSplitParts);
+            return;
+        }
+
+        _armorStack.Clear();
+        EntityUid? leader = null;
+        var found = false;
+        var enumerator = new InventorySystem.InventorySlotEnumerator(inventory, args.Args.TargetSlots);
+        while (enumerator.NextItem(out var item))
+        {
+            if (!TryComp<ArmorComponent>(item, out var armor) ||
+                TryComp<MaskComponent>(item, out var mask) && mask.IsToggled ||
+                !armor.ArmorCoverage.Contains(partType))
+                continue;
+
+            leader ??= item;
+            found |= item == uid;
+            _armorStack.Add(armor.Modifiers);
+        }
+
+        if (!found)
+        {
+            // Not reachable through the slots (shouldn't happen): behave as a single piece.
+            _armorStack.Clear();
+            args.Args.Damage = StaticArmor.ApplyArmor(args.Args.Damage, component.Modifiers, args.Args.StaticArmorPelletCount, args.Args.StaticArmorPercentageHeat, args.Args.StaticArmorSplitParts);
+            return;
+        }
+
+        if (leader == uid)
+            args.Args.Damage = StaticArmor.ApplyArmorStack(args.Args.Damage, _armorStack, args.Args.StaticArmorPelletCount, args.Args.StaticArmorPercentageHeat, args.Args.StaticArmorSplitParts);
+
+        _armorStack.Clear();
+    }
+    // Corvinella-end
 
     private void OnBorgDamageModify(EntityUid uid, ArmorComponent component,
         ref BorgModuleRelayedEvent<DamageModifyEvent> args)
@@ -88,8 +137,7 @@ public abstract partial class SharedArmorSystem : EntitySystem // Goob - partial
         if (TryComp<MaskComponent>(uid, out var mask) && mask.IsToggled)
             return;
 
-        args.Args.Damage = DamageSpecifier.ApplyModifierSet(args.Args.Damage,
-        DamageSpecifier.PenetrateArmor(component.Modifiers, args.Args.Damage.ArmorPenetration)); // Goob edit
+        args.Args.Damage = StaticArmor.ApplyArmor(args.Args.Damage, component.Modifiers, args.Args.StaticArmorPelletCount, args.Args.StaticArmorPercentageHeat, args.Args.StaticArmorSplitParts); // Goob edit // Corvinella - static armor
     }
 
     private void OnArmorVerbExamine(EntityUid uid, ArmorComponent component, GetVerbsEvent<ExamineVerb> args)
@@ -121,7 +169,7 @@ public abstract partial class SharedArmorSystem : EntitySystem // Goob - partial
         msg.AddMarkupOrThrow(Loc.GetString("armor-examine"));
 
         var coverage = component.ArmorCoverage;
-        var armorModifiers = component.Modifiers;
+        var armorModifiers = component.Modifiers; // Corvinella - static armor is shown as an armor class
 
         if (!component.ArmourCoverageHidden)
         {
@@ -138,9 +186,17 @@ public abstract partial class SharedArmorSystem : EntitySystem // Goob - partial
 
         if (!component.ArmourModifiersHidden)
         {
+            var classShown = new HashSet<string>(); // Corvinella
             foreach (var coefficientArmor in armorModifiers.Coefficients)
             {
                 msg.PushNewline();
+                // Corvinella-start - converted types with static armor show an armor class instead of numbers
+                if (AddArmorClassLine(msg, armorModifiers, coefficientArmor.Key))
+                {
+                    classShown.Add(coefficientArmor.Key);
+                    continue;
+                }
+                // Corvinella-end
                 var armorType = Loc.GetString("armor-damage-type-" + coefficientArmor.Key.Id.ToLower());
                 msg.AddMarkupOrThrow(Loc.GetString("armor-coefficient-value",
                     ("type", armorType),
@@ -150,16 +206,45 @@ public abstract partial class SharedArmorSystem : EntitySystem // Goob - partial
 
             foreach (var flatArmor in armorModifiers.FlatReduction)
             {
+                // Corvinella-start
+                if (classShown.Contains(flatArmor.Key))
+                    continue;
+
                 msg.PushNewline();
+                if (AddArmorClassLine(msg, armorModifiers, flatArmor.Key))
+                    continue;
+                // Corvinella-end
 
                 var armorType = Loc.GetString("armor-damage-type-" + flatArmor.Key.Id.ToLower());
                 msg.AddMarkupOrThrow(Loc.GetString("armor-reduction-value",
                     ("type", armorType),
-                    ("value", flatArmor.Value)
+                    ("value", MathF.Round(flatArmor.Value, 2)) // Corvinella - no unrounded floats
                 ));
             }
         }
 
         return msg;
     }
+
+    // Corvinella-start
+    private static readonly string[] ArmorClassLocIds =
+    {
+        "static-armor-class-light", "static-armor-class-medium", "static-armor-class-heavy", "static-armor-class-superheavy",
+    };
+
+    private bool AddArmorClassLine(FormattedMessage msg, DamageModifierSet modifiers, string type)
+    {
+        if (!StaticArmor.TryGetArmorClass(modifiers, type, out var armorClass))
+            return false;
+
+        // Corvinella - no class line for an armor class outside the list
+        if ((uint) armorClass >= (uint) ArmorClassLocIds.Length)
+            return false;
+
+        msg.AddMarkupOrThrow(Loc.GetString("static-armor-class-value",
+            ("type", Loc.GetString("armor-damage-type-" + type.ToLower())),
+            ("class", Loc.GetString(ArmorClassLocIds[armorClass]))));
+        return true;
+    }
+    // Corvinella-end
 }

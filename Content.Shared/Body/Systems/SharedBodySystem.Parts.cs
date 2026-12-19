@@ -1136,20 +1136,23 @@ public partial class SharedBodySystem
         TargetBodyPart targetPart = TargetBodyPart.Chest,
         TargetingComponent? targetComp = null)
     {
-        if (!Resolve(target, ref targetComp, false))
-            return TargetBodyPart.Chest;
+        // Corvinella-start - the victim's TargetingComponent is only needed for its scatter odds. A body that lost it
+        // (the mind left the body) scatters with the default odds instead of always being hit in the chest.
+        Resolve(target, ref targetComp, false);
+        var odds = targetComp?.TargetOdds ?? DefaultTargetOdds;
+        // Corvinella-end
 
         if (_mobState.IsIncapacitated(target)
             || Standing.IsDown(target))
             return targetPart;
 
-        var totalWeight = targetComp.TargetOdds[targetPart].Values.Sum();
+        var totalWeight = odds[targetPart].Values.Sum();
 
         // i think this is the way to do predicted random
         var random = SharedRandomExtensions.PredictedRandom(_timing, GetNetEntity(target));
         var randomValue = random.NextFloat() * totalWeight;
 
-        foreach (var (part, weight) in targetComp.TargetOdds[targetPart])
+        foreach (var (part, weight) in odds[targetPart]) // Corvinella - odds of the victim or the default ones
         {
             if (randomValue <= weight)
                 return part;
@@ -1158,6 +1161,10 @@ public partial class SharedBodySystem
 
         return targetPart;
     }
+
+    // Corvinella - the scatter odds of a fresh TargetingComponent, for victims without one.
+    private static readonly Dictionary<TargetBodyPart, Dictionary<TargetBodyPart, float>> DefaultTargetOdds =
+        new TargetingComponent().TargetOdds;
 
     public TargetBodyPart GetRandomBodyPart(EntityUid target)
     {
@@ -1176,17 +1183,17 @@ public partial class SharedBodySystem
         TargetBodyPart? targetPart = null,
         TargetingComponent? targetComp = null)
     {
-        if (!Resolve(target, ref targetComp, false))
-            return TargetBodyPart.Chest;
-
+        // Corvinella - the victim's TargetingComponent is not required any more (see the overload above).
         if (targetPart.HasValue)
-            return GetRandomBodyPart(target, targetPart: targetPart.Value);
+            return GetRandomBodyPart(target, targetPart: targetPart.Value, targetComp: targetComp);
 
         if (attacker.HasValue
             && TryComp(attacker.Value, out TargetingComponent? attackerComp))
-            return GetRandomBodyPart(target, targetPart: attackerComp.Target);
+            return GetRandomBodyPart(target, targetPart: attackerComp.Target, targetComp: targetComp);
 
-        return GetRandomBodyPart(target);
+        // Corvinella - nobody aims (no explicit part, the attacker has no TargetingComponent): the torso, as before
+        // for victims without a TargetingComponent.
+        return TargetBodyPart.Chest;
     }
 
     public TargetBodyPart GetTargetBodyPart(EntityUid target,
@@ -1194,9 +1201,8 @@ public partial class SharedBodySystem
         TargetBodyPart? targetPart = null,
         TargetingComponent? targetComp = null)
     {
-        if (!Resolve(target, ref targetComp, false))
-            return TargetBodyPart.Chest;
-
+        // Corvinella-start - the victim's TargetingComponent is not required: a body whose mind left (ghost, aghost)
+        // loses it, and every hit on it used to land in the chest regardless of where the attacker aimed.
         if (targetPart.HasValue)
             return targetPart.Value;
 
@@ -1204,7 +1210,9 @@ public partial class SharedBodySystem
             && TryComp(attacker.Value, out TargetingComponent? attackerComp))
             return attackerComp.Target;
 
-        return GetRandomBodyPart(target);
+        // Nobody aims (no explicit part, the attacker has no TargetingComponent): the torso.
+        return TargetBodyPart.Chest;
+        // Corvinella-end
     }
 
     public TargetBodyPart GetTargetBodyPart(EntityUid partId)

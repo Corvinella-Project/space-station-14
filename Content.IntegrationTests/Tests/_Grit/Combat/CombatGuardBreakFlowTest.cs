@@ -21,7 +21,7 @@ namespace Content.IntegrationTests.Tests._Grit.Combat;
 
 /// <summary>
 /// The guard break in a real game flow: the player holds the real block key, a mob punches it through the wind-up
-/// until the structure runs out. The player must then really be unable to move or attack for 3 s, and its own
+/// until the structure runs out. The player must then really be unable to move or attack for 5 s, and its own
 /// client must show the daze.
 /// </summary>
 public sealed class CombatGuardBreakFlowTest : InteractionTest
@@ -115,11 +115,11 @@ public sealed class CombatGuardBreakFlowTest : InteractionTest
         await Server.WaitAssertion(() =>
             Assert.That((SPos() - start).Length(), Is.LessThan(0.05f), "walked while the guard was broken"));
 
-        // ~3 s after the break: free again.
-        await RunSeconds(1.9f);
+        // ~5 s after the break: free again.
+        await RunSeconds(3.9f);
         await Server.WaitAssertion(() =>
         {
-            Assert.That(SEntMan.HasComponent<StunnedComponent>(SPlayer), Is.False, "stun far longer than 3 s");
+            Assert.That(SEntMan.HasComponent<StunnedComponent>(SPlayer), Is.False, "stun far longer than 5 s");
             Assert.That(blocker.CanMove(SPlayer), Is.True);
             start = SPos();
         });

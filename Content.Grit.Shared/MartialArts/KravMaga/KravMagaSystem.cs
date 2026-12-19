@@ -110,8 +110,9 @@ public sealed partial class KravMagaSystem : EntitySystem
         SubscribeLocalEvent<KravMagaActiveComponent, KravMagaKneeKickPerformedEvent>(OnKneeKick);
         SubscribeLocalEvent<KravMagaActiveComponent, KravMagaPainSeriesPerformedEvent>(OnPainSeries);
 
-        SubscribeLocalEvent<CombatShoveCheckEvent>(OnShoveCheck, after: new[] { typeof(CombatWindupSystem) });
+        SubscribeLocalEvent<CombatShoveLandedEvent>(OnShoveLanded);
         SubscribeAllEvent<RequestShootEvent>(OnRequestShoot);
+        SubscribeAllEvent<RequestStopShootEvent>(OnRequestStopShoot); // Corvinella - the second gun keeps its shot counter
     }
 
     public KravMagaPrototype Settings(KravMagaActiveComponent comp)
@@ -362,9 +363,10 @@ public sealed partial class KravMagaSystem : EntitySystem
         return true;
     }
 
-    private void OnShoveCheck(ref CombatShoveCheckEvent args)
+    // Corvinella - raised only once the shove really lands (after the guard and the Goob shove block).
+    private void OnShoveLanded(ref CombatShoveLandedEvent args)
     {
-        if (_net.IsClient || args.Blocked || args.User == args.Target || !TryComp<KravMagaActiveComponent>(args.User, out var krav))
+        if (_net.IsClient || args.User == args.Target || !TryComp<KravMagaActiveComponent>(args.User, out var krav))
             return;
 
         // «Отведение»: the shoved victim's bullets pass through the user for a moment.
@@ -411,6 +413,22 @@ public sealed partial class KravMagaSystem : EntitySystem
                && !(TryComp<WieldableComponent>(gun, out var wieldable) && wieldable.Wielded);
     }
 
+    /// <summary>Corvinella - the trigger is released: every gun in the hands may fire again on the next press.</summary>
+    private void OnRequestStopShoot(RequestStopShootEvent msg, EntitySessionEventArgs args)
+    {
+        if (args.SenderSession.AttachedEntity is not { } user || !HasComp<KravMagaActiveComponent>(user))
+            return;
+
+        foreach (var held in _hands.EnumerateHeld(user).ToList())
+        {
+            if (!TryComp<GunComponent>(held, out var gun) || gun.ShotCounter == 0)
+                continue;
+
+            gun.ShotCounter = 0;
+            DirtyField(held, gun, nameof(GunComponent.ShotCounter));
+        }
+    }
+
     /// <summary>Krav Maga fires every one-handed gun it holds, not only the one in the active hand.</summary>
     private void OnRequestShoot(RequestShootEvent msg, EntitySessionEventArgs args)
     {
@@ -433,7 +451,14 @@ public sealed partial class KravMagaSystem : EntitySystem
                 || HasComp<MultishotComponent>(held) && HasComp<MultishotComponent>(requested)) // the multishot pair fires on its own
                 continue;
 
-            _gun.AttemptShoot(user, (held, gun), coords, target);
+            // Corvinella - keep the shot counter like the requested gun does: a semi-auto second gun fired once per
+            // trigger press, not on every request while the button is held. Hold-to-fire resets it, as for the requested gun.
+            _gun.AttemptShootKeepShotCounter(user, (held, gun), coords, target);
+            if (msg.Continuous)
+            {
+                gun.ShotCounter = 0;
+                DirtyField(held, gun, nameof(GunComponent.ShotCounter));
+            }
         }
     }
 
@@ -743,6 +768,18 @@ public sealed partial class KravMagaSystem : EntitySystem
             GatherSources(contained, sources, depth + 1);
     }
 
+    /// <summary>
+    /// Corvinella - the source is inside one of the guns in the user's hands (a loaded magazine, rounds in a cylinder or a
+    /// tube): it is not spare ammunition, taking it out would unload that gun.
+    /// </summary>
+    private bool IsInsideHeldGun(EntityUid user, EntityUid source)
+    {
+        return _container.TryGetContainingContainer(source, out var container)
+               && container.Owner != source
+               && HasComp<GunComponent>(container.Owner)
+               && _hands.IsHolding(user, container.Owner);
+    }
+
     private int AmmoCount(EntityUid uid)
     {
         var ev = new GetAmmoCountEvent();
@@ -775,7 +812,9 @@ public sealed partial class KravMagaSystem : EntitySystem
         EntityUid? pick = null;
         foreach (var source in sources)
         {
-            if (source == gun || source == current || HasComp<GunComponent>(source) && !HasComp<BallisticAmmoProviderComponent>(source))
+            // Corvinella - not a magazine that is already loaded in a gun in the hands (the other gun was just reloaded with it).
+            if (source == gun || source == current || HasComp<GunComponent>(source) && !HasComp<BallisticAmmoProviderComponent>(source)
+                || IsInsideHeldGun(user, source))
                 continue;
             if (!_whitelist.IsWhitelistPassOrNull(slot.Whitelist, source) || slot.Blacklist != null && _whitelist.IsWhitelistPass(slot.Blacklist, source))
                 continue;
@@ -812,6 +851,7 @@ public sealed partial class KravMagaSystem : EntitySystem
                 _hands.TryPickupAnyHand(user, spare, checkActionBlocker: false);
         }
 
+        sources.Remove(mag); // Corvinella - used up: the other gun in the hands doesn't get the same magazine
         return true;
     }
 
@@ -842,7 +882,8 @@ public sealed partial class KravMagaSystem : EntitySystem
         {
             if (_gun.IsFull(gun))
                 break;
-            if (source == gun.Owner || TerminatingOrDeleted(source))
+            // Corvinella - rounds already loaded into a gun in the hands are not taken out again.
+            if (source == gun.Owner || TerminatingOrDeleted(source) || IsInsideHeldGun(user, source))
                 continue;
 
             if (TryComp<CartridgeAmmoComponent>(source, out var cartridge))
@@ -926,7 +967,8 @@ public sealed partial class KravMagaSystem : EntitySystem
         {
             if (FreeChambers(comp) == 0)
                 break;
-            if (source == gun.Owner || TerminatingOrDeleted(source) || HasComp<GunComponent>(source))
+            // Corvinella - rounds already loaded into a gun in the hands are not taken out again.
+            if (source == gun.Owner || TerminatingOrDeleted(source) || HasComp<GunComponent>(source) || IsInsideHeldGun(user, source))
                 continue;
 
             if (TryComp<CartridgeAmmoComponent>(source, out var cartridge) && cartridge.Spent)

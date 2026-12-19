@@ -4,3 +4,10 @@
   id: GritSecurityAmmoStatic
   recipes:
   - GritShellShotgun6Gauge
+  # Corvinella - ammo for the Orion security cases (BR-64, M-28, Dragunov, Remington 700, Mosin)
+  - MagazineHeavyRifleBR64
+  - MagazineRifle762
+  - MagazineRifle762Sniper
+  - MagazineBox308win
+  - MagazineBox308winUranium
+  - SpeedLoaderLightRifle

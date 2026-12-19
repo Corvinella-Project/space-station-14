@@ -5,6 +5,7 @@ using Content.Goobstation.Common.Weapons.Ranged;
 using Content.Goobstation.Common.Weapons.NoWieldNeeded; // CorvaxGoob-Skills
 using Content.Shared._CorvaxGoob.Skills; // CorvaxGoob-Skills
 using Content.Shared._Grit.Weapons; // Corvinella
+using Content.Shared._Grit.Armor; // Corvinella
 using Content.Shared._Lavaland.Weapons.Ranged.Events;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared._Trauma.Projectiles;
@@ -263,6 +264,15 @@ public abstract partial class SharedGunSystem
                         mapAngle + spreadEvent.Spread / 2, ammoSpreadComp.Count);
                 // Corvinella-end
 
+                // Corvinella-start: static armor scales with the pellet count of the spread
+                if (ammoSpreadComp.Count > 1)
+                {
+                    var spreadPellet = EnsureComp<SpreadPelletComponent>(ammoEnt);
+                    spreadPellet.Count = ammoSpreadComp.Count;
+                    Dirty(ammoEnt, spreadPellet); // Corvinella - networked pellet count
+                }
+                // Corvinella-end
+
                 ShootOrThrow(ammoEnt, angles[0].ToVec(), gunVelocity, gun, user,
                     targetCoordinates: toMapBeforeRecoil); // Goobstation
                 shotProjectiles.Add(ammoEnt);
@@ -270,6 +280,14 @@ public abstract partial class SharedGunSystem
                 for (var i = 1; i < ammoSpreadComp.Count; i++)
                 {
                     var newuid = PredictedSpawnAtPosition(ammoSpreadComp.Proto, fromEnt);
+                    // Corvinella-start
+                    if (ammoSpreadComp.Count > 1)
+                    {
+                        var spreadPellet = EnsureComp<SpreadPelletComponent>(newuid);
+                        spreadPellet.Count = ammoSpreadComp.Count;
+                        Dirty(newuid, spreadPellet); // Corvinella - networked pellet count
+                    }
+                    // Corvinella-end
                     // Lavaland Change: Raise event when a projectile/pellet is fired from a gun.
                     RaiseLocalEvent(gun, new ProjectileShotEvent()
                     {

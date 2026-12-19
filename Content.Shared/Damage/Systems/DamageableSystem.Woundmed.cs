@@ -1,4 +1,5 @@
 using System.Linq;
+using Content.Shared._Grit.Armor; // Corvinella
 using Content.Shared.FixedPoint;
 using Content.Shared._Shitmed.Body;
 using Content.Shared._Shitmed.Body.Part;
@@ -281,6 +282,10 @@ public sealed partial class DamageableSystem
 
             // Apply split damage behavior to get all the parts and the damage we must do to them
             var partDamageDict = ApplySplitDamageBehaviors(splitDamageBehavior, adjustedDamage, targettedParts);
+            // Corvinella-start: damage divided between N parts meets 1/N of the static armor on every part.
+            // ApplySplitDamageBehaviors filters targettedParts in place, so its count is the real divisor.
+            var splitArmorParts = splitDamageBehavior == SplitDamageBehavior.None ? 1 : targettedParts.Count;
+            // Corvinella-end
             var appliedDamage = new DamageSpecifier();
             var surplusHealing = new DamageSpecifier();
             TargetBodyPart hitParts = 0; // CorvaxGoob-LogHitPart
@@ -290,6 +295,7 @@ public sealed partial class DamageableSystem
                 var part = pair.Key;
                 var modifiedDamage = pair.Value;
                 modifiedDamage += surplusHealing;
+                modifiedDamage.StaticArmorSplitParts = splitArmorParts; // Corvinella - carried on the damage, not in static fields
 
                 // Apply damage to this part
                 var partDamageResult = ChangeDamage(
@@ -411,7 +417,9 @@ public sealed partial class DamageableSystem
     )
     {
         var vitalDamage = new DamageSpecifier(damage.ArmorPenetration, damage.PartDamageVariation, damage.WoundSeverityMultipliers);
+        vitalDamage.WithStaticArmorContext(damage); // Corvinella
         var regularDamage = new DamageSpecifier(damage.ArmorPenetration, damage.PartDamageVariation, damage.WoundSeverityMultipliers);
+        regularDamage.WithStaticArmorContext(damage); // Corvinella
 
         // separate the vital damage so we have
         // vitalDamage for damage that must be applied to vital body parts (TargetBodyPart.Vital) &

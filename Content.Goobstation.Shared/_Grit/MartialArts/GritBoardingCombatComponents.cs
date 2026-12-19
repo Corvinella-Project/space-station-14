@@ -23,7 +23,7 @@ public sealed partial class GrantGritBoardingCombatComponent : GrantMartialArtKn
 }
 
 /// <summary>
-/// Corvinella - «Основы абордажного боя»: the fighter's state (passives, follow-up windows, the burst).
+/// Corvinella - «Основы абордажного боя»: the fighter's state (passives, follow-up windows).
 /// Added when the art is learned; everything is also gated on the known art itself.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState, AutoGenerateComponentPause]
@@ -56,7 +56,7 @@ public sealed partial class GritBoardingCombatComponent : Component
     public float DashStamina = 10f;
 
     [DataField]
-    public TimeSpan DashCooldown = TimeSpan.FromSeconds(0.5);
+    public TimeSpan DashCooldown = TimeSpan.FromSeconds(1);
 
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoNetworkedField, AutoPausedField]
     public TimeSpan NextDash;
@@ -77,23 +77,6 @@ public sealed partial class GritBoardingCombatComponent : Component
 
     [DataField]
     public float AssaultBuffMultiplier = 1.5f;
-
-    /// <summary>«Потрошение»: who the grab step of the series took.</summary>
-    [DataField]
-    public EntityUid? GrabStepTarget;
-
-    /// <summary>«Потрошение»: burst shots left, the gun, and when the next one goes.</summary>
-    [DataField]
-    public int BurstShotsLeft;
-
-    [DataField]
-    public EntityUid? BurstGun;
-
-    [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
-    public TimeSpan NextBurstShot;
-
-    [DataField]
-    public TimeSpan BurstInterval = TimeSpan.FromSeconds(0.33);
 
     /// <summary>The wide swing counted last (tick, weapon, its first victim): the other victims of it are no new steps.</summary>
     [ViewVariables]
@@ -165,23 +148,15 @@ public sealed partial class GritBoardingDismemberPerformedEvent : EntityEventArg
     public SoundSpecifier Sound = new SoundPathSpecifier("/Audio/Weapons/bladeslice.ogg");
 }
 
-/// <summary>«Потрошение» (shot, kick, shot, grab, shot): a free three-shot burst at the cursor, or the execution
-/// shot when the last shot hits the one grabbed in the series.</summary>
+/// <summary>«Потрошение» (shot, kick, shot, grab, shot): the last shot knocks the victim back and knocks it down.</summary>
 [Serializable, NetSerializable, DataDefinition]
 public sealed partial class GritBoardingGutPerformedEvent : EntityEventArgs
 {
+    /// <summary>Knockback, tiles.</summary>
     [DataField]
-    public int BurstShots = 3;
+    public float Knockback = 3f;
 
+    /// <summary>Knockdown duration.</summary>
     [DataField]
-    public float ExecutionDamage = 40f;
-
-    [DataField]
-    public float CritExecutionDamage = 100f;
-
-    [DataField]
-    public float ExecutionKnockback = 2f;
-
-    [DataField]
-    public TimeSpan ExecutionStun = TimeSpan.FromSeconds(2);
+    public TimeSpan Knockdown = TimeSpan.FromSeconds(2);
 }

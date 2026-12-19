@@ -12,10 +12,10 @@ namespace Content.Shared._Grit.Movement;
 public static class LegSpeedRules
 {
     /// <summary>
-    /// The speed of a body that lies (crawls), for the walk and the sprint alike. Absolute: fractures, pain and
-    /// missing legs do not change it.
+    /// The lowest speed of a crawling body (walk and sprint), absolute tiles per second. The crawl speed itself is the
+    /// normal dynamic speed; it is only raised to this floor when the modifiers would bring it lower.
     /// </summary>
-    public const float CrawlSpeed = 0.75f;
+    public const float MinCrawlSpeed = 0.6f;
 
     /// <summary>
     /// A body whose legs leave less than this share of the speed cannot stay on its feet.
@@ -46,12 +46,12 @@ public static class LegSpeedRules
 
 /// <summary>
 /// Corvinella - raised on a body (by <c>MovementSpeedModifierSystem</c>) once all the speed modifiers are counted,
-/// to let the crawl speed replace them with an absolute one.
+/// to apply the crawl speed floor and the no-limb rule.
 /// </summary>
 [ByRefEvent]
-public record struct CrawlSpeedOverrideEvent(
+public record struct CrawlSpeedLimitEvent(
     float BaseWalk,
     float BaseSprint,
     float WalkModifier,
     float SprintModifier,
-    bool Overridden = false);
+    bool Adjusted = false);

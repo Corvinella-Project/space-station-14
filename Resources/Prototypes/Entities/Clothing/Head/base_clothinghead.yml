@@ -118,6 +118,7 @@
   id: ClothingHeadEVAHelmetBase
   name: base space helmet
   components:
+  - type: NeckCutHelmet # Corvinella - counts as a helmet for the throat cut
 # SlotBlocker blocked until UI change
 #  - type: SlotBlock
 #    slots: [ears, eyes, mask]
@@ -161,6 +162,7 @@
   name: base hardsuit helmet
   categories: [ HideSpawnMenu ]
   components:
+  - type: NeckCutHelmet # Corvinella - counts as a helmet for the throat cut
 # SlotBlocker blocked until UI change
 #  - type: SlotBlock
 #    slots: [ears, eyes, mask]

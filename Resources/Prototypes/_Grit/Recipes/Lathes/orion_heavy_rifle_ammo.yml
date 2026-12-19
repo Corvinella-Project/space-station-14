@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Corvinella - ammunition for the Orion security cases, printable in the Security Techfab
+# (added to GritSecurityAmmoStatic). Costs follow the matching Corvinella / Orion recipes.
+- type: latheRecipe
+  parent: BaseAmmoRecipe
+  id: MagazineHeavyRifleBR64
+  result: MagazineHeavyRifleBR64
+  materials:
+    Steel: 450
+
+- type: latheRecipe
+  parent: BaseAmmoRecipe
+  id: MagazineRifle762
+  result: MagazineRifle762
+  materials:
+    Steel: 565
+
+- type: latheRecipe
+  parent: BaseAmmoRecipe
+  id: MagazineRifle762Sniper
+  result: MagazineRifle762Sniper
+  materials:
+    Steel: 400
+
+- type: latheRecipe
+  parent: BaseAmmoBoxRecipe
+  id: MagazineBox308win
+  result: MagazineBox308win
+  materials:
+    Steel: 900
+
+- type: latheRecipe
+  parent: BaseAmmoBoxRecipe
+  id: MagazineBox308winUranium
+  result: MagazineBox308winUranium
+  materials:
+    Plastic: 600
+    Uranium: 600
+
+# The Mosin speedloader had no recipe in Corvinella.
+- type: latheRecipe
+  parent: BaseAmmoRecipe
+  id: SpeedLoaderLightRifle
+  result: SpeedLoaderLightRifle
+  materials:
+    Steel: 190

@@ -1,0 +1,176 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Corvinella - Orion security weapon cases (ported from Orion-Station-14, _Orion/Entities/Objects/Storage/case.yml
+# and _Orion/Catalog/Fills/Boxes/sec_case.yml). Two random cases from FillWardenHeavyRifleCases spawn in the Warden's locker (Mosin cases excluded at the user's request).
+
+# BASE
+
+- type: entity
+  parent: [ BaseStorageItem, ContentsExplosionResistanceBase ]
+  id: BaseCase
+  abstract: true
+  name: case
+  description: I wonder what's in it?
+  components:
+  - type: Item
+    size: Ginormous
+  - type: Storage
+    maxItemSize: Huge
+    grid:
+    - 0,0,5,4
+  - type: ExplosionResistance
+    damageCoefficient: 0.1
+  - type: Damageable
+    damageContainer: Inorganic
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 220
+      behaviors:
+      - !type:EmptyAllContainersBehaviour
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]
+
+# CASES
+
+- type: entity
+  parent: [BaseCase, BaseSecurityContraband]
+  id: CaseSecurity
+  name: security case
+  suffix: Security, Empty
+  description: Red and black case with a sec logo, I wonder what's in there?
+  components:
+  - type: Sprite
+    sprite: _Grit/Objects/Storage/security_case.rsi
+    state: icon
+
+- type: entity
+  parent: CaseSecurity
+  id: CaseSecurityM28
+  name: security case M-28
+  suffix: Filled
+  components:
+  - type: Storage
+    grid:
+    - 0,0,4,2
+    - 6,0,7,1
+  - type: StorageFill
+    contents:
+      - id: WeaponRifleM28
+      - id: MagazineRifle762
+        amount: 2
+
+- type: entity
+  parent: CaseSecurity
+  id: CaseSecurityDragunov
+  name: security case Dragunov
+  suffix: Filled
+  components:
+  - type: Storage
+    grid:
+    - 0,0,4,2
+    - 6,0,8,1
+  - type: StorageFill
+    contents:
+      - id: WeaponRifleDragunov
+      - id: MagazineRifle762Sniper
+        amount: 3
+
+- type: entity
+  parent: CaseSecurity
+  id: CaseSecurityMosins
+  name: security case Mosins
+  suffix: Filled
+  components:
+  - type: Storage
+    grid:
+    - 0,0,3,3
+    - 5,0,8,3
+  - type: StorageFill
+    contents:
+      - id: WeaponSniperMosin
+        amount: 2
+      - id: SpeedLoaderLightRifle
+        amount: 8
+
+- type: entity
+  parent: CaseSecurity
+  id: CaseSecurityBR64
+  name: security case BR-64
+  suffix: Filled
+  components:
+  - type: Storage
+    grid:
+    - 0,0,4,2
+    - 6,0,7,1
+  - type: StorageFill
+    contents:
+      - id: WeaponRifleBR64
+      - id: MagazineHeavyRifleBR64
+        amount: 2
+
+- type: entity
+  parent: CaseSecurity
+  id: CaseSecurityRemington
+  name: security case Remington 700
+  suffix: Filled
+  components:
+  - type: Storage
+    grid:
+    - 0,0,3,3
+    - 5,0,6,3
+  - type: StorageFill
+    contents:
+      - id: WeaponSniperRemington700
+      - id: MagazineBox308win
+        amount: 3
+      - id: MagazineBox308winUranium
+
+- type: entity
+  parent: CaseSecurity
+  id: CaseSecurityEnergyRifle
+  name: security case CR-2
+  suffix: Filled
+  components:
+  - type: Storage
+    grid:
+    - 0,0,3,1
+    - 5,0,8,1
+  - type: StorageFill
+    contents:
+      - id: WeaponEnergyRifle
+      - id: EnergyMagRifleDisabler
+      - id: EnergyMagRifleLethal
+        amount: 2
+      - id: EnergyMagRifleIon
+
+# Two random cases for the Warden's locker (same weights as Orion's FillGunSafeRandomHeavyRifle).
+- type: entityTable
+  id: FillWardenHeavyRifleCases
+  table: !type:AllSelector
+    children:
+    - !type:GroupSelector
+      children:
+      - id: CaseSecurityM28
+        weight: 23
+      - id: CaseSecurityDragunov
+        weight: 23
+      - id: CaseSecurityRemington
+        weight: 23
+      - id: CaseSecurityBR64
+        weight: 23
+      - id: CaseSecurityEnergyRifle
+        weight: 4
+    - !type:GroupSelector
+      children:
+      - id: CaseSecurityM28
+        weight: 23
+      - id: CaseSecurityDragunov
+        weight: 23
+      - id: CaseSecurityRemington
+        weight: 23
+      - id: CaseSecurityBR64
+        weight: 23
+      - id: CaseSecurityEnergyRifle
+        weight: 4

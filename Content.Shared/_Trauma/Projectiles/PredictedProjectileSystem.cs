@@ -1,3 +1,4 @@
+using Content.Shared._Grit.Armor; // Corvinella
 using Content.Goobstation.Common.Projectiles;
 using Content.Shared._ES.Camera;
 using Content.Goobstation.Common.Weapons.Penetration;
@@ -195,7 +196,13 @@ public sealed class PredictedProjectileSystem : EntitySystem
         }
         // Corvinella-end
 
-        var damaged = _damageable.TryChangeDamage((target, damageableComponent), ev.Damage, out var damage, component.IgnoreResistances, origin: component.Shooter, targetPart: targetPart, canMiss: canMiss); // Goob - add shitmed targeting targetPart // Corvinella - canMiss
+        // Corvinella-start: a pellet of a spread meets static armor divided by sqrt(pellet count)
+        var pelletCount = TryComp<SpreadPelletComponent>(uid, out var spreadPellet) ? spreadPellet.Count : 1;
+        bool damaged;
+        DamageSpecifier damage;
+        ev.Damage.StaticArmorPelletCount = pelletCount; // Corvinella - carried on the damage, not in static fields
+        damaged = _damageable.TryChangeDamage((target, damageableComponent), ev.Damage, out damage, component.IgnoreResistances, origin: component.Shooter, targetPart: targetPart, canMiss: canMiss); // Goob - add shitmed targeting targetPart // Corvinella - canMiss
+        // Corvinella-end
         var deleted = Deleted(target);
         DamageSpecifier? modifiedDamage = damaged ? damage : null;
 
@@ -216,6 +223,12 @@ public sealed class PredictedProjectileSystem : EntitySystem
         else
         {
             component.ProjectileSpent = true;
+
+            // Corvinella-start: armor absorbed the whole hit - still flash so people see the target was hit.
+            // Same non-predicted server flash as a damaging hit, no damage is dealt.
+            if (!deleted && _net.IsServer && damageableComponent != null && ev.Damage.GetTotal() > FixedPoint2.Zero)
+                _color.RaiseEffect(Color.Red, new List<EntityUid> { target }, Filter.Pvs(target, entityManager: EntityManager));
+            // Corvinella-end
         }
 
         // Trauma - don't hit the same thing twice if it keeps going, e.g. from lag compensation then actually colliding

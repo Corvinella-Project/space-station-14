@@ -1,0 +1,362 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+- type: entity
+  parent:
+  - BaseMob
+  - MobCombat
+  id: MobFmeka
+  name: Anathema
+  suffix: GUardantivoid
+  description: "A tall blue cat-eared service unit built to tend the bar and handle odd jobs around the station."
+  components:
+  # Corvinella - Silicon unit base (without battery, inventory slots, or borg modules)
+  - type: VoiceChatEffect
+    effect: Robot
+  - type: Reactive
+    groups:
+      Acidic: [Touch]
+  - type: DamageOnHighSpeedImpact
+    damage:
+      types:
+        Blunt: 5
+    soundHit:
+      collection: MetalThud
+  - type: ZombieImmune
+  - type: Uncloneable
+  - type: PainImmune # Corvinella - inorganic, like IPCs/units
+  - type: SoftCrit # Corvinella
+  - type: MovedByPressure
+  - type: ProtectedFromStepTriggers
+  - type: Pullable
+  - type: Grabbable
+  - type: Stamina
+  - type: LightningTarget
+    priority: 2
+    lightningExplode: false
+  - type: Damageable
+    damageContainer: SiliconRadiation
+    damageModifierSet: IPC
+  - type: RadiationReceiver # Corvinella
+  - type: HideHealthBar # Corvinella - no health bar above her head on medical/diagnostic HUDs
+  - type: MobState
+    allowedStates:
+    - Alive
+    - Critical
+    - Dead
+  - type: MobThresholds
+    thresholds:
+      0: Alive
+      100: Critical
+      200: Dead
+    stateAlertDict:
+      Alive: BorgHealth
+      Critical: BorgCrit
+      Dead: BorgDead
+    showOverlays: false
+    allowRevives: true
+  - type: Destructible
+    thresholds:
+    - trigger:
+        !type:DamageTrigger
+        damage: 75
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          path: /Audio/Machines/warning_buzzer.ogg
+          params:
+            volume: 5
+    - trigger:
+        !type:DamageTrigger
+        damage: 300
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: MetalBreak
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]
+  - type: Repairable
+    fuelCost: 5
+    doAfterDelay: 3
+    selfRepairPenalty: 2.0
+    damage:
+      types:
+        Blunt: -15
+        Piercing: -15
+        Slash: -15
+  - type: HealthExaminable
+    examinableTypes:
+    - Blunt
+    - Slash
+    - Piercing
+    - Heat
+    - Shock
+    locPrefix: silicon
+  - type: Sprite
+    drawdepth: Mobs
+    sprite: _Grit/Mobs/fmeka.rsi
+    layers:
+    - map: [ "enum.DamageStateVisualLayers.Base" ]
+      state: alive
+      offset: 0, 0.5
+    - map: [ "enum.DamageStateVisualLayers.BaseUnshaded" ]
+      state: alive_e
+      shader: unshaded
+      offset: 0, 0.5
+    - map: [ "enum.HumanoidVisualLayers.Handcuffs" ]
+      color: "#ffffff"
+      sprite: Objects/Misc/handcuffs.rsi
+      state: body-overlay-2
+      offset: 0, 0.1875
+      visible: false
+  - type: RotationVisuals
+    defaultRotation: 0
+    horizontalRotation: 90
+  - type: Icon
+    sprite: _Grit/Mobs/fmeka.rsi
+    state: alive
+  - type: DamageStateVisuals
+    states:
+      Alive:
+        Base: alive
+        BaseUnshaded: alive_e
+      Critical:
+        Base: crit
+      Dead:
+        Base: dead
+  - type: Fixtures
+    fixtures:
+      fix1:
+        shape:
+          !type:PhysShapeCircle
+          radius: 0.35
+        density: 185
+        restitution: 0.0
+        mask:
+        - MobMask
+        layer:
+        - MobLayer
+  - type: FloorOcclusion
+  # Corvinella - mechanical footsteps, same sound as the «Шкуродёр» exoskeleton
+  - type: FootstepModifier
+    footstepSoundCollection:
+      collection: GritFootstepExoskeleton
+      params:
+        volume: 2
+        variation: 0.06
+  - type: MovementSpeedModifier
+    baseWalkSpeed: 2.5
+    baseSprintSpeed: 4.5
+  - type: Sprinter
+    staminaDrainRate: 8
+  - type: SlowOnDamage
+    speedModifierThresholds:
+      60: 0.7
+      80: 0.5
+  - type: CombatMode
+    canDisarm: true
+  - type: MeleeWeapon
+    soundHit:
+      collection: Punch
+    angle: 30
+    animation: WeaponArcFist
+    attackRate: 1
+    damage:
+      types:
+        Blunt: 5
+  # Corvinella - human Grit combat components
+  - type: CombatBlock
+  - type: CombatStructure
+  - type: MeleeWindup
+    lightWindup: 0.4
+    heavyWindup: 0.55
+  - type: CombatKick
+  - type: CombatDodge
+  - type: CombatMomentum
+  - type: RangedDamageSound
+    soundGroups:
+      Brute:
+        collection:
+          MetalBulletImpact
+    soundTypes:
+      Heat:
+        collection:
+          MetalLaserImpact
+  - type: Hands
+    showInHands: false # Corvinella - held item sprites hidden for now, until they can be placed properly
+    hands:
+      hand_right:
+        location: Right
+      hand_left:
+        location: Left
+    sortedHands:
+    - hand_right
+    - hand_left
+  # Corvinella - held items: +6 px up, and 3 px outward for each hand in the south/north views
+  - type: InhandOffset
+    offset: 0, 0.1875
+    outward: 0.09375
+  - type: ComplexInteraction
+  - type: Puller
+  - type: StandingState
+  - type: Crawler
+  - type: Climbing
+  - type: Cuffable
+  - type: Ensnareable
+    sprite: Objects/Misc/ensnare.rsi
+    state: icon
+  - type: AnimationPlayer
+  - type: Buckle
+  - type: FloatingVisuals
+  - type: Deathgasp
+    prototype: SiliconDeathgasp
+  # Silicon unit status effects: no drunk, no forced sleep
+  - type: StatusEffects
+    allowed:
+    - Stun
+    - KnockedDown
+    - SlowedDown
+    - Stutter
+    - SeeingRainbows
+    - Electrocution
+    - SlurredSpeech
+    - PressureImmunity
+    - Muted
+    - TemporaryBlindness
+    - Pacified
+    - Flashed
+  - type: Access
+    enabled: false # enabled only while a player is inside, like borgs
+    groups:
+    - AllAccess
+    tags:
+    - Borg
+  - type: IntrinsicRadioReceiver
+  - type: IntrinsicRadioTransmitter
+    channels:
+    - Binary
+    - Common
+    - Service
+  - type: ActiveRadio
+    channels:
+    - Binary
+    - Common
+    - Service
+  - type: GhostRole
+    prob: 1
+    makeSentient: true
+    allowSpeech: true
+    allowMovement: true
+    name: ghost-role-information-fmeka-name
+    description: ghost-role-information-fmeka-description
+    rules: ghost-role-information-nonantagonist-rules
+    raffle:
+      settings: default
+    mindRoles:
+    - MindRoleGhostRoleNeutral
+    job: Bartender
+  - type: GhostTakeoverAvailable
+  # No HTN / NPCRetaliation: with no player inside she just stands inactive.
+  - type: NpcFactionMember
+    factions:
+    - Passive
+    - NanoTrasen
+  - type: Speech
+    speechVerb: Robotic
+    speechSounds: Alto
+  - type: DamagedSiliconAccent
+  - type: DamageForceSay
+  - type: Vocal
+    sounds:
+      Male: FemaleHuman
+      Female: FemaleHuman
+      Unsexed: FemaleHuman
+    screamAction: null # Corvinella - no scream button
+  - type: LanguageKnowledge
+    speaks:
+    - TauCetiBasic
+    - RobotTalk
+    understands:
+    - TauCetiBasic
+    - RobotTalk
+  - type: Emoting
+  - type: BodyEmotes
+    soundsId: GeneralBodyEmotes
+  - type: TypingIndicator
+    proto: robot
+  - type: SSDIndicator
+  # Corvinella - eyes and door access are active only while a player is attached;
+  # EMP knocks her down and stuns her for 5 s; "Meow" and "Nyaa" actions.
+  - type: PlayerEyes
+    toggleAccess: true
+  - type: EmpStun
+    duration: 5
+  - type: ActionGrant
+    actions:
+    - ActionFmekaMeow
+    - ActionFmekaNyaa
+  - type: InteractionPopup
+    successChance: 1
+    interactSuccessString: hugging-success-generic
+    interactSuccessSound: /Audio/Effects/thudswoosh.ogg
+    messagePerceivedByOthers: hugging-success-generic-others
+  - type: Grammar
+    attributes:
+      proper: true
+      gender: female
+  - type: Tag
+    tags:
+    - CannotSuicide
+    - DoorBumpOpener
+    - SiliconMob
+    - FootstepSound
+    - CanPilot
+    - AnomalyHost
+
+- type: entity
+  parent: MarkerBase
+  id: SpawnMobFmeka
+  name: Anathema Spawner
+  suffix: GUardantivoid
+  components:
+  - type: Sprite
+    layers:
+    - state: green
+    - state: alive
+      sprite: _Grit/Mobs/fmeka.rsi
+      offset: 0, 0.5
+  - type: ConditionalSpawner
+    prototypes:
+    - MobFmeka
+
+# Corvinella - Anathema's sound actions
+- type: entity
+  parent: BaseAction
+  id: ActionFmekaMeow
+  name: Meow
+  description: Meow like a cat.
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Action
+    icon: _Goobstation/Interface/Emotes/meow.png
+    useDelay: 2.5
+  - type: InstantAction
+    event: !type:SoundEmoteActionEvent
+      sound:
+        path: /Audio/Nyanotrasen/Voice/Felinid/cat_meow1.ogg
+      popup: fmeka-action-meow-popup
+
+- type: entity
+  parent: BaseAction
+  id: ActionFmekaNyaa
+  name: Nyaa
+  description: Let out a soft little "nyaa".
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Action
+    icon: _Goobstation/Interface/Emotes/mew.png
+    useDelay: 2.5
+  - type: InstantAction
+    event: !type:SoundEmoteActionEvent
+      sound:
+        path: /Audio/Nyanotrasen/Voice/Felinid/cat_mew1.ogg
+      popup: fmeka-action-nyaa-popup

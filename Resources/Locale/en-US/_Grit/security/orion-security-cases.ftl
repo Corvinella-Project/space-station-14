@@ -1,0 +1,24 @@
+# Corvinella - Orion security weapon cases
+ent-BaseCase = case
+    .desc = I wonder what's in it?
+ent-CaseSecurity = security case
+    .desc = Red and black case with a sec logo, I wonder what's in there?
+    .suffix = Security, Empty
+ent-CaseSecurityM28 = security case M-28
+    .desc = { ent-CaseSecurity.desc }
+    .suffix = Filled
+ent-CaseSecurityDragunov = security case Dragunov
+    .desc = { ent-CaseSecurity.desc }
+    .suffix = Filled
+ent-CaseSecurityMosins = security case Mosins
+    .desc = { ent-CaseSecurity.desc }
+    .suffix = Filled
+ent-CaseSecurityBR64 = security case BR-64
+    .desc = { ent-CaseSecurity.desc }
+    .suffix = Filled
+ent-CaseSecurityRemington = security case Remington 700
+    .desc = { ent-CaseSecurity.desc }
+    .suffix = Filled
+ent-CaseSecurityEnergyRifle = security case CR-2
+    .desc = { ent-CaseSecurity.desc }
+    .suffix = Filled

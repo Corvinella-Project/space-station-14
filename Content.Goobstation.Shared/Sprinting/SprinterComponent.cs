@@ -62,7 +62,7 @@ public sealed partial class SprinterComponent : Component
     ///     How long do we have to wait between sprints?
     /// </summary>
     [DataField, AutoNetworkedField]
-    public TimeSpan TimeBetweenSprints = TimeSpan.FromSeconds(3);
+    public TimeSpan TimeBetweenSprints = TimeSpan.FromSeconds(1); // Corvinella: 3 -> 1
 
     /// <summary>
     ///     When did we last sprint?

@@ -267,6 +267,15 @@ public abstract partial class SharedGunSystem : EntitySystem
         DirtyField(ent.AsNullable(), nameof(GunComponent.ShotCounter));
     }
 
+    // Corvinella - attempts to shoot at the target coordinates and keeps the shot counter, so a semi-auto gun
+    // fired this way shoots once per trigger press (the counter is reset when the trigger is released).
+    public bool AttemptShootKeepShotCounter(EntityUid user, Entity<GunComponent> gun, EntityCoordinates toCoordinates, EntityUid? target = null)
+    {
+        gun.Comp.ShootCoordinates = toCoordinates;
+        gun.Comp.Target = target;
+        return AttemptShoot(user, gun);
+    }
+
     /// <summary>
     /// Attempts to shoot at the target coordinates. Resets the shot counter after every shot.
     /// </summary>

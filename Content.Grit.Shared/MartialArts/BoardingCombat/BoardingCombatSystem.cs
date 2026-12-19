@@ -30,7 +30,6 @@ using Content.Shared.Inventory.VirtualItem;
 using Content.Shared.Item;
 using Content.Shared.Mobs.Components;
 using Content.Shared.Mobs.Systems;
-using Content.Shared.MouseRotator;
 using Content.Shared.Movement.Components;
 using Content.Shared.Movement.Pulling.Components;
 using Content.Shared.Movement.Pulling.Systems;
@@ -42,11 +41,9 @@ using Content.Shared.Throwing;
 using Content.Shared.Weapons.Hitscan.Components;
 using Content.Shared.Weapons.Hitscan.Events;
 using Content.Shared.Weapons.Hitscan.Systems;
-using Content.Shared.Weapons.Ranged.Components;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
 using Robust.Shared.Containers;
-using Robust.Shared.Map;
 using Robust.Shared.Network;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
@@ -86,13 +83,7 @@ public sealed partial class BoardingCombatSystem : EntitySystem
 
     public static readonly ProtoId<TagPrototype> SabreTag = "CaptainSabre";
     public static readonly ProtoId<TagPrototype> PistolTag = "WeaponAntiqueLaser";
-    public static readonly EntProtoId DefaultLaser = "RedMediumLaser";
-    public static readonly EntProtoId ExecutionBeam = "GritBoardingExecutionBeam";
-    private const string Heat = "Heat";
     private const string Slash = "Slash";
-
-    /// <summary>True while the art fires its own shots (burst, execution): they are not combo steps.</summary>
-    private bool _firingSpecial;
 
     /// <summary>The antique laser shot being resolved right now (set before its damage, read after).</summary>
     private (EntityUid Hitscan, EntityUid Shooter, EntityUid Gun, EntityUid Hit)? _shot;
@@ -102,7 +93,6 @@ public sealed partial class BoardingCombatSystem : EntitySystem
         base.Initialize();
 
         SubscribeLocalEvent<GritBoardingCombatComponent, ComboWeaponStepEvent>(OnWeaponStep);
-        SubscribeLocalEvent<GritBoardingCombatComponent, ComboAttackPerformedEvent>(OnAttackPerformed);
         SubscribeLocalEvent<GritBoardingCombatComponent, ComboResetDelayEvent>(OnComboResetDelay);
         SubscribeLocalEvent<GritBoardingCombatComponent, CombatCounterLandedEvent>(OnCounterLanded);
         SubscribeLocalEvent<GritBoardingCombatComponent, SprintKeyPressedEvent>(OnSprintKey);
@@ -191,67 +181,6 @@ public sealed partial class BoardingCombatSystem : EntitySystem
             target, PopupType.MediumCaution);
     }
 
-    private EntityUid? GetHeldPistol(EntityUid uid)
-    {
-        if (_hands.GetActiveItem(uid) is { } active && IsPistol(active))
-            return active;
-
-        foreach (var held in _hands.EnumerateHeld(uid))
-        {
-            if (IsPistol(held))
-                return held;
-        }
-
-        return null;
-    }
-
-    /// <summary>Toward the mouse (the mouse rotator goal), else where he faces.</summary>
-    public Vector2 AimDirection(EntityUid uid)
-    {
-        if (TryComp<MouseRotatorComponent>(uid, out var rotator) && rotator.GoalRotation is { } goal)
-        {
-            var towards = goal.ToWorldVec();
-            if (towards.LengthSquared() > 0.0001f)
-                return Vector2.Normalize(towards);
-        }
-
-        var facing = _transform.GetWorldRotation(uid).ToWorldVec();
-        return facing.LengthSquared() > 0.0001f ? Vector2.Normalize(facing) : Vector2.UnitX;
-    }
-
-    /// <summary>Fires one hitscan of <paramref name="proto"/> from the user (no charge spent, not a combo step).</summary>
-    public void FireHitscan(EntityUid user, EntityUid gun, EntProtoId proto, Vector2 direction, EntityUid? target = null)
-    {
-        if (_net.IsClient || direction.LengthSquared() < 0.0001f)
-            return;
-
-        var from = Transform(user).Coordinates;
-        var ray = Spawn(proto, _transform.ToMapCoordinates(from));
-        var ev = new HitscanTraceEvent
-        {
-            FromCoordinates = from,
-            ShotDirection = Vector2.Normalize(direction),
-            Gun = gun,
-            Shooter = user,
-            Target = target,
-        };
-
-        var wasSpecial = _firingSpecial;
-        _firingSpecial = true;
-        try
-        {
-            RaiseLocalEvent(ray, ref ev);
-        }
-        finally
-        {
-            _firingSpecial = wasSpecial;
-            QueueDel(ray);
-        }
-
-        if (TryComp<GunComponent>(gun, out var gunComp))
-            _audio.PlayPvs(gunComp.SoundGunshotModified, gun);
-    }
-
     #endregion
 
     #region Combo steps
@@ -302,16 +231,10 @@ public sealed partial class BoardingCombatSystem : EntitySystem
 
     /// <summary>The series lasts longer than with other arts.</summary>
     private void OnComboResetDelay(Entity<GritBoardingCombatComponent> ent, ref ComboResetDelayEvent args)
+
     {
         if (IsBoarder(ent))
             args.Delay = ent.Comp.ComboResetDelay;
-    }
-
-    private void OnAttackPerformed(Entity<GritBoardingCombatComponent> ent, ref ComboAttackPerformedEvent args)
-    {
-        // Only a grab that the series can count (a mob, not yourself).
-        if (args.Type == ComboAttackType.Grab && args.Target != ent.Owner && HasComp<MobStateComponent>(args.Target))
-            ent.Comp.GrabStepTarget = args.Target;
     }
 
     #endregion
@@ -465,7 +388,6 @@ public sealed partial class BoardingCombatSystem : EntitySystem
             _shot = null;
 
         if (_net.IsClient
-            || _firingSpecial
             || args.Data.HitEntity is not { } hit
             || args.Data.Shooter is not { } shooter
             || !IsPistol(args.Data.Gun)
@@ -602,83 +524,19 @@ public sealed partial class BoardingCombatSystem : EntitySystem
         ComboPopup(ent, target, "grit-boarding-combo-dismember");
     }
 
-    /// <summary>«Потрошение»: a free three-shot burst at the cursor, or one execution shot into the head of the one
-    /// grabbed in this series when the last shot hit it.</summary>
+    /// <summary>«Потрошение»: the last shot knocks the victim back 3 tiles and knocks it down. No extra damage, no burst.</summary>
     private void OnGut(Entity<GritBoardingCombatComponent> ent, ref GritBoardingGutPerformedEvent args)
     {
-        // The burst goes at the cursor, so it doesn't need a living victim; the execution does.
-        if (_net.IsClient || !IsBoarder(ent) || !TryGetComboTarget(ent, out var target, allowDead: true))
+        if (_net.IsClient || !IsBoarder(ent) || !TryGetComboTarget(ent, out var target))
             return;
 
-        var gun = GetHeldPistol(ent);
-        var grabbed = ent.Comp.GrabStepTarget;
-        ent.Comp.GrabStepTarget = null;
-
-        if (grabbed == target && !_mobState.IsDead(target))
-        {
-            Execute(ent, target, gun, args);
-            ComboPopup(ent, target, "grit-boarding-combo-execution");
-            return;
-        }
-
-        if (gun == null)
-            return;
-
-        ent.Comp.BurstGun = gun;
-        ent.Comp.BurstShotsLeft = args.BurstShots;
-        ent.Comp.NextBurstShot = _timing.CurTime;
-        ComboPopup(ent, target, "grit-boarding-combo-gut");
-        UpdateBurst(ent);
-    }
-
-    /// <summary>The execution shot: head damage (more and through armor on a victim in crit), push and stun.</summary>
-    public void Execute(Entity<GritBoardingCombatComponent> ent, EntityUid target, EntityUid? gun, GritBoardingGutPerformedEvent args)
-    {
-        var crit = _mobState.IsCritical(target);
-
-        if (gun != null)
-        {
-            var dir = _transform.GetWorldPosition(target) - _transform.GetWorldPosition(ent);
-            FireHitscan(ent, gun.Value, ExecutionBeam, dir.LengthSquared() > 0.0001f ? dir : AimDirection(ent), target);
-        }
-
-        var heat = new DamageSpecifier(_proto.Index<Content.Shared.Damage.Prototypes.DamageTypePrototype>(Heat),
-            crit ? args.CritExecutionDamage : args.ExecutionDamage);
-        _damageable.TryChangeDamage(target, heat, ignoreResistances: crit, origin: ent, targetPart: TargetBodyPart.Head, canMiss: false);
-
+        // A victim still held by the captain's grab would be dragged back: let it go first.
         if (TryComp<PullableComponent>(target, out var pullable) && pullable.Puller == ent.Owner)
             _pulling.TryStopPull(target, pullable, ent, true);
 
-        _windup.CombatStunKeepHands(target, args.ExecutionStun);
-        _windup.ApplyCombatKnockback(ent, target, args.ExecutionKnockback, 1f, exact: true);
-    }
-
-    private void UpdateBurst(Entity<GritBoardingCombatComponent> ent)
-    {
-        var now = _timing.CurTime;
-        while (ent.Comp.BurstShotsLeft > 0 && now >= ent.Comp.NextBurstShot)
-        {
-            // The gun is gone or dropped, or the shooter went down (crit, dead, stunned, cuffed) or lost the art.
-            if (ent.Comp.BurstGun is not { } gun
-                || TerminatingOrDeleted(gun)
-                || !_hands.IsHolding(ent.Owner, gun)
-                || !IsBoarder(ent)
-                || _mobState.IsIncapacitated(ent)
-                || !_blocker.CanUseHeldEntity(ent, gun))
-            {
-                ent.Comp.BurstShotsLeft = 0;
-                ent.Comp.BurstGun = null;
-                return;
-            }
-
-            var proto = CompOrNull<BatteryAmmoProviderComponent>(gun)?.Prototype ?? DefaultLaser;
-            FireHitscan(ent, gun, proto, AimDirection(ent));
-            ent.Comp.BurstShotsLeft--;
-            ent.Comp.NextBurstShot += ent.Comp.BurstInterval;
-        }
-
-        if (ent.Comp.BurstShotsLeft <= 0)
-            ent.Comp.BurstGun = null;
+        _windup.ApplyCombatKnockback(ent, target, args.Knockback, 1f, exact: true);
+        _windup.CombatKnockdown(target, args.Knockdown);
+        ComboPopup(ent, target, "grit-boarding-combo-gut");
     }
 
     #endregion
@@ -689,13 +547,6 @@ public sealed partial class BoardingCombatSystem : EntitySystem
 
         if (_net.IsClient)
             return;
-
-        var boarders = EntityQueryEnumerator<GritBoardingCombatComponent>();
-        while (boarders.MoveNext(out var uid, out var comp))
-        {
-            if (comp.BurstShotsLeft > 0)
-                UpdateBurst((uid, comp));
-        }
 
         var now = _timing.CurTime;
         var disarmed = EntityQueryEnumerator<GritBoardingDisarmedComponent>();

@@ -96,3 +96,10 @@ public record struct CombatLightAttackClickEvent(EntityUid User, EntityUid Weapo
 {
     public bool Unlimited;
 }
+
+/// <summary>
+/// Corvinella - raised on the shoved target once a shove really lands: not stopped by a raised guard and not blocked
+/// by the Goob <c>ShoveAttemptEvent</c>. Raised on the user as well.
+/// </summary>
+[ByRefEvent]
+public readonly record struct CombatShoveLandedEvent(EntityUid User, EntityUid Target, EntityUid Weapon);

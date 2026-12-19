@@ -42,6 +42,7 @@ public sealed partial class DamageableSystem
                 {
                     DamageDict = damageSpecifier.DamageDict,
                 };
+                spec.WithStaticArmorContext(damageSpecifier); // Corvinella
 
                 damageSpecifier = DamageSpecifier.ApplyModifierSet(spec, modifierSet);
             }

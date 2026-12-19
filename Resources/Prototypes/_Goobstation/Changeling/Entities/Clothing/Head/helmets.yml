@@ -7,6 +7,7 @@
   description: An all-consuming chitinous mass of armor.
   suffix: Unremoveable
   components:
+  - type: NeckCutHelmet # Corvinella - counts as a helmet for the throat cut
   - type: Sprite
     sprite: _Goobstation/Changeling/ling_armor_helmet.rsi
   - type: Clothing

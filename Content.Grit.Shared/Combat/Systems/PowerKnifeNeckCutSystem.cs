@@ -8,7 +8,6 @@ using Content.Shared._Grit.Traumas;
 using Content.Shared._Shitmed.Targeting;
 using Content.Shared.Body.Components;
 using Content.Shared.Mobs.Systems;
-using Content.Shared.Tag;
 using Robust.Shared.Network;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Timing;
@@ -40,7 +39,6 @@ public sealed partial class PowerKnifeNeckCutSystem : EntitySystem
     [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private NeckCutGrabSystem _neckCut = default!;
     [Dependency] private SpecialTraumaSystem _traumas = default!;
-    [Dependency] private TagSystem _tag = default!;
 
     public override void Initialize()
     {
@@ -63,7 +61,7 @@ public sealed partial class PowerKnifeNeckCutSystem : EntitySystem
                      && user != args.Target
                      && HasComp<BodyComponent>(args.Target)
                      && !_mobState.IsDead(args.Target)
-                     && _tag.HasTag(args.Weapon, NeckCutGrabSystem.KnifeTag)
+                     && _neckCut.IsKnife(args.Weapon) // Corvinella - not material stacks such as the sharkminnow tooth
                      // The only way to cut a throat: the suffocating grab with this knife at the throat of this target.
                      && _neckCut.IsKnifeHold(user, args.Target, args.Weapon);
 

@@ -1229,6 +1229,12 @@ public abstract partial class SharedMeleeWeaponSystem : EntitySystem // Goob - p
         if (IsShoveBlocked(target, user)) // Goob
             return true;
 
+        // <Corvinella> - the shove lands: Krav Maga «Отведение» and the like
+        var shoveLandedEv = new CombatShoveLandedEvent(user, target, meleeUid);
+        RaiseLocalEvent(target, ref shoveLandedEv);
+        RaiseLocalEvent(user, ref shoveLandedEv);
+        // </Corvinella>
+
         PhysicalShove(user, target, shoveEv.ForceMultiplier); // Corvinella - exoskeleton shove force
         Interaction.DoContactInteraction(user, target, null, true); // Goob
 

@@ -153,6 +153,10 @@ public sealed partial class MeleeWeaponSystem : SharedMeleeWeaponSystem
         // Heavy attack.
         if (altDown == BoundKeyState.Down)
         {
+            // Corvinella - a gun that fires on RMB (an upgraded crusher) keeps RMB for the shot: no wide attack.
+            if (gun is { UseKey: false })
+                return;
+
             // If it's an unarmed attack then do a disarm
             if (weapon.AltDisarm && weaponUid == entity)
             {

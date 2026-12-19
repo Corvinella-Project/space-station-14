@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Corvinella - Grit captain clothing set. Admin spawn menu only: not in lockers, loadouts, vendors, lathes or spawners.
+
+- type: entity
+  parent: ClothingUniformJumpsuitWhiteCaptain
+  id: ClothingUniformJumpsuitCaptainGrit
+  suffix: GUardantivoid
+  name: dark captain's jumpsuit
+  description: ""
+  components:
+  - type: Sprite
+    sprite: _Grit/Clothing/Uniforms/Jumpsuit/captain_dark.rsi
+  - type: Clothing
+    sprite: _Grit/Clothing/Uniforms/Jumpsuit/captain_dark.rsi
+
+- type: entity
+  parent: ClothingOuterArmorCaptainCarapace
+  id: ClothingOuterArmorCaptainCarapaceGrit
+  suffix: GUardantivoid
+  name: captain's carapace
+  description: ""
+  components:
+  - type: Sprite
+    sprite: _Grit/Clothing/OuterClothing/Armor/captain_carapace.rsi
+  - type: Clothing
+    sprite: _Grit/Clothing/OuterClothing/Armor/captain_carapace.rsi
+
+- type: entity
+  parent: ClothingBackpackSatchelCaptain
+  id: ClothingBackpackSatchelCaptainGrit
+  suffix: GUardantivoid
+  name: dark captain's satchel
+  description: ""
+  components:
+  - type: Sprite
+    sprite: _Grit/Clothing/Back/Satchels/captain.rsi
+  - type: Clothing
+    sprite: _Grit/Clothing/Back/Satchels/captain.rsi
+
+- type: entity
+  parent: ClothingShoesBootsJackSec
+  id: ClothingShoesBootsJackSecGrit
+  suffix: GUardantivoid
+  name: hobnailed command boots
+  description: ""
+  components:
+  - type: Sprite
+    sprite: _Grit/Clothing/Shoes/Boots/jackboots_sec.rsi
+  - type: Clothing
+    sprite: _Grit/Clothing/Shoes/Boots/jackboots_sec.rsi
+
+- type: entity
+  parent: ClothingHeadHatBeretCaptainWhite
+  id: ClothingHeadHatBeretCaptainGrit
+  suffix: GUardantivoid
+  name: dark grey captain's beret
+  description: ""
+  components:
+  - type: Sprite
+    sprite: _Grit/Clothing/Head/Hats/captain_beret.rsi
+  - type: Clothing
+    sprite: _Grit/Clothing/Head/Hats/captain_beret.rsi
+
+- type: entity
+  parent: ClothingHandsGlovesCaptainWhite
+  id: ClothingHandsGlovesCaptainGrit
+  suffix: GUardantivoid
+  name: dark captain's gloves
+  description: ""
+  components:
+  - type: Sprite
+    sprite: _Grit/Clothing/Hands/Gloves/captain_gloves.rsi
+  - type: Clothing
+    sprite: _Grit/Clothing/Hands/Gloves/captain_gloves.rsi
+
+- type: entity
+  parent: ClothingNeckMantleHOS
+  id: ClothingNeckMantleGritTorn
+  suffix: GUardantivoid
+  name: torn command mantle
+  description: ""
+  components:
+  - type: Sprite
+    sprite: _Grit/Clothing/Neck/Mantle/torn_mantle.rsi
+  - type: Clothing
+    sprite: _Grit/Clothing/Neck/Mantle/torn_mantle.rsi
+
+- type: entity
+  parent: ClothingBeltWhiteSheath
+  id: ClothingBeltWhiteSheathGrit
+  suffix: GUardantivoid
+  name: grey sabre sheath
+  description: ""
+  components:
+  - type: Sprite
+    sprite: _Grit/Clothing/Belt/white_sheath.rsi
+    state: sheath
+  - type: Clothing
+    sprite: _Grit/Clothing/Belt/white_sheath.rsi
+
+- type: entity
+  parent: ClothingEyesGlassesCommand
+  id: ClothingEyesSilverVisorGrit
+  suffix: GUardantivoid
+  name: command visor
+  description: ""
+  components:
+  - type: Sprite
+    sprite: _Grit/Clothing/Eyes/Glasses/silver_visor.rsi
+  - type: Clothing
+    sprite: _Grit/Clothing/Eyes/Glasses/silver_visor.rsi
