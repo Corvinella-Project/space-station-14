@@ -231,6 +231,7 @@ public sealed partial class BoardingCombatSystem : EntitySystem
 
     /// <summary>The series lasts longer than with other arts.</summary>
     private void OnComboResetDelay(Entity<GritBoardingCombatComponent> ent, ref ComboResetDelayEvent args)
+
     {
         if (IsBoarder(ent))
             args.Delay = ent.Comp.ComboResetDelay;
