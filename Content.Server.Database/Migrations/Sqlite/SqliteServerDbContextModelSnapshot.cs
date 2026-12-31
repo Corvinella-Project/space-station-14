@@ -328,6 +328,10 @@ namespace Content.Server.Database.Migrations.Sqlite
                         .HasColumnType("TEXT")
                         .HasColumnName("name");
 
+                    b.Property<string>("OocColor")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("ooc_color");
+
                     b.HasKey("Id")
                         .HasName("PK_admin_rank");
 

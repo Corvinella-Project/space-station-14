@@ -499,6 +499,9 @@ namespace Content.Server.Administration.Managers
                     data.Title = dbData.AdminRank.Name;
                 }
 
+                if (dbData.AdminRank?.OocColor is { } rankColor && Color.TryFromHex(rankColor, out var parsedRankColor))
+                    data.RankOocColor = parsedRankColor;
+
                 return (data, dbData.AdminRankId, false);
             }
         }

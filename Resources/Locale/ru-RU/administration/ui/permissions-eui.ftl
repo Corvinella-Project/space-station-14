@@ -22,6 +22,7 @@ permissions-eui-edit-admin-window-name-edit-placeholder = Имя или ID по�
 permissions-eui-edit-admin-window-title-edit-placeholder = Пользовательское название, оставить пустым, чтобы унаследовать название ранга.
 permissions-eui-edit-admin-window-no-rank-button = Нет ранга
 permissions-eui-edit-admin-rank-window-name-edit-placeholder = Название ранга
+permissions-eui-edit-admin-rank-window-color-edit-placeholder = Цвет OOC-ника ранга (hex, например #ff8800), оставить пустым, чтобы не задавать
 permissions-eui-edit-admin-title-control-text = отсутствует
 permissions-eui-edit-admin-window-suspended = Отстранён?
 permissions-eui-edit-no-rank-text = отсутствует

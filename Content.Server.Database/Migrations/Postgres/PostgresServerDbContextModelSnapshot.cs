@@ -350,6 +350,10 @@ namespace Content.Server.Database.Migrations.Postgres
                         .HasColumnType("text")
                         .HasColumnName("name");
 
+                    b.Property<string>("OocColor")
+                        .HasColumnType("text")
+                        .HasColumnName("ooc_color");
+
                     b.HasKey("Id")
                         .HasName("PK_admin_rank");
 

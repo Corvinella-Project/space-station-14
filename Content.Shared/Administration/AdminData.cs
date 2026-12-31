@@ -24,6 +24,21 @@ namespace Content.Shared.Administration
         public string? Title;
 
         /// <summary>
+        ///     OOC name color taken from the admin's rank. Null if the rank has none.
+        /// </summary>
+        public Color? RankOocColor;
+
+        /// <summary>
+        ///     Picks the OOC name color of this admin. The rank color wins when the rank has one;
+        ///     otherwise the admin's personal color from setadminooc is used.
+        /// </summary>
+        /// <param name="personalColor">The admin's saved personal OOC color.</param>
+        public Color ResolveOocColor(Color personalColor)
+        {
+            return RankOocColor ?? personalColor;
+        }
+
+        /// <summary>
         ///     The admin's permission flags.
         /// </summary>
         public AdminFlags Flags;

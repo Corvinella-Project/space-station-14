@@ -725,7 +725,8 @@ namespace Content.Server.Administration.Systems
                 && bwoinkParams.SenderAdmin is not null)
             {
                 var prefs = _preferencesManager.GetPreferences(bwoinkParams.SenderId);
-                adminColor = prefs.AdminOOCColor.ToHex();
+                // The personal /setadminooc color wins; while it is still the default, the rank color is used.
+                adminColor = bwoinkParams.SenderAdmin.ResolveOocColor(prefs.AdminOOCColor).ToHex();
             }
 
             if (bwoinkParams.SenderAdmin is not null)

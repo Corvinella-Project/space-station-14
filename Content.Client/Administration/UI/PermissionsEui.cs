@@ -165,6 +165,7 @@ namespace Content.Client.Administration.UI
         {
             var flags = popup.CollectSetFlags();
             var name = popup.NameEdit.Text;
+            var color = string.IsNullOrWhiteSpace(popup.ColorEdit.Text) ? null : popup.ColorEdit.Text.Trim();
 
             if (popup.SourceId is { } src)
             {
@@ -173,6 +174,7 @@ namespace Content.Client.Administration.UI
                     Id = src,
                     Flags = flags,
                     Name = name,
+                    OocColor = color,
                 });
             }
             else
@@ -180,7 +182,8 @@ namespace Content.Client.Administration.UI
                 SendMessage(new AddAdminRank
                 {
                     Flags = flags,
-                    Name = name
+                    Name = name,
+                    OocColor = color
                 });
             }
 
@@ -536,6 +539,7 @@ namespace Content.Client.Administration.UI
         {
             public readonly int? SourceId;
             public readonly LineEdit NameEdit;
+            public readonly LineEdit ColorEdit;
             public readonly Button SaveButton;
             public readonly Button? RemoveButton;
             public readonly Dictionary<AdminFlags, CheckBox> FlagCheckBoxes = new();
@@ -551,9 +555,15 @@ namespace Content.Client.Administration.UI
                     PlaceHolder = Loc.GetString("permissions-eui-edit-admin-rank-window-name-edit-placeholder"),
                 };
 
+                ColorEdit = new LineEdit
+                {
+                    PlaceHolder = Loc.GetString("permissions-eui-edit-admin-rank-window-color-edit-placeholder"),
+                };
+
                 if (data != null)
                 {
                     NameEdit.Text = data.Value.Value.Name;
+                    ColorEdit.Text = data.Value.Value.OocColor ?? string.Empty;
                 }
 
                 SaveButton = new Button
@@ -608,6 +618,7 @@ namespace Content.Client.Administration.UI
                     Children =
                     {
                         NameEdit,
+                        ColorEdit,
                         flagsBox,
                         bottomButtons
                     }
