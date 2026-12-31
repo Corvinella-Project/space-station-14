@@ -60,6 +60,7 @@ public sealed partial class VendingMachineKeypadMenu : FancyWindow
         BuildNumpad();
         ResetLedIndicators();
         UpdateBufferLabel();
+        SearchBar.OnTextChanged += _ => ApplySearchFilter();
     }
 
     private void BuildNumpad()
@@ -137,6 +138,18 @@ public sealed partial class VendingMachineKeypadMenu : FancyWindow
 
         BuildLetterGrid();
         ClearBuffer();
+        ApplySearchFilter();
+    }
+
+    private void ApplySearchFilter()
+    {
+        var filter = SearchBar.Text;
+
+        foreach (var slot in _slots)
+        {
+            slot.Visible = string.IsNullOrEmpty(filter)
+                || slot.ItemName.Contains(filter, StringComparison.CurrentCultureIgnoreCase);
+        }
     }
 
     public void UpdateAmounts(List<VendingMachineInventoryEntry> inventory, bool enabled)

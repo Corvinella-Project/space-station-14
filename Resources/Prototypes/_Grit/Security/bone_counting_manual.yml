@@ -45,7 +45,7 @@
   - Heavy
   event: !type:GritRibCrusherPerformedEvent
   extraDamage: 15
-  staminaDamage: 25
+  staminaDamage: 30
 
 # Heavy attack, grab, harm: +10 Blunt to the targeted part. Arm / hand / leg / foot: +8 Blunt more, a hand drops what
 # it holds, a broken bone there gets a shattered joint. Chest, groin, head - only the damage.
@@ -59,7 +59,7 @@
   - Grab
   - Harm
   event: !type:GritJointBreakerPerformedEvent
-  extraDamage: 10
+  extraDamage: 15
 
 # Harm, heavy attack, harm, heavy attack: +5 Blunt and 10 stamina damage to the targeted part, and +5 Blunt and +10 stamina
 # more for every damage stage of every bone of the victim's body (wherever the hit lands): damaged 1, cracked 2, broken 3.
@@ -77,8 +77,8 @@
   - Harm
   - Heavy
   event: !type:GritBoneSeekerPerformedEvent
-  extraDamage: 5
-  staminaDamage: 10
+  extraDamage: 10
+  staminaDamage: 20
 
 # «Размен»: shown while the fighter has taken damage (the bonus to his unarmed damage is above 0).
 - type: alert

@@ -31,6 +31,7 @@ namespace Content.Shared.Administration
         {
             public string Name;
             public AdminFlags Flags;
+            public string? OocColor;
         }
     }
 
@@ -70,6 +71,7 @@ namespace Content.Shared.Administration
         {
             public string Name = string.Empty;
             public AdminFlags Flags;
+            public string? OocColor;
         }
 
         [Serializable, NetSerializable]
@@ -85,6 +87,7 @@ namespace Content.Shared.Administration
 
             public string Name = string.Empty;
             public AdminFlags Flags;
+            public string? OocColor;
         }
     }
 }

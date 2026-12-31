@@ -41,6 +41,8 @@ public sealed partial class VendingMachineGridSlot : PanelContainer
 
     public bool SoldOut { get; private set; }
 
+    public string ItemName { get; private set; } = string.Empty;
+
     public VendingMachineGridSlot()
     {
         RobustXamlLoader.Load(this);
@@ -79,6 +81,11 @@ public sealed partial class VendingMachineGridSlot : PanelContainer
         if (_protoManager.TryIndex(protoId, out var proto))
         {
             ToolTip = GetItemText(proto);
+            ItemName = proto.Name;
+        }
+        else
+        {
+            ItemName = string.Empty;
         }
 
         SetAmount(amount, soldOut);

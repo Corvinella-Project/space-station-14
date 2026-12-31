@@ -71,7 +71,7 @@
         Shock: 10
     nonHumanoidShockDamage:
       types:
-        Shock: 100
+        Shock: 200
     throwDistance: 3
     knockdownTime: 3
     # Grabbed in active mode without insulated gloves: 10 Shock to the grabbing hand, and it jumps out of the hand.

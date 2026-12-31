@@ -876,6 +876,7 @@ INSERT INTO player_round (players_id, rounds_id) VALUES ({players[player]}, {id}
 
             existing.Flags = rank.Flags;
             existing.Name = rank.Name;
+            existing.OocColor = rank.OocColor;
 
             await db.DbContext.SaveChangesAsync(cancel);
         }

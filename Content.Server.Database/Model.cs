@@ -687,6 +687,11 @@ namespace Content.Server.Database
         public int Id { get; set; }
         public string Name { get; set; } = default!;
 
+        /// <summary>
+        /// Hex color of the OOC name of admins with this rank. Null means no rank color.
+        /// </summary>
+        public string? OocColor { get; set; }
+
         public List<Admin> Admins { get; set; } = default!;
         public List<AdminRankFlag> Flags { get; set; } = default!;
     }

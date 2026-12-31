@@ -85,7 +85,8 @@ namespace Content.Server.Administration.UI
                 AdminRanks = _adminRanks.ToDictionary(a => a.Id, a => new PermissionsEuiState.AdminRankData
                 {
                     Flags = AdminFlagsHelper.NamesToFlags(a.Flags.Select(p => p.Flag)),
-                    Name = a.Name
+                    Name = a.Name,
+                    OocColor = a.OocColor
                 })
             };
         }
@@ -178,8 +179,15 @@ namespace Content.Server.Administration.UI
                 return;
             }
 
+            if (!TryNormalizeColor(ur.OocColor, out var updColor))
+            {
+                _sawmill.Warning($"{Player} sent an invalid OOC color for admin rank {rank.Name}.");
+                return;
+            }
+
             rank.Flags = GenRankFlagList(ur.Flags);
             rank.Name = ur.Name;
+            rank.OocColor = updColor;
 
             await _db.UpdateAdminRankAsync(rank);
 
@@ -197,10 +205,17 @@ namespace Content.Server.Administration.UI
                 return;
             }
 
+            if (!TryNormalizeColor(ar.OocColor, out var newColor))
+            {
+                _sawmill.Warning($"{Player} sent an invalid OOC color for a new admin rank.");
+                return;
+            }
+
             var rank = new DbAdminRank
             {
                 Name = ar.Name,
-                Flags = GenRankFlagList(ar.Flags)
+                Flags = GenRankFlagList(ar.Flags),
+                OocColor = newColor
             };
 
             await _db.AddAdminRankAsync(rank);
@@ -427,6 +442,22 @@ namespace Content.Server.Administration.UI
                 .Select(f => new AdminFlag {Negative = false, Flag = f})
                 .Concat(negFlagList.Select(f => new AdminFlag {Negative = true, Flag = f}))
                 .ToList();
+        }
+
+        /// <summary>
+        /// Empty means "no rank color" (null). Anything else must be a valid hex color.
+        /// </summary>
+        private static bool TryNormalizeColor(string? input, out string? normalized)
+        {
+            normalized = null;
+            if (string.IsNullOrWhiteSpace(input))
+                return true;
+
+            if (!Color.TryFromHex(input.Trim(), out var color))
+                return false;
+
+            normalized = color.ToHex();
+            return true;
         }
 
         private static List<AdminRankFlag> GenRankFlagList(AdminFlags flags)

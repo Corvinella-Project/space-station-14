@@ -281,7 +281,9 @@ internal sealed partial class ChatManager : IChatManager
         if (_adminManager.HasAdminFlag(player, AdminFlags.NameColor))
         {
             var prefs = _preferencesManager.GetPreferences(player.UserId);
-            colorOverride = prefs.AdminOOCColor;
+            // The personal /setadminooc color wins; while it is still the default, the rank color is used.
+            var adminData = _adminManager.GetAdminData(player);
+            colorOverride = adminData?.ResolveOocColor(prefs.AdminOOCColor) ?? prefs.AdminOOCColor;
         }
 
         /* CorvaxGoob-Revert : DB conflicts
